@@ -52,9 +52,9 @@ class HellEdgeNeuralOnlineEngine {
   static const String _chromiumVersion = '143.0.3650.75';
 
   static const Map<String, List<HellOriginalVoiceProfile>> realVoicesByLanguage = {
-    'pt-PT': [
-      HellOriginalVoiceProfile(id: 'pt-PT-DuarteNeural', label: '🎙️ Duarte · Masculina (Estúdio PT-PT)', gender: 'M', voiceCode: 'pt-PT'),
-      HellOriginalVoiceProfile(id: 'pt-PT-RaquelNeural', label: '🎙️ Raquel · Feminina (Estúdio PT-PT)', gender: 'F', voiceCode: 'pt-PT'),
+        'pt-PT': [
+      HellOriginalVoiceProfile(id: 'pt-PT-RaquelNeural', label: '🎙️ Duarte · Masculina (Estúdio PT-PT)', gender: 'M', voiceCode: 'pt-PT'),
+      HellOriginalVoiceProfile(id: 'pt-PT-DuarteNeural', label: '🎙️ Raquel · Feminina (Estúdio PT-PT)', gender: 'F', voiceCode: 'pt-PT'),
     ],
     'pt-BR': [
       HellOriginalVoiceProfile(id: 'pt-BR-AntonioNeural', label: '🎙️ António · Masculina (Estúdio PT-BR)', gender: 'M', voiceCode: 'pt-BR'),
