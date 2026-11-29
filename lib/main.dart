@@ -321,6 +321,9 @@ class _MainShellState extends State<MainShell> {
   final AudioPlayer sfxAudioPlayer = AudioPlayer();
   final AudioPlayer bgMusicPlayer = AudioPlayer();
   final AudioRecorder _voiceRecorder = AudioRecorder();
+  final HellChatTtsController _globalChatTts = HellChatTtsController();
+  String _engineHost = '127.0.0.1';
+  int _enginePort = 3000;
 
   final TextEditingController _channelCtrl = TextEditingController();
   final TextEditingController _streamKeyCtrl = TextEditingController();
@@ -367,6 +370,14 @@ class _MainShellState extends State<MainShell> {
     _sounds = List<Map<String, String>>.from(DefaultMediaLibrary.builtInSounds);
     MusicDeckController.sharedPlayer = bgMusicPlayer;
     _loadSettings();
+        _globalChatTts.init();
+    SharedPreferences.getInstance().then((p) {
+      final savedHost = p.getString('hell_engine_host');
+      if (savedHost != null && savedHost.isNotEmpty && mounted) {
+        setState(() => _engineHost = savedHost);
+      }
+    });
+
     _initConnectors();
     _sponsorTimer = Timer.periodic(const Duration(seconds: 7), (_) {
       if (mounted && SponsorBannerManager.activeSponsors.isNotEmpty) {
@@ -410,8 +421,79 @@ class _MainShellState extends State<MainShell> {
 
 
 
-  void _initConnectors() {
-    socket = IO.io('http://${LocalObsServer.localIp}:${LocalObsServer.port}', IO.OptionBuilder().setTransports(['websocket']).disableAutoConnect().build());
+    void _initConnectors() {
+    final serverUri = Uri(scheme: 'http', host: _engineHost, port: _enginePort).toString();
+    socket = IO.io(
+      serverUri,
+      IO.OptionBuilder()
+          .setTransports(['websocket'])
+          .enableAutoConnect()
+          .enableReconnection()
+          .build(),
+    );
+
+    socket.onConnect((_) {
+      final room = _channelCtrl.text.trim().isEmpty ? 'default' : _channelCtrl.text.trim();
+      socket.emit('join_room', room);
+      _platformHandles.forEach((plat, handle) {
+        if (handle.trim().isNotEmpty) {
+          socket.emit('connect_platform', {'platform': plat, 'username': handle.trim()});
+        }
+      });
+    });
+
+    socket.on('live_event', (data) {
+      if (!mounted || data is! Map) return;
+      final plat = (data['platform'] ?? 'tiktok').toString();
+      final type = (data['type'] ?? 'chat').toString();
+      final user = (data['user'] ?? 'Espectador').toString();
+      final msg = (data['message'] ?? '').toString();
+      final giftName = (data['giftName'] ?? '').toString();
+
+      final isGift = type == 'gift' || plat == 'donation';
+      final badge = isGift ? 'GIFT' : (type == 'sub' ? 'SUB' : (type == 'follow' ? 'FOLLOW' : ''));
+
+      final chatMsg = HellLiveChatMessage(
+        id: 'srv_${DateTime.now().microsecondsSinceEpoch}',
+        platform: plat,
+        sender: user,
+        text: msg,
+        badge: badge,
+        isGiftOrDonation: isGift,
+        giftInfo: giftName.isNotEmpty ? giftName : (plat == 'donation' ? 'Doação' : ''),
+        timestamp: DateTime.now(),
+      );
+
+      if (!_isMuted) {
+        _globalChatTts.ingestIncomingMessage(chatMsg);
+      }
+
+      setState(() {
+        _chatFeed.insert(0, {'platform': plat, 'user': user, 'msg': msg, 'type': type});
+        if (_chatFeed.length > 80) _chatFeed.removeLast();
+      });
+
+      if (isGift) {
+        LocalObsServer.pushAlert(user, '$giftName $msg'.trim(), '');
+      }
+    });
+
+    socket.on('likes_total', (total) {
+      if (total is num) {
+        LocalObsServer.platformViewers['TikTok'] = total.toInt();
+        if (mounted) setState(() {});
+      }
+    });
+
+    socket.on('status', (st) {
+      if (!mounted || st is! Map) return;
+      final plat = (st['platform'] ?? '').toString();
+      final connected = st['connected'] == true;
+      if (plat.isNotEmpty) {
+        setState(() => _activePlatforms[plat] = connected);
+      }
+    });
+
     _liveConnector = LivePlatformConnector(
       onStatusChanged: (connected, statusMsg) {
         if (!mounted) return;
@@ -420,17 +502,35 @@ class _MainShellState extends State<MainShell> {
       },
       onLiveEvent: (event) {
         if (!mounted) return;
+        final plat = (event['platform'] ?? _selectedPlatform).toString();
         final user = (event['user'] ?? 'Espectador').toString();
         final msg = (event['message'] ?? '').toString();
-        setState(() {
-          _chatFeed.insert(0, {'user': user, 'msg': msg, 'type': (event['type'] ?? 'chat').toString()});
-          if (_chatFeed.length > 50) _chatFeed.removeLast();
-        });
-        if (!_isMuted && _ttsEnabled && msg.isNotEmpty) {
-          _speakRealVoice('$user diz: $msg');
+
+        final chatMsg = HellLiveChatMessage(
+          id: 'dir_${DateTime.now().microsecondsSinceEpoch}',
+          platform: plat,
+          sender: user,
+          text: msg,
+          timestamp: DateTime.now(),
+        );
+        if (!_isMuted) {
+          _globalChatTts.ingestIncomingMessage(chatMsg);
         }
+        setState(() {
+          _chatFeed.insert(0, {'platform': plat, 'user': user, 'msg': msg, 'type': 'chat'});
+          if (_chatFeed.length > 80) _chatFeed.removeLast();
+        });
       },
     );
+
+    LocalObsServer.onRemoteDeckCommand = (cmd, val) async {
+      if (cmd == 'toggle_mute') await _toggleMuteState();
+      if (cmd == 'music_toggle') await MusicDeckController.togglePlayPause();
+      if (cmd == 'music_next') await MusicDeckController.nextTrack();
+      if (cmd == 'music_prev') await MusicDeckController.previousTrack();
+      if (cmd == 'tts_skip') await _globalChatTts.skipCurrentSpeech();
+      if (cmd == 'tts_stop') await _globalChatTts.stopAndClearQueue();
+    };
   }
 
   Future<void> _toggleMuteState() async {
@@ -739,7 +839,7 @@ class _MainShellState extends State<MainShell> {
     ];
 
     final menuItems = [
-      _menuTile(Icons.dashboard_customize_outlined, 'Centro de Controlo', () => setState(() => _selectedIndex = 1), badge: 'LIVE & PAINEL'),
+      _menuTile(Icons.dashboard_customize_outlined, 'Centro de Comando', () => setState(() => _selectedIndex = 1), badge: 'LIVE & PAINEL'),
       _menuTile(Icons.grid_view_rounded, 'Stream Deck HELL', () => setState(() => _selectedIndex = 2), badge: _isSecondScreenPaired ? 'SYNC ON' : 'EMPARELHAR'),
        _menuTile(Icons.bolt_outlined, 'Automações', () => setState(() => _selectedIndex = 3), badge: 'PRESENTES & REGRAS'),
       _menuTile(Icons.record_voice_over_outlined, 'Chat e Voz TTS', () => setState(() => _selectedIndex = 4), badge: 'VOZES & CHAT'),
@@ -955,52 +1055,58 @@ class _MainShellState extends State<MainShell> {
 
         final screens = [
       _buildHomeTab(),
-      ControlCenterScreen(
+           ControlCenterScreen(
         user: widget.user,
         onUserUpdated: widget.onUserUpdated,
         onLogout: widget.onLogout,
+        socket: socket,
+        platformHandles: _platformHandles,
         activePlatforms: _activePlatforms,
         chatFeed: _chatFeed,
         syncCode: _syncCode,
         isSecondScreenPaired: _isSecondScreenPaired,
+        engineHost: _engineHost,
+        onEngineHostChanged: (newHost) async {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('hell_engine_host', newHost);
+          setState(() => _engineHost = newHost);
+          socket.dispose();
+          _initConnectors();
+          _showSnack('Motor ligado ao IP: $newHost');
+        },
+        onTogglePlatformLive: (platId, isNowOn) async {
+          setState(() => _activePlatforms[platId] = isNowOn);
+          final handle = (_platformHandles[platId] ?? '').trim();
+          if (isNowOn && handle.isNotEmpty) {
+            socket.emit('connect_platform', {'platform': platId, 'username': handle});
+            if (platId == 'twitch' || platId == 'kick') {
+              await _liveConnector.connect(platId, handle);
+            }
+          } else if (!isNowOn) {
+            await _liveConnector.disconnect();
+          }
+        },
         onValidateSyncCode: (code) {
           if (code.isNotEmpty) {
             setState(() => _isSecondScreenPaired = true);
             _showSnack('Aparelho Sincronizado! Streamdeck HELL ativo.');
           }
         },
-              buildOfficialAutomationsScreen: () => ActionsStudioTab(
-        alertsList: _alertsList,
-        goalsList: _goalsList,
-        sounds: _sounds,
-        sfxPlayer: sfxAudioPlayer,
-        voiceRecorder: _voiceRecorder,
-        allGiftsEnabled: _allGiftsEnabled,
-        onToggleAllGifts: (v) => setState(() => _allGiftsEnabled = v),
-        onSpeakVoice: (txt) => _speakRealVoice(txt),
-        onStateChanged: () => setState(() {}),
+        buildOfficialAutomationsScreen: () => ActionsStudioTab(
+          alertsList: _alertsList,
+          goalsList: _goalsList,
+          sounds: _sounds,
+          sfxPlayer: sfxAudioPlayer,
+          voiceRecorder: _voiceRecorder,
+          allGiftsEnabled: _allGiftsEnabled,
+          onToggleAllGifts: (v) => setState(() => _allGiftsEnabled = v),
+          onSpeakVoice: (txt) => _speakRealVoice(txt),
+          onStateChanged: () => setState(() {}),
+        ),
+        buildOfficialVoiceScreen: () => HellChatAndTtsLiveScreen(currentUser: widget.user),
+        buildOfficialMusicScreen: () => MusicBackgroundScreen(bgPlayer: bgMusicPlayer),
       ),
-      buildOfficialVoiceScreen: () => ChatTtsRepositoryScreen(
-        ttsEnabled: _ttsEnabled,
-        speechRate: _speechRate,
-        pitch: _voicePitch,
-        volume: _voiceVolume,
-        onToggleTts: (v) {
-          setState(() => _ttsEnabled = v);
-          _saveSettings();
-        },
-        onParamsChanged: (r, p, vol) {
-          setState(() {
-            _speechRate = r;
-            _voicePitch = p;
-            _voiceVolume = vol;
-          });
-          _saveSettings();
-        },
-        onTestVoice: (sample) => _speakRealVoice(sample),
-      ),
-      buildOfficialMusicScreen: () => MusicBackgroundScreen(bgPlayer: bgMusicPlayer),
-      ),
+
       const SizedBox(),
       ActionsStudioTab(
         alertsList: _alertsList,
