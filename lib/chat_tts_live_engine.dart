@@ -268,21 +268,17 @@ class HellEdgeNeuralOnlineEngine {
       } catch (_) {}
     }
 
-       try {
-      final ttsHost = ['tts', 'travisvn', 'com'].join('.');
-      final uri = Uri.https(ttsHost, '/api/tts');
-      final response = await http
-          .post(
-            uri,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'text': text,
-              'voice': voiceName,
-              'rate': rateStr,
-              'pitch': '+0Hz',
-            }),
-          )
-          .timeout(const Duration(seconds: 4));
+         // Nível 2: StreamElements / Polly Neural HTTP direto (100% gratuito e instantâneo)
+    try {
+      final seVoice = voiceName.contains('Duarte')
+          ? 'Cristiano'
+          : (voiceName.contains('Raquel') ? 'Ines' : (voiceName.contains('Antonio') ? 'Ricardo' : 'Camila'));
+      final seHost = ['api', 'streamelements', 'com'].join('.');
+      final uri = Uri.https(seHost, '/kappa/v2/speech', {
+        'voice': seVoice,
+        'text': text,
+      });
+      final response = await http.get(uri).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200 && response.bodyBytes.length > 400) {
         final tempDir = await getTemporaryDirectory();
@@ -291,6 +287,7 @@ class HellEdgeNeuralOnlineEngine {
         return mp3Path;
       }
     } catch (_) {}
+
 
     return null;
   }
@@ -514,11 +511,46 @@ class HellChatTtsController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _speakOfflineFallback(String text) async {
+   Future<void> _speakOfflineFallback(String text) async {
+    final v = currentVoice;
     try {
       await _offlineFallbackTts.stop();
       await _offlineFallbackTts.awaitSpeakCompletion(true);
       await _offlineFallbackTts.setLanguage(selectedLanguage);
+
+      final dynamic rawVoices = await _offlineFallbackTts.getVoices;
+      if (rawVoices is List) {
+        final langPrefix = selectedLanguage.toLowerCase();
+        final matching = rawVoices
+            .whereType<Map>()
+            .map((m) => Map<String, String>.from(m.map((k, val) => MapEntry(k.toString(), val.toString()))))
+            .where((m) => (m['locale'] ?? '').toLowerCase().replaceAll('_', '-').startsWith(langPrefix))
+            .toList();
+
+        if (matching.isNotEmpty) {
+          Map<String, String> chosen;
+          if (v.gender == 'M') {
+            chosen = matching.firstWhere(
+              (m) {
+                final n = (m['name'] ?? '').toLowerCase();
+                return n.contains('ptd') || n.contains('pte') || n.contains('male') || n.contains('duarte') || n.contains('antonio') || n.contains('guy') || n.contains('ryan');
+              },
+              orElse: () => matching.last,
+            );
+          } else {
+            chosen = matching.firstWhere(
+              (m) {
+                final n = (m['name'] ?? '').toLowerCase();
+                return n.contains('pta') || n.contains('ptb') || n.contains('ptc') || n.contains('female') || n.contains('raquel') || n.contains('francisca') || n.contains('jenny');
+              },
+              orElse: () => matching.first,
+            );
+          }
+          await _offlineFallbackTts.setVoice(chosen);
+        }
+      }
+
+      await _offlineFallbackTts.setPitch(v.gender == 'M' ? 0.76 : 1.08);
       await _offlineFallbackTts.setSpeechRate((customSpeed * 0.48).clamp(0.22, 0.90));
       await _offlineFallbackTts.speak(text);
     } catch (_) {}
@@ -528,28 +560,7 @@ class HellChatTtsController extends ChangeNotifier {
       _processNextInQueue();
     }
   }
-  Future<void> _playTask(_HellSpeechTask task) async {
-    final v = currentVoice;
 
-    if (task.alertClipPath != null && File(task.alertClipPath!).existsSync()) {
-      try {
-        final completer = Completer<void>();
-        late final StreamSubscription sub;
-        sub = _player.onPlayerComplete.listen((_) {
-          if (!completer.isCompleted) completer.complete();
-        });
-        await _player.stop();
-        await _player.play(DeviceFileSource(task.alertClipPath!));
-        await completer.future.timeout(const Duration(seconds: 12), onTimeout: () {});
-        await sub.cancel();
-      } catch (_) {}
-    }
-
-    if (task.text.trim().isEmpty) {
-      isSpeaking = false;
-      _processNextInQueue();
-      return;
-    }
 
     try {
       if (_lastTempAudioPath != null) {
