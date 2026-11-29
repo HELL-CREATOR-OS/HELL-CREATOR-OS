@@ -83,31 +83,45 @@ class HellEdgeNeuralOnlineEngine {
     return digest.toString().toUpperCase();
   }
 
-  static String _voiceNameForId(String voiceId, String langCode) {
-    final bool isFemale = voiceId == 'f_pt_lucia';
-    if (langCode.startsWith('pt-BR')) {
-      return isFemale ? 'pt-BR-FranciscaNeural' : 'pt-BR-AntonioNeural';
-    }
-    if (langCode.startsWith('en-US')) {
-      return isFemale ? 'en-US-JennyNeural' : 'en-US-GuyNeural';
-    }
-    if (langCode.startsWith('en')) {
-      return isFemale ? 'en-GB-SoniaNeural' : 'en-GB-RyanNeural';
-    }
-    if (langCode.startsWith('es')) {
-      return isFemale ? 'es-ES-ElviraNeural' : 'es-ES-AlvaroNeural';
-    }
-    if (langCode.startsWith('fr')) {
-      return isFemale ? 'fr-FR-DeniseNeural' : 'fr-FR-HenriNeural';
-    }
-    if (langCode.startsWith('de')) {
-      return isFemale ? 'de-DE-KatjaNeural' : 'de-DE-ConradNeural';
-    }
-    if (langCode.startsWith('it')) {
-      return isFemale ? 'it-IT-ElsaNeural' : 'it-IT-DiegoNeural';
-    }
-    return isFemale ? 'pt-PT-RaquelNeural' : 'pt-PT-DuarteNeural';
+  static String _voiceNameForId(String voiceId, String langCode, {String? forceGender}) {
+    final bool isFemale = forceGender != null ? (forceGender == 'F') : (voiceId == 'f_pt_lucia');
+
+    // Mapa Mundial de Vozes Neurais de Estúdio (Masculino / Feminino corrigidos)
+    const Map<String, List<String>> worldVoices = {
+      'pt-PT': ['pt-PT-RaquelNeural', 'pt-PT-DuarteNeural'],
+      'pt-BR': ['pt-BR-AntonioNeural', 'pt-BR-FranciscaNeural'],
+      'en-GB': ['en-GB-RyanNeural', 'en-GB-SoniaNeural'],
+      'en-US': ['en-US-GuyNeural', 'en-US-JennyNeural'],
+      'es-ES': ['es-ES-AlvaroNeural', 'es-ES-ElviraNeural'],
+      'es-MX': ['es-MX-JorgeNeural', 'es-MX-DaliaNeural'],
+      'fr-FR': ['fr-FR-HenriNeural', 'fr-FR-DeniseNeural'],
+      'de-DE': ['de-DE-ConradNeural', 'de-DE-KatjaNeural'],
+      'it-IT': ['it-IT-DiegoNeural', 'it-IT-ElsaNeural'],
+      'nl-NL': ['nl-NL-MaartenNeural', 'nl-NL-ColetteNeural'],
+      'pl-PL': ['pl-PL-MarekNeural', 'pl-PL-ZofiaNeural'],
+      'ru-RU': ['ru-RU-DmitryNeural', 'ru-RU-SvetlanaNeural'],
+      'uk-UA': ['uk-UA-OstapNeural', 'uk-UA-PolinaNeural'],
+      'tr-TR': ['tr-TR-AhmetNeural', 'tr-TR-EmelNeural'],
+      'sv-SE': ['sv-SE-MattiasNeural', 'sv-SE-SofieNeural'],
+      'ro-RO': ['ro-RO-EmilNeural', 'ro-RO-AlinaNeural'],
+      'el-GR': ['el-GR-NestorasNeural', 'el-GR-AthinaNeural'],
+      'zh-CN': ['zh-CN-YunxiNeural', 'zh-CN-XiaoxiaoNeural'],
+      'zh-HK': ['zh-HK-WanLungNeural', 'zh-HK-HiuMaanNeural'],
+      'ja-JP': ['ja-JP-KeitaNeural', 'ja-JP-NanamiNeural'],
+      'ko-KR': ['ko-KR-InJoonNeural', 'ko-KR-SunHiNeural'],
+      'ar-SA': ['ar-SA-HamedNeural', 'ar-SA-ZariyahNeural'],
+      'ar-AE': ['ar-AE-HamdanNeural', 'ar-AE-FatimaNeural'],
+      'hi-IN': ['hi-IN-MadhurNeural', 'hi-IN-SwaraNeural'],
+      'id-ID': ['id-ID-ArdiNeural', 'id-ID-GadisNeural'],
+      'vi-VN': ['vi-VN-NamMinhNeural', 'vi-VN-HoaiMyNeural'],
+      'th-TH': ['th-TH-NiwatNeural', 'th-TH-PremwadeeNeural'],
+      'he-IL': ['he-IL-AvriNeural', 'he-IL-HilaNeural'],
+    };
+
+    final pair = worldVoices[langCode] ?? worldVoices['pt-PT']!;
+    return isFemale ? pair[1] : pair[0];
   }
+
 
   static Uri _buildEdgeWsUri(String requestId, String gec) {
     final host = ['speech', 'platform', 'bing', 'com'].join('.');
@@ -124,13 +138,15 @@ class HellEdgeNeuralOnlineEngine {
     );
   }
 
-  static Future<String?> synthesizeToMp3({
+   static Future<String?> synthesizeToMp3({
     required String text,
     required String voiceId,
     required String langCode,
     required double speed,
+    String? forceGender,
   }) async {
-    final voiceName = _voiceNameForId(voiceId, langCode);
+    final voiceName = _voiceNameForId(voiceId, langCode, forceGender: forceGender);
+
     final ratePercent = ((speed - 1.0) * 100).round().clamp(-50, 100);
     final rateStr = ratePercent >= 0 ? '+$ratePercent%' : '$ratePercent%';
 
@@ -233,15 +249,23 @@ class HellEdgeNeuralOnlineEngine {
 }
 
 
-/// Motor de Clonagem Vocal Real (Pocket TTS PT)
+/// Motor de Clonagem Vocal Real (Pocket TTS Multi-Idioma + Queda Mundial)
 class HellPocketVoiceCloner {
   static sherpa_onnx.OfflineTts? _clonerTts;
+  static String _loadedLangFolder = '';
   static bool _isDownloading = false;
 
   static final ValueNotifier<double> downloadProgress = ValueNotifier<double>(0.0);
   static final ValueNotifier<String> statusText = ValueNotifier<String>('Clonador pronto');
 
-  static Uri _hfFileUri(String fileName) {
+  /// Idiomas suportados nativamente pelo Pocket TTS (pastas do repositório)
+  static String? _pocketFolderForLang(String langCode) {
+    final short = langCode.split('-').first.toLowerCase();
+    const supported = {'pt', 'en', 'es', 'fr', 'de', 'it'};
+    return supported.contains(short) ? short : null;
+  }
+
+  static Uri _hfFileUri(String langFolder, String fileName) {
     final host = ['huggingface', 'co'].join('.');
     final path = [
       '',
@@ -249,20 +273,23 @@ class HellPocketVoiceCloner {
       'pocket-tts-sherpa-onnx',
       'resolve',
       'main',
-      'pt',
+      langFolder,
       fileName,
     ].join('/');
     return Uri.https(host, path);
   }
 
-  static Future<bool> ensureClonerReady() async {
-    if (_clonerTts != null) return true;
+  static Future<bool> ensureClonerReady(String langCode) async {
+    final folder = _pocketFolderForLang(langCode);
+    if (folder == null) return false; // Idiomas como ZH/AR usam a queda neural mundial
+
+    if (_clonerTts != null && _loadedLangFolder == folder) return true;
     if (_isDownloading) return false;
     _isDownloading = true;
 
     try {
       final appDir = await getApplicationSupportDirectory();
-      final dir = Directory('${appDir.path}/tts_models/pocket_tts_pt');
+      final dir = Directory('${appDir.path}/tts_models/pocket_tts_$folder');
       if (!await dir.exists()) {
         await dir.create(recursive: true);
       }
@@ -281,13 +308,13 @@ class HellPocketVoiceCloner {
         final name = files[i];
         final target = File('${dir.path}/$name');
         if (!await target.exists() || await target.length() == 0) {
-          statusText.value = 'A descarregar Clonador Neural PT (${i + 1}/${files.length})...';
+          statusText.value = 'A preparar clonador ($folder) ${i + 1}/${files.length}...';
           downloadProgress.value = (i + 1) / files.length;
 
-          final request = http.Request('GET', _hfFileUri(name));
+          final request = http.Request('GET', _hfFileUri(folder, name));
           final response = await http.Client().send(request);
           if (response.statusCode != 200) {
-            throw Exception('Erro HTTP ${response.statusCode} ao baixar $name');
+            throw Exception('HTTP ${response.statusCode}');
           }
           final sink = target.openWrite();
           await response.stream.pipe(sink);
@@ -316,26 +343,27 @@ class HellPocketVoiceCloner {
       _clonerTts = sherpa_onnx.OfflineTts(
         sherpa_onnx.OfflineTtsConfig(model: modelConfig),
       );
-
+      _loadedLangFolder = folder;
       downloadProgress.value = 1.0;
-      statusText.value = 'Clonador de Voz Real PT Pronto ✓';
+      statusText.value = 'Pronto';
       return true;
-    } catch (e) {
-      statusText.value = 'Erro no clonador: $e';
+    } catch (_) {
       return false;
     } finally {
       _isDownloading = false;
     }
   }
-    static Future<String?> cloneSpeakToWav({
+
+  static Future<String?> cloneSpeakToWav({
     required String text,
     required String referenceWavPath,
+    required String langCode,
     required double speed,
   }) async {
     final refFile = File(referenceWavPath);
     if (!await refFile.exists()) return null;
 
-    final ready = await ensureClonerReady();
+    final ready = await ensureClonerReady(langCode);
     if (!ready || _clonerTts == null) return null;
 
     final waveData = sherpa_onnx.readWave(referenceWavPath);
@@ -409,15 +437,36 @@ class HellChatTtsController extends ChangeNotifier {
   final List<HellOriginalVoiceProfile> clonedVoices = <HellOriginalVoiceProfile>[];
 
   static const Map<String, String> supportedLanguages = <String, String>{
-    'pt-PT': '🇵🇹 Português (Portugal · Padrão)',
+    'pt-PT': '🇵🇹 Português (Portugal)',
     'pt-BR': '🇧🇷 Português (Brasil)',
-    'en-GB': '🇬🇧 Inglês (Reino Unido)',
-    'en-US': '🇺🇸 Inglês (Estados Unidos)',
-    'es-ES': '🇪🇸 Espanhol (Espanha)',
-    'fr-FR': '🇫🇷 Francês (França)',
-    'de-DE': '🇩🇪 Alemão (Alemanha)',
-    'it-IT': '🇮🇹 Italiano (Itália)',
+    'en-GB': '🇬🇧 English (UK)',
+    'en-US': '🇺🇸 English (USA)',
+    'es-ES': '🇪🇸 Español (España)',
+    'es-MX': '🇲🇽 Español (México)',
+    'fr-FR': '🇫🇷 Français (France)',
+    'de-DE': '🇩🇪 Deutsch (Deutschland)',
+    'it-IT': '🇮🇹 Italiano (Italia)',
+    'nl-NL': '🇳🇱 Nederlands (Nederland)',
+    'pl-PL': '🇵🇱 Polski (Polska)',
+    'ru-RU': '🇷🇺 Русский (Россия)',
+    'uk-UA': '🇺🇦 Українська (Україна)',
+    'tr-TR': '🇹🇷 Türkçe (Türkiye)',
+    'sv-SE': '🇸🇪 Svenska (Sverige)',
+    'ro-RO': '🇷🇴 Română (România)',
+    'el-GR': '🇬🇷 Ελληνικά (Ελλάδα)',
+    'zh-CN': '🇨🇳 中文 (简体 · Mandarim)',
+    'zh-HK': '🇭🇰 中文 (繁體 · Cantonês)',
+    'ja-JP': '🇯🇵 日本語 (Japonês)',
+    'ko-KR': '🇰🇷 한국어 (Coreano)',
+    'ar-SA': '🇸🇦 العربية (Árabe Saudita)',
+    'ar-AE': '🇦🇪 العربية (Árabe EAU)',
+    'hi-IN': '🇮🇳 हिन्दी (Hindi)',
+    'id-ID': '🇮🇩 Bahasa Indonesia',
+    'vi-VN': '🇻🇳 Tiếng Việt (Vietnamita)',
+    'th-TH': '🇹🇭 ไทย (Tailandês)',
+    'he-IL': '🇮🇱 עברית (Hebraico)',
   };
+
 
   bool ttsEnabled = true;
   bool isSpeaking = false;
@@ -682,7 +731,16 @@ class HellChatTtsController extends ChangeNotifier {
         audioPath = await HellPocketVoiceCloner.cloneSpeakToWav(
           text: text,
           referenceWavPath: v.samplePath!,
+          langCode: selectedLanguage,
           speed: customSpeed,
+        );
+
+        audioPath ??= await HellEdgeNeuralOnlineEngine.synthesizeToMp3(
+          text: text,
+          voiceId: v.id,
+          langCode: selectedLanguage,
+          speed: customSpeed,
+          forceGender: v.gender,
         );
       } else {
         audioPath = await HellEdgeNeuralOnlineEngine.synthesizeToMp3(
@@ -704,6 +762,7 @@ class HellChatTtsController extends ChangeNotifier {
 
     await _speakOfflineFallback(text, v);
   }
+
   Future<void> speakImmediateTest(String sampleText) async {
     await _player.stop();
     isSpeaking = true;
