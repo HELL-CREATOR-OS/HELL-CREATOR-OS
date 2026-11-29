@@ -560,6 +560,28 @@ class HellChatTtsController extends ChangeNotifier {
       _processNextInQueue();
     }
   }
+  Future<void> _playTask(_HellSpeechTask task) async {
+    final v = currentVoice;
+
+    if (task.alertClipPath != null && File(task.alertClipPath!).existsSync()) {
+      try {
+        final completer = Completer<void>();
+        late final StreamSubscription sub;
+        sub = _player.onPlayerComplete.listen((_) {
+          if (!completer.isCompleted) completer.complete();
+        });
+        await _player.stop();
+        await _player.play(DeviceFileSource(task.alertClipPath!));
+        await completer.future.timeout(const Duration(seconds: 12), onTimeout: () {});
+        await sub.cancel();
+      } catch (_) {}
+    }
+
+    if (task.text.trim().isEmpty) {
+      isSpeaking = false;
+      _processNextInQueue();
+      return;
+    }
 
 
     try {
