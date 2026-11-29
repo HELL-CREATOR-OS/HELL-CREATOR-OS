@@ -52,10 +52,11 @@ class HellEdgeNeuralOnlineEngine {
   static const String _chromiumVersion = '143.0.3650.75';
 
   static const Map<String, List<HellOriginalVoiceProfile>> realVoicesByLanguage = {
-        'pt-PT': [
-      HellOriginalVoiceProfile(id: 'pt-PT-RaquelNeural', label: '🎙️ Duarte · Masculina (Estúdio PT-PT)', gender: 'M', voiceCode: 'pt-PT'),
-      HellOriginalVoiceProfile(id: 'pt-PT-DuarteNeural', label: '🎙️ Raquel · Feminina (Estúdio PT-PT)', gender: 'F', voiceCode: 'pt-PT'),
+       'pt-PT': [
+      HellOriginalVoiceProfile(id: 'pt-PT-DuarteNeural', label: '🎙️ Duarte · Masculina (Estúdio PT-PT)', gender: 'M', voiceCode: 'pt-PT'),
+      HellOriginalVoiceProfile(id: 'pt-PT-RaquelNeural', label: '🎙️ Raquel · Feminina (Estúdio PT-PT)', gender: 'F', voiceCode: 'pt-PT'),
     ],
+
     'pt-BR': [
       HellOriginalVoiceProfile(id: 'pt-BR-AntonioNeural', label: '🎙️ António · Masculina (Estúdio PT-BR)', gender: 'M', voiceCode: 'pt-BR'),
       HellOriginalVoiceProfile(id: 'pt-BR-FranciscaNeural', label: '🎙️ Francisca · Feminina (Estúdio PT-BR)', gender: 'F', voiceCode: 'pt-BR'),
@@ -380,7 +381,7 @@ class HellChatTtsController extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     ttsEnabled = p.getBool('hell_tts_enabled_v3') ?? true;
     selectedLanguage = p.getString('hell_tts_lang_v3') ?? 'pt-PT';
-    selectedVoiceId = p.getString('hell_tts_voice_id_v5') ?? allAvailableVoices.first.id;
+    selectedVoiceId = p.getString('hell_tts_voice_id_v6') ?? allAvailableVoices.first.id;
     customSpeed = p.getDouble('hell_tts_speed_v4') ?? 1.0;
     readFilter = p.getString('hell_tts_filter_v3') ?? 'all';
     maxChars = p.getInt('hell_tts_maxchars_v3') ?? 160;
@@ -439,7 +440,7 @@ class HellChatTtsController extends ChangeNotifier {
   Future<void> setSelectedVoice(String voiceId) async {
     selectedVoiceId = voiceId;
     final p = await SharedPreferences.getInstance();
-    await p.setString('hell_tts_voice_id_v5', voiceId);
+    await p.setString('hell_tts_voice_id_v6', voiceId);
     notifyListeners();
   }
 
@@ -496,7 +497,7 @@ class HellChatTtsController extends ChangeNotifier {
     await p.setString('app_lang', shortCode);
 
     selectedVoiceId = allAvailableVoices.first.id;
-    await p.setString('hell_tts_voice_id_v5', selectedVoiceId);
+    await p.setString('hell_tts_voice_id_v6', selectedVoiceId);
 
     try {
       await _offlineFallbackTts.setLanguage(langCode);
