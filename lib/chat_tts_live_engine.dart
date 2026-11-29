@@ -530,7 +530,7 @@ class HellChatTtsController extends ChangeNotifier {
 
         if (matching.isNotEmpty) {
           Map<String, String> chosen;
-          if (v.gender == 'M') {
+          if (v.gender == 'F') {
             chosen = matching.firstWhere(
               (m) {
                 final n = (m['name'] ?? '').toLowerCase();
@@ -551,7 +551,8 @@ class HellChatTtsController extends ChangeNotifier {
         }
       }
 
-      await _offlineFallbackTts.setPitch(v.gender == 'M' ? 0.76 : 1.08);
+      await _offlineFallbackTts.setPitch(1.0);
+
       await _offlineFallbackTts.setSpeechRate((customSpeed * 0.48).clamp(0.22, 0.90));
       await _offlineFallbackTts.speak(text);
     } catch (_) {}
