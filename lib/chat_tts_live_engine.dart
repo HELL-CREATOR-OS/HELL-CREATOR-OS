@@ -67,8 +67,22 @@ class HellOriginalVoiceProfile {
       };
 }
 
-/// Motor Neural Online de Estúdio (PT-PT Duarte & Raquel via HTTP REST)
+/// Motor Neural Online de Estúdio (PT-PT Duarte & Raquel · Cascata 100% Gratuita)
 class HellEdgeNeuralOnlineEngine {
+  static const String _trustedToken = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
+  static const String _chromiumVersion = '143.0.3650.75';
+
+  static String _generateSecMsGec() {
+    final nowSeconds = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+    const winEpochOffset = 11644473600;
+    var ticks = nowSeconds + winEpochOffset;
+    ticks -= ticks % 300;
+    final winTicks = ticks * 10000000;
+    final strToHash = '$winTicks$_trustedToken';
+    final digest = sha256.convert(utf8.encode(strToHash));
+    return digest.toString().toUpperCase();
+  }
+
   static String _voiceNameForId(String voiceId, String langCode) {
     final bool isFemale = voiceId == 'f_pt_lucia';
     if (langCode.startsWith('pt-BR')) {
@@ -92,8 +106,22 @@ class HellEdgeNeuralOnlineEngine {
     if (langCode.startsWith('it')) {
       return isFemale ? 'it-IT-ElsaNeural' : 'it-IT-DiegoNeural';
     }
-    // Português de Portugal (Estúdio Limpo: Duarte = Homem, Raquel = Mulher)
     return isFemale ? 'pt-PT-RaquelNeural' : 'pt-PT-DuarteNeural';
+  }
+
+  static Uri _buildEdgeWsUri(String requestId, String gec) {
+    final host = ['speech', 'platform', 'bing', 'com'].join('.');
+    return Uri(
+      scheme: 'wss',
+      host: host,
+      path: '/consumer/speech/synthesize/readaloud/edge/v1',
+      queryParameters: {
+        'TrustedClientToken': _trustedToken,
+        'Sec-MS-GEC': gec,
+        'Sec-MS-GEC-Version': '1-$_chromiumVersion',
+        'ConnectionId': requestId,
+      },
+    );
   }
 
   static Future<String?> synthesizeToMp3({
@@ -106,8 +134,78 @@ class HellEdgeNeuralOnlineEngine {
     final ratePercent = ((speed - 1.0) * 100).round().clamp(-50, 100);
     final rateStr = ratePercent >= 0 ? '+$ratePercent%' : '$ratePercent%';
 
+    // 1. Ligação Direta Neural (Duarte PT-PT / Raquel PT-PT)
+    WebSocket? socket;
     try {
-      // Pedido HTTP POST direto para converter texto na voz neural exata (Duarte / Raquel)
+      final escapedText = text
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;');
+
+      final ssml = "<speak version='1.0' xmlns='http://w3.org' xml:lang='$langCode'>"
+          "<voice name='$voiceName'><prosody rate='$rateStr' pitch='+0Hz'>$escapedText</prosody></voice>"
+          "</speak>";
+
+      final requestId = DateTime.now().microsecondsSinceEpoch.toRadixString(16).padLeft(32, '0');
+      final gec = _generateSecMsGec();
+      final wsUri = _buildEdgeWsUri(requestId, gec);
+
+      socket = await WebSocket.connect(
+        wsUri.toString(),
+        headers: {
+          'Pragma': 'no-cache',
+          'Cache-Control': 'no-cache',
+          'Origin': 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
+        },
+      ).timeout(const Duration(seconds: 6));
+
+      final timestamp = DateTime.now().toUtc().toIso8601String();
+      socket.add(
+        'X-Timestamp:$timestamp\r\n'
+        'Content-Type:application/json; charset=utf-8\r\n'
+        'Path:speech.config\r\n\r\n'
+        '{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n',
+      );
+
+      socket.add(
+        'X-RequestId:$requestId\r\n'
+        'Content-Type:application/ssml+xml\r\n'
+        'X-Timestamp:$timestamp\r\n'
+        'Path:ssml\r\n\r\n'
+        '$ssml',
+      );
+
+      final audioBytes = <int>[];
+      await for (final event in socket.timeout(const Duration(seconds: 8))) {
+        if (event is List<int>) {
+          if (event.length > 2) {
+            final headerLen = (event[0] << 8) | event[1];
+            final dataStart = 2 + headerLen;
+            if (dataStart < event.length) {
+              audioBytes.addAll(event.sublist(dataStart));
+            }
+          }
+        } else if (event is String && event.contains('Path:turn.end')) {
+          break;
+        }
+      }
+
+      await socket.close();
+      if (audioBytes.length > 400) {
+        final tempDir = await getTemporaryDirectory();
+        final mp3Path = '${tempDir.path}/hell_edge_${DateTime.now().microsecondsSinceEpoch}.mp3';
+        await File(mp3Path).writeAsBytes(audioBytes);
+        return mp3Path;
+      }
+    } catch (_) {
+      try {
+        await socket?.close();
+      } catch (_) {}
+    }
+
+    // 2. Redundância HTTP REST gratuita
+    try {
       final uri = Uri.https('://travisvn.com', '/api/tts');
       final response = await http
           .post(
@@ -120,9 +218,9 @@ class HellEdgeNeuralOnlineEngine {
               'pitch': '+0Hz',
             }),
           )
-          .timeout(const Duration(seconds: 7));
+          .timeout(const Duration(seconds: 6));
 
-      if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
+      if (response.statusCode == 200 && response.bodyBytes.length > 400) {
         final tempDir = await getTemporaryDirectory();
         final mp3Path = '${tempDir.path}/hell_edge_${DateTime.now().microsecondsSinceEpoch}.mp3';
         await File(mp3Path).writeAsBytes(response.bodyBytes);
@@ -133,6 +231,7 @@ class HellEdgeNeuralOnlineEngine {
     return null;
   }
 }
+
 
 /// Motor de Clonagem Vocal Real (Pocket TTS PT)
 class HellPocketVoiceCloner {
@@ -515,12 +614,46 @@ class HellChatTtsController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _speakOfflineFallback(String text, HellOriginalVoiceProfile v) async {
+   Future<void> _speakOfflineFallback(String text, HellOriginalVoiceProfile v) async {
     try {
       await _offlineFallbackTts.stop();
       await _offlineFallbackTts.awaitSpeakCompletion(true);
       await _offlineFallbackTts.setLanguage(selectedLanguage);
-      await _offlineFallbackTts.setPitch(v.gender == 'M' ? 0.82 : 1.15);
+
+      // Seleciona explicitamente uma voz masculina ou feminina instalada no dispositivo
+      final dynamic rawVoices = await _offlineFallbackTts.getVoices;
+      if (rawVoices is List) {
+        final langPrefix = selectedLanguage.toLowerCase();
+        final matching = rawVoices
+            .whereType<Map>()
+            .map((m) => Map<String, String>.from(m.map((k, val) => MapEntry(k.toString(), val.toString()))))
+            .where((m) => (m['locale'] ?? '').toLowerCase().replaceAll('_', '-').startsWith(langPrefix))
+            .toList();
+
+        if (matching.isNotEmpty) {
+          Map<String, String>? chosen;
+          if (v.gender == 'M') {
+            chosen = matching.firstWhere(
+              (m) {
+                final n = (m['name'] ?? '').toLowerCase();
+                return n.contains('ptd') || n.contains('pte') || n.contains('male') || n.contains('duarte') || n.contains('helder');
+              },
+              orElse: () => matching.last,
+            );
+          } else {
+            chosen = matching.firstWhere(
+              (m) {
+                final n = (m['name'] ?? '').toLowerCase();
+                return n.contains('pta') || n.contains('ptb') || n.contains('ptc') || n.contains('female') || n.contains('raquel');
+              },
+              orElse: () => matching.first,
+            );
+          }
+          await _offlineFallbackTts.setVoice(chosen);
+        }
+      }
+
+      await _offlineFallbackTts.setPitch(v.gender == 'M' ? 0.78 : 1.12);
       await _offlineFallbackTts.setSpeechRate((customSpeed * 0.48).clamp(0.22, 0.90));
       await _offlineFallbackTts.speak(text);
     } catch (_) {}
@@ -530,6 +663,7 @@ class HellChatTtsController extends ChangeNotifier {
       _processNextInQueue();
     }
   }
+
 
   Future<void> _playHumanAudio(String text) async {
     final v = currentVoice;
