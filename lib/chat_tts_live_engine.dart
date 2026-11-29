@@ -244,7 +244,7 @@ class HellEdgeNeuralOnlineEngine {
       await for (final event in socket.timeout(const Duration(seconds: 6))) {
         if (event is List<int>) {
           if (event.length > 2) {
-            final headerLen = (event << 8) | event;
+           final headerLen = (event.first << 8) | event.elementAt(1);
             final dataStart = 2 + headerLen;
             if (dataStart < event.length) {
               audioBytes.addAll(event.sublist(dataStart));
