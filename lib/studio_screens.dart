@@ -13,6 +13,7 @@ import 'app_data.dart';
 import 'platform_logos.dart';
 import 'music_and_social.dart';
 import 'live_connectors.dart';
+import 'package:socket_io_client/socket_io_client.dart' as IO;
 
 BoxDecoration _neonBox() => BoxDecoration(
       gradient: const LinearGradient(
@@ -632,10 +633,15 @@ class ControlCenterScreen extends StatefulWidget {
   final Map<String, dynamic> user;
   final Function(Map<String, dynamic>) onUserUpdated;
   final VoidCallback onLogout;
+  final IO.Socket? socket;
+  final Map<String, String> platformHandles;
   final Map<String, bool> activePlatforms;
   final List<Map<String, String>> chatFeed;
   final String syncCode;
   final bool isSecondScreenPaired;
+  final String engineHost;
+  final Function(String newHost)? onEngineHostChanged;
+  final Function(String platformId, bool newState)? onTogglePlatformLive;
   final Function(String) onValidateSyncCode;
   final Widget Function()? buildOfficialAutomationsScreen;
   final Widget Function()? buildOfficialVoiceScreen;
@@ -646,10 +652,15 @@ class ControlCenterScreen extends StatefulWidget {
     required this.user,
     required this.onUserUpdated,
     required this.onLogout,
+    this.socket,
+    this.platformHandles = const <String, String>{},
     required this.activePlatforms,
     required this.chatFeed,
     required this.syncCode,
     required this.isSecondScreenPaired,
+    this.engineHost = '127.0.0.1',
+    this.onEngineHostChanged,
+    this.onTogglePlatformLive,
     required this.onValidateSyncCode,
     this.buildOfficialAutomationsScreen,
     this.buildOfficialVoiceScreen,
@@ -660,154 +671,1059 @@ class ControlCenterScreen extends StatefulWidget {
   State<ControlCenterScreen> createState() => _ControlCenterScreenState();
 }
 
-class _ControlCenterScreenState extends State<ControlCenterScreen> {
-  bool _ttsEnabled = true;
-  final TextEditingController _quickReplyCtrl = TextEditingController();
-  final AudioPlayer _previewPlayer = AudioPlayer();
+class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerProviderStateMixin {
+  final AudioPlayer _sfxPlayer = AudioPlayer();
+  final TextEditingController _chatInputCtrl = TextEditingController();
+  final TextEditingController _notesCtrl = TextEditingController();
+  final TextEditingController _pollQuestionCtrl = TextEditingController(text: 'Próxima partida?');
+  final TextEditingController _pollOpt1Ctrl = TextEditingController(text: '!sim');
+  final TextEditingController _pollOpt2Ctrl = TextEditingController(text: '!nao');
 
-  double _micVol = 0.85;
-  double _gameVol = 0.65;
-  double _musicVol = 0.45;
-  double _alertVol = 0.90;
-  bool _micMuted = false;
+  late AnimationController _pulseAnimCtrl;
+  Timer? _telemetryTimer;
 
-  final List<Map<String, String>> _liveChatBuffer = <Map<String, String>>[
-    {'platform': 'tiktok', 'user': '@joao_gamer', 'text': 'Que jogada absurda mano!!'},
-    {'platform': 'twitch', 'user': 'SofiaLive', 'text': 'A imagem 4K está brutal!'},
-    {'platform': 'youtube', 'user': 'CarlosPT', 'text': 'Salve para Portugal!'},
-    {'platform': 'kick', 'user': 'Nitro_99', 'text': 'Rumo à meta de hoje!'},
+  bool _panicMuted = false;
+  String? _expandedInlineTitle;
+  Widget? _expandedInlineWidget;
+
+  List<String> _activeWindows = <String>[
+    'chat_geral',
+    'alertas',
+    'live_analytics',
+    'musica_ducking',
   ];
 
-  final List<Map<String, dynamic>> _recentAlerts = <Map<String, dynamic>>[
-    {'type': 'SUB', 'user': 'SofiaLive', 'detail': 'Sub Tier 1 · 3 Meses', 'color': const Color(0xFFA855F7), 'icon': Icons.star_rounded},
-    {'type': 'DONATION', 'user': 'CarlosPT', 'detail': '€15.00 · MB WAY', 'color': const Color(0xFF10B981), 'icon': Icons.euro_rounded},
-    {'type': 'PRESENTE', 'user': '@joao_gamer', 'detail': 'Galáxia (1000 Moedas)', 'color': const Color(0xFFF43F5E), 'icon': Icons.auto_awesome},
-    {'type': 'FOLLOW', 'user': 'Nitro_99', 'detail': 'Novo Seguidor Kick', 'color': const Color(0xFF38BDF8), 'icon': Icons.person_add_alt_1},
-  ];
+  Color _chatBgColor = const Color(0xFF04091A);
+  Color _chatTextColor = Colors.white;
+  double _chatFontSize = 13.0;
+  String _chatFontFamily = 'Default';
+  bool _showPlatformIcons = true;
+  bool _chatTtsEnabled = true;
+  String _chatPlatformFilter = 'all';
 
-  final List<double> _bitrateSamples = <double>[5.8, 6.2, 6.4, 6.1, 6.5, 6.7, 6.5, 6.6];
+  final Map<String, bool> _alertFilterTypes = <String, bool>{
+    'gift': true,
+    'follow': true,
+    'sub': true,
+    'donation': true,
+  };
+  final List<Map<String, dynamic>> _realSessionAlerts = <Map<String, dynamic>>[];
+
+  final List<FlSpot> _chatActivitySpots = List<FlSpot>.generate(12, (i) => FlSpot(i.toDouble(), 0));
+  final Map<String, int> _platformMsgCounters = <String, int>{
+    'twitch': 0,
+    'tiktok': 0,
+    'youtube': 0,
+    'kick': 0,
+  };
+  final Map<String, DateTime> _platformLastActivity = <String, DateTime>{};
+  int _lastKnownMessageCount = 0;
+  int _tickCounter = 12;
+
+  double _musicBaseVolume = 0.80;
+  bool _autoDuckingEnabled = true;
+  bool _isDuckedNow = false;
+
+  bool _pollActive = false;
+  int _pollVotes1 = 0;
+  int _pollVotes2 = 0;
+
+  static const Map<String, Map<String, dynamic>> _windowCatalog = <String, Map<String, dynamic>>{
+    'chat_geral': {'title': 'Chat Geral', 'icon': Icons.forum_rounded, 'accent': Color(0xFF38BDF8)},
+    'alertas': {'title': 'Alertas', 'icon': Icons.notifications_active_rounded, 'accent': Color(0xFFA855F7)},
+    'live_analytics': {'title': 'Gráficos & Pulso Ao Vivo', 'icon': Icons.show_chart_rounded, 'accent': Color(0xFF22D3EE)},
+    'musica_ducking': {'title': 'Música & Auto-Ducking', 'icon': Icons.music_note_rounded, 'accent': Color(0xFF10B981)},
+    'pedidos_musica': {'title': 'Pedidos de Música (!pedir)', 'icon': Icons.queue_music_rounded, 'accent': Color(0xFFF59E0B)},
+    'cenas_overlay': {'title': 'Cenas OBS & Votação Real', 'icon': Icons.layers_rounded, 'accent': Color(0xFF6366F1)},
+    'soundboard': {'title': 'Soundboard Rápido', 'icon': Icons.graphic_eq_rounded, 'accent': Color(0xFFEC4899)},
+    'notas': {'title': 'Notas & Guião', 'icon': Icons.sticky_note_2_rounded, 'accent': Color(0xFF94A3B8)},
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseAnimCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    )..repeat(reverse: true);
+
+    _bindSocketTelemetry();
+    _loadPreferences();
+    _startRealTimeTelemetryLoop();
+  }
+
+  void _bindSocketTelemetry() {
+    final s = widget.socket;
+    if (s == null) return;
+    s.on('poll_update', (data) {
+      if (!mounted || data is! Map) return;
+      setState(() {
+        _pollActive = data['active'] == true;
+        _pollVotes1 = (data['votes1'] as num?)?.toInt() ?? 0;
+        _pollVotes2 = (data['votes2'] as num?)?.toInt() ?? 0;
+      });
+    });
+  }
+
+  Future<void> _loadPreferences() async {
+    final p = await SharedPreferences.getInstance();
+    final savedWindows = p.getStringList('hell_cc_windows_v3');
+    if (savedWindows != null && savedWindows.isNotEmpty) {
+      _activeWindows = savedWindows;
+    }
+    _chatBgColor = Color(p.getInt('hell_cc_chat_bg') ?? 0xFF04091A);
+    _chatTextColor = Color(p.getInt('hell_cc_chat_txt') ?? 0xFFFFFFFF);
+    _chatFontSize = p.getDouble('hell_cc_chat_size') ?? 13.0;
+    _chatFontFamily = p.getString('hell_cc_chat_font') ?? 'Default';
+    _showPlatformIcons = p.getBool('hell_cc_chat_icons') ?? true;
+    _notesCtrl.text = p.getString('hell_cc_notes') ?? '';
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _savePreferences() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList('hell_cc_windows_v3', _activeWindows);
+    await p.setInt('hell_cc_chat_bg', _chatBgColor.value);
+    await p.setInt('hell_cc_chat_txt', _chatTextColor.value);
+    await p.setDouble('hell_cc_chat_size', _chatFontSize);
+    await p.setString('hell_cc_chat_font', _chatFontFamily);
+    await p.setBool('hell_cc_chat_icons', _showPlatformIcons);
+    await p.setString('hell_cc_notes', _notesCtrl.text);
+  }
+
+  void _startRealTimeTelemetryLoop() {
+    _telemetryTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (!mounted) return;
+      final ttsCtrl = HellChatTtsController.activeInstance;
+      final realMsgs = ttsCtrl?.messages ?? <HellLiveChatMessage>[];
+
+      final currentCount = realMsgs.length;
+      final delta = (currentCount - _lastKnownMessageCount).clamp(0, 60);
+      _lastKnownMessageCount = currentCount;
+
+      if (delta > 0 && realMsgs.isNotEmpty) {
+        for (int i = 0; i < delta && i < realMsgs.length; i++) {
+          final m = realMsgs[i];
+          final pKey = m.platform.toLowerCase();
+          _platformMsgCounters[pKey] = (_platformMsgCounters[pKey] ?? 0) + 1;
+          _platformLastActivity[pKey] = m.timestamp;
+
+          if (m.isGiftOrDonation || m.badge == 'SUB' || m.badge == 'FOLLOW') {
+            final exists = _realSessionAlerts.any((a) => a['id'] == m.id);
+            if (!exists) {
+              final typeKey = m.isGiftOrDonation ? 'gift' : (m.badge == 'SUB' ? 'sub' : 'follow');
+              _realSessionAlerts.insert(0, <String, dynamic>{
+                'id': m.id,
+                'type': typeKey,
+                'platform': m.platform,
+                'user': m.sender,
+                'detail': m.giftInfo.isNotEmpty ? '${m.giftInfo} · ${m.text}' : m.text,
+                'time': TimeOfDay.fromDateTime(m.timestamp).format(context),
+              });
+            }
+          }
+        }
+      }
+
+      _chatActivitySpots.removeAt(0);
+      _chatActivitySpots.add(FlSpot(_tickCounter.toDouble(), delta.toDouble()));
+      _tickCounter++;
+
+      if (_autoDuckingEnabled && !_panicMuted) {
+        final speaking = ttsCtrl?.isSpeaking ?? false;
+        if (speaking && !_isDuckedNow) {
+          _isDuckedNow = true;
+          try {
+            await MusicDeckController.sharedPlayer?.setVolume((_musicBaseVolume * 0.20).clamp(0.05, 1.0));
+          } catch (_) {}
+        } else if (!speaking && _isDuckedNow) {
+          _isDuckedNow = false;
+          try {
+            await MusicDeckController.sharedPlayer?.setVolume(_musicBaseVolume);
+          } catch (_) {}
+        }
+      }
+
+      setState(() {});
+    });
+  }
 
   @override
   void dispose() {
-    _quickReplyCtrl.dispose();
-    _previewPlayer.dispose();
+    _telemetryTimer?.cancel();
+    _pulseAnimCtrl.dispose();
+    _chatInputCtrl.dispose();
+    _notesCtrl.dispose();
+    _pollQuestionCtrl.dispose();
+    _pollOpt1Ctrl.dispose();
+    _pollOpt2Ctrl.dispose();
+    _sfxPlayer.dispose();
     super.dispose();
   }
 
-  void _openOfficialModuleInsideControlCenter(String title, Widget officialScreen) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: const Color(0xFF050B1E),
-          appBar: AppBar(
-            backgroundColor: const Color(0xFF0A1433),
-            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5)),
-          ),
-          body: officialScreen,
-        ),
-      ),
-    );
+  Future<void> _togglePanicMute() async {
+    setState(() => _panicMuted = !_panicMuted);
+    if (_panicMuted) {
+      await _sfxPlayer.stop();
+      await MusicDeckController.stopImmediately();
+      await HellChatTtsController.activeInstance?.stopAndClearQueue();
+    }
   }
 
-  void _simulateLiveAction({
-    required String moduleLabel,
-    required String title,
-    required String subtitle,
-    Color accent = const Color(0xFF38BDF8),
-    String soundAsset = 'sounds/tap_pulse.wav',
-    String? spokenText,
-  }) {
+  Future<void> _replayRealAlert(Map<String, dynamic> alert) async {
+    if (_panicMuted) return;
+    final typeKey = (alert['type'] ?? 'gift').toString();
+    final user = (alert['user'] ?? '').toString();
+    final detail = (alert['detail'] ?? '').toString();
+    final ttsCtrl = HellChatTtsController.activeInstance;
+    final recordedClip = ttsCtrl?.customAlertClips[typeKey];
+
+    LocalObsServer.pushAlert(user, detail, '');
+    try {
+      widget.socket?.emit('trigger_overlay_alert', {
+        'room': _activeRoomName(),
+        'alertData': {'user': user, 'message': detail, 'duration': 5},
+      });
+    } catch (_) {}
+
+    if (ttsCtrl != null) {
+      ttsCtrl.enqueueSpeech('$user: $detail', alertClipPath: recordedClip, highPriority: true);
+    } else {
+      await HellChatTtsController.speakGlobal('$user: $detail');
+    }
+
+        if (!mounted) return;
     LiveActionSimulator.showSimulatedOverlay(
       context,
-      category: moduleLabel,
-      title: title,
-      subtitle: subtitle,
-      accent: accent,
-      soundPathOrUrl: soundAsset,
-      spokenText: spokenText,
-      audioPlayer: _previewPlayer,
-      onSpeakVoice: (txt) => HellNeuralVoiceEngine.speak(txt),
+      category: 'REPETIÇÃO DE ALERTA',
+      title: user,
+      subtitle: detail,
+      accent: const Color(0xFFA855F7),
+      soundPathOrUrl: 'sounds/tap_glass.wav',
+      audioPlayer: _sfxPlayer,
     );
   }
 
-  Color _platColor(String p) {
-    switch (p.toLowerCase()) {
-      case 'tiktok':
-        return const Color(0xFFFF2A5F);
+  String _activeRoomName() {
+    for (final entry in widget.platformHandles.entries) {
+      if (widget.activePlatforms[entry.key] == true && entry.value.trim().isNotEmpty) {
+        return entry.value.replaceAll('@', '').trim().toLowerCase();
+      }
+    }
+    return 'default';
+  }
+
+  Color _platColor(String plat) {
+    switch (plat.toLowerCase()) {
       case 'twitch':
         return const Color(0xFF9146FF);
+      case 'tiktok':
+        return const Color(0xFF25F4EE);
       case 'youtube':
         return const Color(0xFFFF0033);
+      case 'kick':
       default:
         return const Color(0xFF53FC18);
     }
   }
 
-  Widget _buildTopMultiPlatformWindow(bool isWide) {
-    final basePlatforms = <Map<String, dynamic>>[
-      {'id': 'tiktok', 'name': 'TikTok', 'active': widget.activePlatforms['tiktok'] == true, 'viewers': widget.activePlatforms['tiktok'] == true ? 142 : 0},
-      {'id': 'twitch', 'name': 'Twitch', 'active': widget.activePlatforms['twitch'] == true, 'viewers': widget.activePlatforms['twitch'] == true ? 68 : 0},
-      {'id': 'youtube', 'name': 'YouTube', 'active': widget.activePlatforms['youtube'] == true, 'viewers': widget.activePlatforms['youtube'] == true ? 95 : 0},
-      {'id': 'kick', 'name': 'Kick', 'active': widget.activePlatforms['kick'] == true, 'viewers': widget.activePlatforms['kick'] == true ? 41 : 0},
-    ];
-    final int displayTotal = basePlatforms.fold<int>(0, (sum, p) => sum + ((p['active'] == true) ? (p['viewers'] as int? ?? 0) : 0));
+  void _openExpandedWindow(String title, Widget content) {
+    setState(() {
+      _expandedInlineTitle = title;
+      _expandedInlineWidget = content;
+    });
+  }
 
-    return HellCockpitWindow(
-      title: 'MULTIPLATAFORMAS · TRANSMISSÃO EM TEMPO REAL',
-      icon: Icons.sensors_rounded,
-      accent: const Color(0xFF38BDF8),
-      badge: 'TOTAL: $displayTotal',
-      onTestPressed: () => _simulateLiveAction(
-        moduleLabel: 'TESTE MULTIPLATAFORMA',
-        title: 'Sinal & Áudio Verificados ($displayTotal espectadores)',
-        subtitle: 'Overlays 4K, alertas e retorno de som operacionais.',
-        soundAsset: 'sounds/tap_cyber.wav',
-        spokenText: 'Teste multiplataforma concluído com sucesso!',
-      ),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: basePlatforms.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: isWide ? 4 : 2,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: isWide ? 1.85 : 1.40,
+  void _closeExpandedWindow() {
+    setState(() {
+      _expandedInlineTitle = null;
+      _expandedInlineWidget = null;
+    });
+  }
+
+  void _openEngineIpDialog() {
+    final ipCtrl = TextEditingController(text: widget.engineHost);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF0B1636),
+        title: const Text('IP do Servidor Motor (PC / Rede)', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 15, fontWeight: FontWeight.w900)),
+        content: TextField(
+          controller: ipCtrl,
+          decoration: const InputDecoration(labelText: 'IP do PC na rede Wi-Fi (ex: 192.168.1.50)', isDense: true),
         ),
-        itemBuilder: (_, idx) {
-          final p = basePlatforms[idx];
-          final id = p['id'] as String;
-          final name = p['name'] as String;
-          final isOnline = p['active'] == true;
-          final viewers = isOnline ? (p['viewers'] as int? ?? 0) : 0;
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () {
+              final clean = ipCtrl.text.trim();
+              if (clean.isNotEmpty) {
+                widget.onEngineHostChanged?.call(clean);
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('Ligar'),
+          ),
+        ],
+      ),
+    );
+  }
 
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: PlatformGlassTile(
-                  platform: id,
-                  label: name,
-                  isActive: isOnline,
-                  onTap: () {
-                    setState(() => widget.activePlatforms[id] = !isOnline);
-                    _simulateLiveAction(
-                      moduleLabel: name.toUpperCase(),
-                      title: !isOnline ? '$name LIGADO (EM DIRETO)' : '$name DESLIGADO',
-                      subtitle: !isOnline ? 'Chat e alertas de $name sincronizados!' : 'Transmissão em $name terminada.',
-                      accent: !isOnline ? Colors.greenAccent : const Color(0xFF38BDF8),
-                      soundAsset: 'sounds/tap_glass.wav',
-                    );
-                  },
+  Widget _buildFixedTopCommandBar() {
+    final platforms = <Map<String, String>>[
+      {'id': 'twitch', 'name': 'Twitch', 'key': 'Twitch'},
+      {'id': 'tiktok', 'name': 'TikTok', 'key': 'TikTok'},
+      {'id': 'youtube', 'name': 'YouTube', 'key': 'YouTube'},
+      {'id': 'kick', 'name': 'Kick', 'key': 'Kick'},
+    ];
+
+    final int realTotalViewers = platforms.fold(0, (sum, p) {
+      if (widget.activePlatforms[p['id']] != true) return sum;
+      return sum + (LocalObsServer.platformViewers[p['key']] ?? 0);
+    });
+    final bool serverOnline = widget.socket?.connected == true;
+
+    Widget buildPlatformChips() {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: platforms.map((p) {
+            final id = p['id']!;
+            final name = p['name']!;
+            final isOn = widget.activePlatforms[id] == true;
+            final accent = _platColor(id);
+            final viewers = LocalObsServer.platformViewers[p['key']!] ?? 0;
+            final lastMsgTime = _platformLastActivity[id];
+            final hasPulse = lastMsgTime != null && DateTime.now().difference(lastMsgTime).inSeconds <= 3;
+
+            return Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  if (widget.onTogglePlatformLive != null) {
+                    widget.onTogglePlatformLive!(id, !isOn);
+                  } else {
+                    setState(() => widget.activePlatforms[id] = !isOn);
+                  }
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: isOn ? accent.withOpacity(0.22) : const Color(0xFF04091A),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: hasPulse ? Colors.amberAccent : (isOn ? Colors.greenAccent : Colors.white12),
+                      width: hasPulse ? 2.0 : (isOn ? 1.5 : 1.0),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PlatformBrandLogo(platform: id, size: 16),
+                      const SizedBox(width: 6),
+                      Text(name, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: isOn ? Colors.white : Colors.white60)),
+                      if (isOn) ...[
+                        const SizedBox(width: 5),
+                        Text('$viewers', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.greenAccent)),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-              Positioned(
-                bottom: 6,
-                right: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: Colors.black.withOpacity(0.72), borderRadius: BorderRadius.circular(999)),
-                  child: Text('$viewers', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Colors.white)),
+            );
+          }).toList(),
+        ),
+      );
+    }
+
+    Widget buildActionControls() {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: _openEngineIpDialog,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedBuilder(
+                  animation: _pulseAnimCtrl,
+                  builder: (_, __) => Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: (serverOnline ? Colors.greenAccent : Colors.amberAccent).withOpacity(0.45 + (_pulseAnimCtrl.value * 0.55)),
+                    ),
+                  ),
                 ),
+                const SizedBox(width: 5),
+                Text(
+                  '$realTotalViewers · ${serverOnline ? "SYNC" : "IP"}',
+                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF38BDF8)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (_expandedInlineWidget != null)
+            TextButton.icon(
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+              onPressed: _closeExpandedWindow,
+              icon: const Icon(Icons.close_fullscreen_rounded, size: 15, color: Colors.amberAccent),
+              label: const Text('Grelha', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.amberAccent)),
+            )
+          else
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                side: const BorderSide(color: Color(0xFF38BDF8)),
+              ),
+              onPressed: _openAddRemoveWindowsDialog,
+              icon: const Icon(Icons.add_box_rounded, size: 15, color: Color(0xFF38BDF8)),
+              label: const Text('Janelas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
+            ),
+          const SizedBox(width: 6),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _panicMuted ? Colors.redAccent : const Color(0xFFB91C1C),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+            ),
+            onPressed: _togglePanicMute,
+            icon: Icon(_panicMuted ? Icons.volume_off_rounded : Icons.notifications_off_rounded, size: 15),
+            label: Text(_panicMuted ? 'SILENCIADO' : 'SILENCIAR', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900)),
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF071029),
+        border: Border(bottom: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.45), width: 1.4)),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.6), blurRadius: 12, offset: const Offset(0, 4))],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 760) {
+            return Row(
+              children: [
+                Expanded(child: buildPlatformChips()),
+                const SizedBox(width: 10),
+                buildActionControls(),
+              ],
+            );
+          }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              buildPlatformChips(),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  InkWell(
+                    onTap: _openEngineIpDialog,
+                    child: Text(
+                      'AUDIÊNCIA: $realTotalViewers · ${serverOnline ? "SYNC" : "CONFIG IP"}',
+                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF38BDF8)),
+                    ),
+                  ),
+                  buildActionControls(),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+  void _openChatCustomizationDialog() {
+    final bgColors = [
+      const Color(0xFF04091A),
+      const Color(0xFF000000),
+      const Color(0xFF0F172A),
+      const Color(0xFF1E1B4B),
+      const Color(0xFF064E3B),
+      const Color(0xFF3B0764),
+    ];
+    final textColors = [
+      Colors.white,
+      const Color(0xFF38BDF8),
+      const Color(0xFF4ADE80),
+      const Color(0xFFFACC15),
+      const Color(0xFFF472B6),
+      const Color(0xFFE2E8F0),
+    ];
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => AlertDialog(
+          backgroundColor: const Color(0xFF0B1636),
+          title: const Text('Personalizar 100% o Chat Geral', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 15, fontWeight: FontWeight.w900)),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: const Color(0xFF38BDF8),
+                    title: const Text('Ícone da Plataforma antes do Nome', style: TextStyle(fontSize: 12)),
+                    value: _showPlatformIcons,
+                    onChanged: (v) {
+                      setState(() => _showPlatformIcons = v);
+                      setModal(() {});
+                      _savePreferences();
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('Cor de Fundo:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: bgColors.map((c) => GestureDetector(
+                          onTap: () {
+                            setState(() => _chatBgColor = c);
+                            setModal(() {});
+                            _savePreferences();
+                          },
+                          child: CircleAvatar(
+                            radius: 14,
+                            backgroundColor: c,
+                            child: _chatBgColor == c ? const Icon(Icons.check, size: 14, color: Colors.amberAccent) : null,
+                          ),
+                        )).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Cor da Letra:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: textColors.map((c) => GestureDetector(
+                          onTap: () {
+                            setState(() => _chatTextColor = c);
+                            setModal(() {});
+                            _savePreferences();
+                          },
+                          child: CircleAvatar(
+                            radius: 14,
+                            backgroundColor: c,
+                            child: _chatTextColor == c ? const Icon(Icons.check, size: 14, color: Colors.black) : null,
+                          ),
+                        )).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Tamanho da Letra: ${_chatFontSize.toStringAsFixed(0)} px', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  Slider(
+                    value: _chatFontSize,
+                    min: 10,
+                    max: 22,
+                    divisions: 12,
+                    activeColor: const Color(0xFF38BDF8),
+                    onChanged: (v) {
+                      setState(() => _chatFontSize = v);
+                      setModal(() {});
+                      _savePreferences();
+                    },
+                  ),
+                  DropdownButtonFormField<String>(
+                    value: _chatFontFamily,
+                    dropdownColor: const Color(0xFF04091A),
+                    decoration: const InputDecoration(labelText: 'Tipo de Letra', isDense: true),
+                    items: const [
+                      DropdownMenuItem(value: 'Default', child: Text('Moderna (Padrão)')),
+                      DropdownMenuItem(value: 'monospace', child: Text('Monospace / Gamer')),
+                      DropdownMenuItem(value: 'serif', child: Text('Clássica (Serif)')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) {
+                        setState(() => _chatFontFamily = v);
+                        setModal(() {});
+                        _savePreferences();
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Concluir')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChatGeralWindow() {
+    final ttsCtrl = HellChatTtsController.activeInstance;
+    final engineMsgs = ttsCtrl?.messages ?? <HellLiveChatMessage>[];
+
+    final filteredMsgs = engineMsgs.where((m) {
+      if (_chatPlatformFilter == 'all') return true;
+      return m.platform.toLowerCase() == _chatPlatformFilter;
+    }).toList();
+
+    return _buildWindowShell(
+      windowId: 'chat_geral',
+      title: 'CHAT GERAL',
+      icon: Icons.forum_rounded,
+      accent: const Color(0xFF38BDF8),
+      badge: '${filteredMsgs.length} AO VIVO',
+      onExpandPage: widget.buildOfficialVoiceScreen != null
+          ? () => _openExpandedWindow('Chat Geral & Voz Neural', widget.buildOfficialVoiceScreen!())
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+                  onPressed: _openChatCustomizationDialog,
+                  icon: const Icon(Icons.palette_rounded, size: 14, color: Color(0xFF38BDF8)),
+                  label: const Text('Personalizar', style: TextStyle(fontSize: 10.5)),
+                ),
+                const SizedBox(width: 6),
+                ...['all', 'twitch', 'tiktok', 'youtube', 'kick'].map((f) {
+                  final sel = _chatPlatformFilter == f;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: ChoiceChip(
+                      label: Text(f == 'all' ? 'Todas' : f.toUpperCase(), style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800)),
+                      selected: sel,
+                      selectedColor: const Color(0xFF1E78FF),
+                      onSelected: (_) => setState(() => _chatPlatformFilter = f),
+                    ),
+                  );
+                }),
+                IconButton(
+                  tooltip: 'Ativar/Desativar Leitura TTS',
+                  icon: Icon(
+                    _chatTtsEnabled ? Icons.record_voice_over_rounded : Icons.voice_over_off_rounded,
+                    color: _chatTtsEnabled ? Colors.greenAccent : Colors.white38,
+                    size: 19,
+                  ),
+                  onPressed: () {
+                    setState(() => _chatTtsEnabled = !_chatTtsEnabled);
+                    ttsCtrl?.toggleTts(_chatTtsEnabled);
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            height: 215,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: _chatBgColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.35)),
+            ),
+            child: filteredMsgs.isEmpty
+                ? const Center(
+                    child: Text(
+                      'A aguardar mensagens reais das plataformas ligadas...\nToca numa mensagem quando chegar para a fixar no overlay OBS.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11.5, color: Colors.white54),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: filteredMsgs.length.clamp(0, 50),
+                    separatorBuilder: (_, __) => const SizedBox(height: 6),
+                    itemBuilder: (_, i) {
+                      final m = filteredMsgs[i];
+                      final accent = _platColor(m.platform);
+                      return InkWell(
+                        onTap: () {
+                          try {
+                            widget.socket?.emit('pin_chat_message', {
+                              'room': _activeRoomName(),
+                              'user': m.sender,
+                              'message': m.text,
+                            });
+                          } catch (_) {}
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('📌 Mensagem de ${m.sender} fixada no Overlay OBS!')),
+                          );
+                        },
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_showPlatformIcons)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 1, right: 7),
+                                child: PlatformBrandLogo(platform: m.platform, size: 14),
+                            ),
+                            Expanded(
+                              child: RichText(
+                                text: TextSpan(
+                                  style: TextStyle(
+                                    fontSize: _chatFontSize,
+                                    fontFamily: _chatFontFamily == 'Default' ? null : _chatFontFamily,
+                                    color: _chatTextColor,
+                                    height: 1.3,
+                                  ),
+                                  children: [
+                                    if (m.badge.isNotEmpty)
+                                      TextSpan(
+                                        text: '[${m.badge}] ',
+                                        style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.amberAccent),
+                                      ),
+                                    TextSpan(
+                                      text: '${m.sender}: ',
+                                      style: TextStyle(fontWeight: FontWeight.w900, color: accent),
+                                    ),
+                                    TextSpan(text: m.text),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 36,
+                  child: TextField(
+                    controller: _chatInputCtrl,
+                    style: const TextStyle(fontSize: 12),
+                    decoration: InputDecoration(
+                      hintText: 'Enviar mensagem ou comando (!pedir ...)',
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      filled: true,
+                      fillColor: const Color(0xFF04091A),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onSubmitted: (_) => _sendRealMessage(),
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.send_rounded, color: Color(0xFF38BDF8)),
+                onPressed: _sendRealMessage,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _sendRealMessage() {
+    final txt = _chatInputCtrl.text.trim();
+    if (txt.isEmpty) return;
+    _chatInputCtrl.clear();
+
+    final senderName = (widget.user['nickname'] ?? 'Streamer').toString();
+    final msgObj = HellLiveChatMessage(
+      id: 'host_${DateTime.now().microsecondsSinceEpoch}',
+      platform: 'twitch',
+      sender: senderName,
+      text: txt,
+      badge: 'HOST',
+      timestamp: DateTime.now(),
+    );
+
+    if (HellChatTtsController.activeInstance != null) {
+      HellChatTtsController.activeInstance!.ingestIncomingMessage(msgObj);
+    } else if (_chatTtsEnabled && !_panicMuted) {
+      HellChatTtsController.speakGlobal(txt);
+    }
+
+    try {
+      widget.socket?.emit('pin_chat_message', {
+        'room': _activeRoomName(),
+        'user': senderName,
+        'message': txt,
+      });
+    } catch (_) {}
+    setState(() {});
+  }
+
+  Widget _buildAlertasWindow() {
+    final visibleAlerts = _realSessionAlerts.where((a) => _alertFilterTypes[a['type']] == true).toList();
+
+    return _buildWindowShell(
+      windowId: 'alertas',
+      title: 'ALERTAS',
+      icon: Icons.notifications_active_rounded,
+      accent: const Color(0xFFA855F7),
+      badge: '${visibleAlerts.length} REAIS',
+      onExpandPage: widget.buildOfficialAutomationsScreen != null
+          ? () => _openExpandedWindow('Estúdio de Alertas & Automações', widget.buildOfficialAutomationsScreen!())
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _alertFilterChip('gift', 'Presentes', Colors.amberAccent),
+                _alertFilterChip('follow', 'Seguidores', const Color(0xFF38BDF8)),
+                _alertFilterChip('sub', 'Subs', Colors.purpleAccent),
+                _alertFilterChip('donation', 'Doações', Colors.greenAccent),
+                if (visibleAlerts.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFA855F7),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    ),
+                    onPressed: () => _replayRealAlert(visibleAlerts.first),
+                    icon: const Icon(Icons.replay_rounded, size: 14),
+                    label: const Text('Repetir Último', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (visibleAlerts.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: const Color(0xFF04091A), borderRadius: BorderRadius.circular(12)),
+              child: const Text(
+                'Nenhum alerta real recebido ainda com os filtros ativos.\nAssim que entrarem presentes, seguidores ou subscrições, aparecerão aqui com botão de Repetir.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 11.5, color: Colors.white54),
+              ),
+            )
+          else
+            ...visibleAlerts.take(10).map((a) {
+              final plat = (a['platform'] ?? 'tiktok').toString();
+              return Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF04091A),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: const Color(0xFFA855F7).withOpacity(0.45)),
+                ),
+                child: Row(
+                  children: [
+                    PlatformBrandLogo(platform: plat, size: 15),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${a['user']} · ${a['time']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: Colors.amberAccent)),
+                          Text(a['detail'].toString(), style: const TextStyle(fontSize: 11, color: Colors.white)),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Repetir Alerta (Som + Voz Gravada/TTS)',
+                      icon: const Icon(Icons.replay_circle_filled_rounded, color: Color(0xFF38BDF8), size: 22),
+                      onPressed: () => _replayRealAlert(a),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _alertFilterChip(String key, String label, Color color) {
+    final active = _alertFilterTypes[key] == true;
+    return Padding(
+      padding: const EdgeInsets.only(right: 5),
+      child: FilterChip(
+        label: Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: active ? Colors.black : Colors.white70)),
+        selected: active,
+        selectedColor: color,
+        backgroundColor: const Color(0xFF04091A),
+        onSelected: (v) => setState(() => _alertFilterTypes[key] = v),
+      ),
+    );
+  }
+  Widget _buildLiveAnalyticsWindow() {
+    final currentRate = _chatActivitySpots.isNotEmpty ? _chatActivitySpots.last.y.toInt() : 0;
+    final isSpeaking = HellChatTtsController.activeInstance?.isSpeaking ?? false;
+    final totalMsgs = _platformMsgCounters.values.fold(0, (a, b) => a + b);
+
+    return _buildWindowShell(
+      windowId: 'live_analytics',
+      title: 'GRÁFICOS & PULSO EM TEMPO REAL',
+      icon: Icons.show_chart_rounded,
+      accent: const Color(0xFF22D3EE),
+      badge: '$currentRate MSG/S',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 110,
+            child: LineChart(
+              LineChartData(
+                minY: 0,
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  getDrawingHorizontalLine: (_) => FlLine(color: Colors.white10, strokeWidth: 1),
+                ),
+                titlesData: const FlTitlesData(show: false),
+                borderData: FlBorderData(show: false),
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: _chatActivitySpots,
+                    isCurved: true,
+                    color: const Color(0xFF22D3EE),
+                    barWidth: 3,
+                    dotData: const FlDotData(show: false),
+                    belowBarData: BarAreaData(show: true, color: const Color(0xFF22D3EE).withOpacity(0.18)),
+                  ),
+                ],
+              ),
+              duration: const Duration(milliseconds: 280),
+            ),
+          ),
+          const SizedBox(height: 10),
+          ...['twitch', 'tiktok', 'youtube', 'kick'].map((plat) {
+            final count = _platformMsgCounters[plat] ?? 0;
+            final ratio = totalMsgs == 0 ? 0.0 : (count / totalMsgs).clamp(0.0, 1.0);
+            final accent = _platColor(plat);
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 5),
+              child: Row(
+                children: [
+                  PlatformBrandLogo(platform: plat, size: 13),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    width: 54,
+                    child: Text(plat.toUpperCase(), style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800)),
+                  ),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: ratio),
+                        duration: const Duration(milliseconds: 350),
+                        builder: (_, val, __) => LinearProgressIndicator(
+                          value: val,
+                          minHeight: 7,
+                          backgroundColor: Colors.white10,
+                          valueColor: AlwaysStoppedAnimation(accent),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text('$count', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: accent)),
+                ],
+              ),
+            );
+          }),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(
+                isSpeaking ? Icons.graphic_eq_rounded : Icons.hearing_rounded,
+                size: 16,
+                color: isSpeaking ? Colors.greenAccent : Colors.white54,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  isSpeaking ? 'Motor Neural TTS ativo (Auto-Ducking ligado)' : 'Motor de Voz em escuta ativa',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: isSpeaking ? Colors.greenAccent : Colors.white70),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMusicaDuckingWindow() {
+    return _buildWindowShell(
+      windowId: 'musica_ducking',
+      title: 'MÚSICA & AUTO-DUCKING',
+      icon: Icons.music_note_rounded,
+      accent: const Color(0xFF10B981),
+      badge: _isDuckedNow ? 'AUTO-DUCKING' : (_autoDuckingEnabled ? 'DUCK ON' : 'MANUAL'),
+      onExpandPage: widget.buildOfficialMusicScreen != null
+          ? () => _openExpandedWindow('Estúdio de Música & Rádios', widget.buildOfficialMusicScreen!())
+          : null,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: MusicDeckController.isPlayingNotifier,
+        builder: (_, isPlaying, __) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ValueListenableBuilder<String>(
+                valueListenable: MusicDeckController.currentTitleNotifier,
+                builder: (_, title, __) => Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(icon: const Icon(Icons.skip_previous_rounded, color: Color(0xFF38BDF8)), onPressed: () => MusicDeckController.previousTrack()),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+                    onPressed: () {
+                      if (_panicMuted) return;
+                      MusicDeckController.togglePlayPause();
+                    },
+                    icon: Icon(isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                    label: Text(isPlaying ? 'Pausar' : 'Tocar'),
+                  ),
+                  IconButton(icon: const Icon(Icons.skip_next_rounded, color: Color(0xFF38BDF8)), onPressed: () => MusicDeckController.nextTrack()),
+                ],
+              ),
+              Row(
+                children: [
+                  const Icon(Icons.volume_up_rounded, size: 16),
+                  Expanded(
+                    child: Slider(
+                      value: _musicBaseVolume,
+                      activeColor: const Color(0xFF10B981),
+                      onChanged: (v) async {
+                        setState(() => _musicBaseVolume = v);
+                        if (!_isDuckedNow) {
+                          await MusicDeckController.sharedPlayer?.setVolume(v);
+                        }
+                      },
+                    ),
+                  ),
+                  Text('${(_musicBaseVolume * 100).round()}%', style: const TextStyle(fontSize: 11)),
+                ],
+              ),
+              SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                activeColor: const Color(0xFF10B981),
+                title: const Text('Auto-Ducking Automático', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                subtitle: const Text('Baixa automaticamente a música para 20% sempre que entra voz TTS ou alerta.', style: TextStyle(fontSize: 10)),
+                value: _autoDuckingEnabled,
+                onChanged: (v) => setState(() => _autoDuckingEnabled = v),
               ),
             ],
           );
@@ -816,282 +1732,428 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
     );
   }
 
-  Widget _buildChatModule() {
-    final allMsgs = <Map<String, String>>[...widget.chatFeed, ..._liveChatBuffer];
-    return HellCockpitWindow(
-      title: 'CHAT UNIFICADO & VOZ NEURAL',
-      icon: Icons.forum_rounded,
-      accent: const Color(0xFF38BDF8),
-      badge: 'TTS ${_ttsEnabled ? "ON" : "OFF"}',
-      onExpandOfficialScreen: widget.buildOfficialVoiceScreen != null
-          ? () => _openOfficialModuleInsideControlCenter('Chat e Voz TTS', widget.buildOfficialVoiceScreen!())
-          : null,
-      onTestPressed: () => _simulateLiveAction(
-        moduleLabel: 'CHAT & VOZ NEURAL',
-        title: '@joao_gamer: "Que jogada absurda mano!!"',
-        subtitle: 'Mensagem lida pela Voz Neural ativa e destacada no ecrã.',
-        spokenText: 'João gamer diz: Que jogada absurda mano!',
-      ),
+  Widget _buildPedidosMusicaWindow() {
+    final realRequests = HellChatTtsController.activeInstance?.musicRequests ?? <String>[];
+    return _buildWindowShell(
+      windowId: 'pedidos_musica',
+      title: 'PEDIDOS DE MÚSICA (!PEDIR)',
+      icon: Icons.queue_music_rounded,
+      accent: const Color(0xFFF59E0B),
+      badge: '${realRequests.length} REAIS',
+      child: realRequests.isEmpty
+          ? const Text('Nenhum pedido na fila. Quando alguém escrever "!pedir nome da música" no chat, aparecerá aqui.', style: TextStyle(fontSize: 11.5, color: Colors.white60))
+          : Column(
+              children: realRequests.map((req) {
+                return ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.music_video_rounded, color: Color(0xFFF59E0B), size: 18),
+                  title: Text(req, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.check_circle_outline, color: Colors.greenAccent, size: 19),
+                    onPressed: () => setState(() => realRequests.remove(req)),
+                  ),
+                );
+              }).toList(),
+            ),
+    );
+  }
+  Widget _buildCenasEVotacaoRealWindow() {
+    final totalVotes = (_pollVotes1 + _pollVotes2) == 0 ? 1 : (_pollVotes1 + _pollVotes2);
+    final pct1 = _pollVotes1 / totalVotes;
+    final pct2 = _pollVotes2 / totalVotes;
+
+    return _buildWindowShell(
+      windowId: 'cenas_overlay',
+      title: 'CENAS OBS & VOTAÇÃO REAL NO CHAT',
+      icon: Icons.layers_rounded,
+      accent: const Color(0xFF6366F1),
+      badge: _pollActive ? 'VOTAÇÃO ATIVA' : 'OVERLAY SYNC',
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ...allMsgs.take(4).map((m) {
-            final plat = m['platform'] ?? 'tiktok';
-            final c = _platColor(plat);
-            return Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(
-                color: const Color(0xFF04091A),
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(color: c.withOpacity(0.45)),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _sceneBtn('Live', 'live', Colors.greenAccent),
+              _sceneBtn('A Começar', 'starting', const Color(0xFF38BDF8)),
+              _sceneBtn('Pausa / BRB', 'brb', Colors.amberAccent),
+              _sceneBtn('Câmara', 'cam_frame', Colors.purpleAccent),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
+                onPressed: () {
+                  try {
+                    widget.socket?.emit('remote_command', {'room': _activeRoomName(), 'command': 'wheel'});
+                  } catch (_) {}
+                },
+                icon: const Icon(Icons.casino_rounded, size: 15),
+                label: const Text('Girar Roleta OBS', style: TextStyle(fontSize: 11)),
               ),
-              child: Row(
-                children: [
-                  Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-                  const SizedBox(width: 8),
-                  Text('${m['user']}: ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: c)),
-                  Expanded(child: Text(m['text'] ?? m['msg'] ?? '', style: const TextStyle(fontSize: 11.5, color: Colors.white))),
-                ],
-              ),
-            );
-          }),
+            ],
+          ),
+          const Divider(height: 18, color: Colors.white12),
+          TextField(controller: _pollQuestionCtrl, style: const TextStyle(fontSize: 12), decoration: const InputDecoration(labelText: 'Pergunta da Votação Ao Vivo', isDense: true)),
+          const SizedBox(height: 6),
           Row(
             children: [
-              Expanded(
-                child: SizedBox(
-                  height: 36,
-                  child: TextField(
-                    controller: _quickReplyCtrl,
-                    style: const TextStyle(fontSize: 12),
-                    decoration: InputDecoration(
-                      hintText: 'Responder no chat ou falar por voz...',
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                      filled: true,
-                      fillColor: const Color(0xFF04091A),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                ),
-              ),
-              IconButton(
-                icon: Icon(_ttsEnabled ? Icons.record_voice_over : Icons.voice_over_off, color: _ttsEnabled ? Colors.greenAccent : Colors.white38, size: 20),
-                onPressed: () => setState(() => _ttsEnabled = !_ttsEnabled),
-              ),
-              IconButton(
-                icon: const Icon(Icons.send_rounded, color: Color(0xFF38BDF8), size: 20),
-                onPressed: () {
-                  final t = _quickReplyCtrl.text.trim();
-                  if (t.isEmpty) return;
-                  setState(() {
-                    _liveChatBuffer.insert(0, {'platform': 'youtube', 'user': 'Tu (Streamer)', 'text': t});
-                    _quickReplyCtrl.clear();
+              Expanded(child: TextField(controller: _pollOpt1Ctrl, style: const TextStyle(fontSize: 11.5), decoration: const InputDecoration(labelText: 'Comando 1', isDense: true))),
+              const SizedBox(width: 8),
+              Expanded(child: TextField(controller: _pollOpt2Ctrl, style: const TextStyle(fontSize: 11.5), decoration: const InputDecoration(labelText: 'Comando 2', isDense: true))),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (_pollActive) ...[
+            Text('${_pollOpt1Ctrl.text}: $_pollVotes1 votos', style: const TextStyle(fontSize: 10.5, color: Color(0xFF38BDF8))),
+            LinearProgressIndicator(value: pct1, backgroundColor: Colors.white12, color: const Color(0xFF38BDF8)),
+            const SizedBox(height: 4),
+            Text('${_pollOpt2Ctrl.text}: $_pollVotes2 votos', style: const TextStyle(fontSize: 10.5, color: Colors.amberAccent)),
+            LinearProgressIndicator(value: pct2, backgroundColor: Colors.white12, color: Colors.amberAccent),
+            const SizedBox(height: 6),
+          ],
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _pollActive ? Colors.redAccent : const Color(0xFF1E78FF)),
+              onPressed: () {
+                setState(() {
+                  _pollActive = !_pollActive;
+                  _pollVotes1 = 0;
+                  _pollVotes2 = 0;
+                });
+                try {
+                  widget.socket?.emit('update_poll', {
+                    'room': _activeRoomName(),
+                    'poll': {
+                      'active': _pollActive,
+                      'question': _pollQuestionCtrl.text.trim(),
+                      'opt1Label': _pollOpt1Ctrl.text.trim(),
+                      'opt2Label': _pollOpt2Ctrl.text.trim(),
+                      'opt1Key': _pollOpt1Ctrl.text.trim(),
+                      'opt2Key': _pollOpt2Ctrl.text.trim(),
+                    },
                   });
-                  _simulateLiveAction(moduleLabel: 'MENSAGEM ENVIADA', title: 'Tu (Streamer)', subtitle: t, spokenText: _ttsEnabled ? t : null);
+                } catch (_) {}
+              },
+              child: Text(_pollActive ? 'Encerrar Votação no Overlay' : 'Lançar Votação Real no Chat & OBS', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sceneBtn(String label, String sceneId, Color color) {
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(side: BorderSide(color: color.withOpacity(0.7)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
+      onPressed: () {
+        try {
+          widget.socket?.emit('remote_command', {'room': _activeRoomName(), 'command': 'scene', 'payload': sceneId});
+        } catch (_) {}
+      },
+      child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: color)),
+    );
+  }
+
+  Widget _buildSoundboardWindow() {
+    final sounds = DefaultMediaLibrary.builtInSounds.take(6).toList();
+    return _buildWindowShell(
+      windowId: 'soundboard',
+      title: 'SOUNDBOARD',
+      icon: Icons.graphic_eq_rounded,
+      accent: const Color(0xFFEC4899),
+      badge: 'INSTANTÂNEO',
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: sounds.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8, mainAxisExtent: 44),
+        itemBuilder: (_, i) {
+          final s = sounds[i];
+          return ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E1B4B), padding: const EdgeInsets.symmetric(horizontal: 6)),
+            onPressed: () async {
+              if (_panicMuted) return;
+              await _sfxPlayer.stop();
+              await _sfxPlayer.play(UrlSource(s['url']!));
+            },
+            child: Text(s['name']!, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildNotasWindow() {
+    return _buildWindowShell(
+      windowId: 'notas',
+      title: 'NOTAS & GUIÃO',
+      icon: Icons.sticky_note_2_rounded,
+      accent: const Color(0xFF94A3B8),
+      child: TextField(
+        controller: _notesCtrl,
+        maxLines: 4,
+        onChanged: (_) => _savePreferences(),
+        style: const TextStyle(fontSize: 12),
+        decoration: InputDecoration(
+          hintText: 'Notas rápidas da tua transmissão...',
+          filled: true,
+          fillColor: const Color(0xFF04091A),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWindowShell({
+    required String windowId,
+    required String title,
+    required IconData icon,
+    required Color accent,
+    required Widget child,
+    String? badge,
+    VoidCallback? onExpandPage,
+  }) {
+    final idx = _activeWindows.indexOf(windowId);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF12255B), Color(0xFF091330), Color(0xFF04091A)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: accent.withOpacity(0.55), width: 1.4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: accent, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Colors.white), overflow: TextOverflow.ellipsis),
+              ),
+              if (badge != null)
+                Container(
+                  margin: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: accent.withOpacity(0.18), borderRadius: BorderRadius.circular(999)),
+                  child: Text(badge, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: accent)),
+                ),
+              if (idx > 0)
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  tooltip: 'Subir janela',
+                  icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 19, color: Colors.white70),
+                  onPressed: () {
+                    setState(() {
+                      final item = _activeWindows.removeAt(idx);
+                      _activeWindows.insert(idx - 1, item);
+                    });
+                    _savePreferences();
+                  },
+                ),
+              if (idx < _activeWindows.length - 1)
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  tooltip: 'Descer janela',
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 19, color: Colors.white70),
+                  onPressed: () {
+                    setState(() {
+                      final item = _activeWindows.removeAt(idx);
+                      _activeWindows.insert(idx + 1, item);
+                    });
+                    _savePreferences();
+                  },
+                ),
+              const SizedBox(width: 4),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                tooltip: 'Expandir página completa aqui',
+                icon: const Icon(Icons.open_in_full_rounded, size: 16, color: Color(0xFF38BDF8)),
+                onPressed: onExpandPage ?? () => _openExpandedWindow(title, SingleChildScrollView(padding: const EdgeInsets.all(16), child: child)),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                tooltip: 'Remover janela',
+                icon: const Icon(Icons.close_rounded, size: 17, color: Colors.redAccent),
+                onPressed: () {
+                  setState(() => _activeWindows.remove(windowId));
+                  _savePreferences();
                 },
               ),
             ],
           ),
+          const Divider(height: 12, color: Colors.white12),
+          child,
         ],
       ),
     );
   }
 
-  Widget _buildAlertsAndAutomationsModule() {
-    return HellCockpitWindow(
-      title: 'AUTOMAÇÕES, PRESENTES & ALERTAS',
-      icon: Icons.bolt_rounded,
-      accent: const Color(0xFFA855F7),
-      badge: '${_recentAlerts.length} EVENTOS',
-      onExpandOfficialScreen: widget.buildOfficialAutomationsScreen != null
-          ? () => _openOfficialModuleInsideControlCenter('Automações', widget.buildOfficialAutomationsScreen!())
-          : null,
-      onTestPressed: () => _simulateLiveAction(
-        moduleLabel: 'ALERTA & PRESENTE EM LIVE',
-        title: 'SofiaLive enviou Galáxia (1000 Moedas)!',
-        subtitle: 'Overlay 4K + Som + Agradecimento Vocal executados!',
-        accent: const Color(0xFFA855F7),
-        soundAsset: 'sounds/hell_startup.wav',
-        spokenText: 'Muito obrigado Sofia Live pela Galáxia!',
-      ),
-      child: Column(
-        children: [
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _recentAlerts.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 8, mainAxisSpacing: 8, mainAxisExtent: 64),
-            itemBuilder: (_, i) {
-              final a = _recentAlerts[i];
-              final c = a['color'] as Color;
-              return InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => _simulateLiveAction(
-                  moduleLabel: 'SIMULAÇÃO ${a['type']}',
-                  title: '${a['user']} · ${a['detail']}',
-                  subtitle: 'Reprodução simulada de como aparece no ecrã da live!',
-                  accent: c,
-                  soundAsset: 'sounds/tap_glass.wav',
-                  spokenText: 'Obrigado ${a['user']}!',
-                ),
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: c.withOpacity(0.14), borderRadius: BorderRadius.circular(12), border: Border.all(color: c.withOpacity(0.55))),
-                  child: Row(
-                    children: [
-                      Icon(a['icon'] as IconData, color: c, size: 20),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(a['user'] as String, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: Colors.white), overflow: TextOverflow.ellipsis),
-                            Text(a['detail'] as String, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: c), overflow: TextOverflow.ellipsis),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-          if (widget.buildOfficialAutomationsScreen != null) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => _openOfficialModuleInsideControlCenter('Automações', widget.buildOfficialAutomationsScreen!()),
-                icon: const Icon(Icons.open_in_new, size: 15, color: Color(0xFFA855F7)),
-                label: const Text('Abrir Painel Completo de Automações', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+  void _openAddRemoveWindowsDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => AlertDialog(
+          backgroundColor: const Color(0xFF0B1636),
+          title: const Text('Janelas do Centro de Comando', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 15, fontWeight: FontWeight.w900)),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: _windowCatalog.entries.map((entry) {
+                  final id = entry.key;
+                  final meta = entry.value;
+                  final isAdded = _activeWindows.contains(id);
+
+                  return SwitchListTile(
+                    dense: true,
+                    activeColor: const Color(0xFF38BDF8),
+                    secondary: Icon(meta['icon'] as IconData, color: meta['accent'] as Color, size: 20),
+                    title: Text(meta['title'].toString(), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    value: isAdded,
+                    onChanged: (v) {
+                      setState(() {
+                        if (v && !_activeWindows.contains(id)) {
+                          _activeWindows.add(id);
+                        } else if (!v) {
+                          _activeWindows.remove(id);
+                        }
+                      });
+                      setModal(() {});
+                      _savePreferences();
+                    },
+                  );
+                }).toList(),
               ),
             ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar')),
           ],
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildMixerModule() {
-    Widget bar(String label, double val, Color c, ValueChanged<double> onChanged) {
-      return Expanded(
-        child: Column(
-          children: [
-            Text('${(val * 100).round()}%', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: c)),
-            Text(label, style: const TextStyle(fontSize: 10, color: Colors.white70)),
-            Slider(value: val, activeColor: c, onChanged: onChanged),
-          ],
-        ),
-      );
+  Widget _buildWindowById(String id) {
+    switch (id) {
+      case 'chat_geral':
+        return _buildChatGeralWindow();
+      case 'alertas':
+        return _buildAlertasWindow();
+      case 'live_analytics':
+        return _buildLiveAnalyticsWindow();
+      case 'musica_ducking':
+        return _buildMusicaDuckingWindow();
+      case 'pedidos_musica':
+        return _buildPedidosMusicaWindow();
+      case 'cenas_overlay':
+        return _buildCenasEVotacaoRealWindow();
+      case 'soundboard':
+        return _buildSoundboardWindow();
+      case 'notas':
+        return _buildNotasWindow();
+      default:
+        return const SizedBox.shrink();
     }
-
-    return HellCockpitWindow(
-      title: 'MIXER DE ÁUDIO 48kHz & MÚSICA',
-      icon: Icons.equalizer_rounded,
-      accent: const Color(0xFF10B981),
-      badge: _micMuted ? 'MIC MUTADO' : '48kHz ATIVO',
-      onExpandOfficialScreen: widget.buildOfficialMusicScreen != null
-          ? () => _openOfficialModuleInsideControlCenter('Música & Rádios', widget.buildOfficialMusicScreen!())
-          : null,
-      onTestPressed: () => _simulateLiveAction(
-        moduleLabel: 'MIXER DE ÁUDIO',
-        title: 'Canais Calibrados (Mic ${(_micVol * 100).round()}% · Alertas ${(_alertVol * 100).round()}%)',
-        subtitle: 'Retorno estéreo sem distorção verificado!',
-        accent: const Color(0xFF10B981),
-        soundAsset: 'sounds/tap_glass.wav',
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              bar('Mic', _micMuted ? 0.0 : _micVol, const Color(0xFF38BDF8), (v) => setState(() => _micVol = v)),
-              bar('Jogo', _gameVol, const Color(0xFFA855F7), (v) => setState(() => _gameVol = v)),
-              bar('Música', _musicVol, const Color(0xFF10B981), (v) => setState(() => _musicVol = v)),
-              bar('Alertas', _alertVol, const Color(0xFFF59E0B), (v) => setState(() => _alertVol = v)),
-            ],
-          ),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: _micMuted ? Colors.redAccent : const Color(0xFF1E78FF)),
-              onPressed: () => setState(() => _micMuted = !_micMuted),
-              icon: Icon(_micMuted ? Icons.mic_off : Icons.mic, size: 16),
-              label: Text(_micMuted ? 'Ativar Microfone' : 'Mutar Microfone', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDirectorAndHealthModule() {
-    return HellCockpitWindow(
-      title: 'SAÚDE DA LIVE & CLIPE RÁPIDO 9:16',
-      icon: Icons.show_chart_rounded,
-      accent: const Color(0xFFF59E0B),
-      badge: '60 FPS · 6.5 Mbps',
-      onTestPressed: () => _simulateLiveAction(
-        moduleLabel: 'CAPTURA INSTANTÂNEA 9:16',
-        title: 'Clipe de 30 Segundos Guardado!',
-        subtitle: 'Enviado para a Fábrica de Conteúdos (expira em 24h se não for guardado).',
-        accent: const Color(0xFFF59E0B),
-        soundAsset: 'sounds/tap_cyber.wav',
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        child: ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E78FF)),
-          onPressed: () => _simulateLiveAction(
-            moduleLabel: 'FÁBRICA DE CONTEÚDOS',
-            title: 'Clipe 9:16 Capturado!',
-            subtitle: 'Disponível durante 24 horas no editor.',
-            accent: const Color(0xFFF59E0B),
-            soundAsset: 'sounds/tap_pulse.wav',
-          ),
-          icon: const Icon(Icons.movie_creation_rounded, size: 17),
-          label: const Text('CRIAR CLIPE 9:16 AGORA', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
-        ),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 680;
-        if (isWide) {
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _buildTopMultiPlatformWindow(true),
-              const SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: Column(children: [_buildChatModule(), const SizedBox(height: 14), _buildDirectorAndHealthModule()])),
-                  const SizedBox(width: 14),
-                  Expanded(child: Column(children: [_buildAlertsAndAutomationsModule(), const SizedBox(height: 14), _buildMixerModule()])),
-                ],
-              ),
-            ],
-          );
-        }
-        return ListView(
-          padding: const EdgeInsets.all(14),
-          children: [
-            _buildTopMultiPlatformWindow(false),
-            const SizedBox(height: 12),
-            _buildChatModule(),
-            const SizedBox(height: 12),
-            _buildAlertsAndAutomationsModule(),
-            const SizedBox(height: 12),
-            _buildMixerModule(),
-            const SizedBox(height: 12),
-            _buildDirectorAndHealthModule(),
-          ],
-        );
-      },
+    return Column(
+      children: [
+        _buildFixedTopCommandBar(),
+        Expanded(
+          child: _expandedInlineWidget != null
+              ? Column(
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      color: const Color(0xFF0B1636),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.fullscreen_rounded, color: Color(0xFF38BDF8), size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(_expandedInlineTitle ?? '', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF38BDF8)))),
+                          IconButton(icon: const Icon(Icons.close_rounded, color: Colors.amberAccent), onPressed: _closeExpandedWindow),
+                        ],
+                      ),
+                    ),
+                    Expanded(child: _expandedInlineWidget!),
+                  ],
+                )
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (_activeWindows.isEmpty) {
+                      return Center(
+                        child: ElevatedButton.icon(
+                          onPressed: _openAddRemoveWindowsDialog,
+                          icon: const Icon(Icons.add_circle_outline),
+                          label: const Text('Adicionar Janelas ao Centro de Comando'),
+                        ),
+                      );
+                    }
+
+                    final int colCount = constraints.maxWidth >= 1150
+                        ? 3
+                        : (constraints.maxWidth >= 680 ? 2 : 1);
+
+                    if (colCount == 1) {
+                      return ListView.separated(
+                        padding: const EdgeInsets.all(12),
+                        itemCount: _activeWindows.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (_, idx) => _buildWindowById(_activeWindows[idx]),
+                      );
+                    }
+
+                    final List<List<Widget>> columns = List<List<Widget>>.generate(colCount, (_) => <Widget>[]);
+                    for (int i = 0; i < _activeWindows.length; i++) {
+                      columns[i % colCount].add(
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: _buildWindowById(_activeWindows[i]),
+                        ),
+                      );
+                    }
+
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1680),
+                        child: ListView(
+                          padding: const EdgeInsets.all(16),
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (int c = 0; c < colCount; c++) ...[
+                                  if (c > 0) const SizedBox(width: 14),
+                                  Expanded(child: Column(children: columns[c])),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }
