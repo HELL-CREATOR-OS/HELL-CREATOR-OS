@@ -268,34 +268,34 @@ class HellEdgeNeuralOnlineEngine {
       } catch (_) {}
     }
 
-    try {
-           final ttsHost = ['tts', 'travisvn', 'com'].join('.');  Future<void> saveCustomAlertClip(String eventKey, String wavPath) async {
-    final old = customAlertClips[eventKey];
-    if (old != null && old != wavPath) {
-      try {
-        final f = File(old);
-        if (await f.exists()) await f.delete();
-      } catch (_) {}
-    }
-    customAlertClips[eventKey] = wavPath;
-    final p = await SharedPreferences.getInstance();
-    await p.setString('hell_alert_clip_$eventKey', wavPath);
-    notifyListeners();
-  }
+       try {
+      final ttsHost = ['tts', 'travisvn', 'com'].join('.');
+      final uri = Uri.https(ttsHost, '/api/tts');
+      final response = await http
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'text': text,
+              'voice': voiceName,
+              'rate': rateStr,
+              'pitch': '+0Hz',
+            }),
+          )
+          .timeout(const Duration(seconds: 4));
 
-  Future<void> deleteCustomAlertClip(String eventKey) async {
-    final old = customAlertClips.remove(eventKey);
-    if (old != null) {
-      try {
-        final f = File(old);
-        if (await f.exists()) await f.delete();
-      } catch (_) {}
-    }
-    final p = await SharedPreferences.getInstance();
-    await p.remove('hell_alert_clip_$eventKey');
-    notifyListeners();
- 
+      if (response.statusCode == 200 && response.bodyBytes.length > 400) {
+        final tempDir = await getTemporaryDirectory();
+        final mp3Path = '${tempDir.path}/hell_edge_${DateTime.now().microsecondsSinceEpoch}.mp3';
+        await File(mp3Path).writeAsBytes(response.bodyBytes);
+        return mp3Path;
+      }
+    } catch (_) {}
+
+    return null;
+  }
 }
+
 class _HellSpeechTask {
   final String text;
   final String? alertClipPath;
