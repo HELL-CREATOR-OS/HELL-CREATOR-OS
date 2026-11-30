@@ -159,15 +159,6 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     }
   }
 
-    Future<void> _setTrueBorderlessFullScreen(bool enable) async {
-    setState(() => _borderlessFullMode = enable);
-    if (enable) {
-      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    } else {
-      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    }
-  }
-
   @override
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -177,10 +168,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     super.dispose();
   }
 
-
-
-
-   void _openPairDeviceDialog() {
+  void _openPairDeviceDialog() {
     final code = widget.generatedCode ?? 'HELL-482910';
     final room = widget.activeRoom.isEmpty ? 'default' : widget.activeRoom;
     final localUrl = 'http://${LocalObsServer.localIp}:${LocalObsServer.port}';
@@ -387,7 +375,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                   title: const Text('Ecrã Completo Sem Bordas', style: TextStyle(fontSize: 12)),
                   value: _borderlessFullMode,
                   onChanged: (v) {
-                  _setTrueBorderlessFullScreen(v);
+                    _setTrueBorderlessFullScreen(v);
                     setDlg(() {});
                   },
                 ),
@@ -402,16 +390,6 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     );
   }
 
-  Future<void> _playDeckAudioOrTts({String? audioPath, String? ttsText}) async {
-    try {
-      await _deckAudioPlayer.stop();
-      await _deckTts.stop();
-      if (audioPath != null && audioPath.isNotEmpty) {
-        if (audioPath.startsWith('http')) {
-          await _deckAudioPlayer.play(UrlSource(audioPath));
-        } else if (audioPath.startsWith('sounds/')) {
-          await _deckAudioPlayer.play(AssetSource(audioPath));
-        } else if (File(audioPath).existsSync()) {
   Future<void> _playDeckAudioOrTts({String? audioPath, String? ttsText}) async {
     try {
       await _deckAudioPlayer.stop();
@@ -463,7 +441,6 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
 
     HapticFeedback.mediumImpact();
     _playDeckAudioOrTts(audioPath: soundPath, ttsText: ttsText);
-
     if (cmd == 'toggle_mute') {
       widget.onToggleMute();
     } else {
@@ -613,7 +590,6 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                 ),
                 const SizedBox(height: 8),
                 const Text('Cor da Tecla & Luz de Estado Ativo:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
@@ -821,7 +797,6 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
       ),
     );
   }
-
   BoxDecoration _buildDynamicDeckBackground(double animVal) {
     if (_bgThemeMode == 'dark') {
       return const BoxDecoration(color: Color(0xFF030612));
@@ -883,7 +858,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     final pageCount = (_buttons.length / totalPerPage).ceil().clamp(1, 20);
     if (_currentPage >= pageCount) _currentPage = pageCount - 1;
 
-       return PopScope(
+    return PopScope(
       canPop: !_borderlessFullMode,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _borderlessFullMode) {
@@ -918,190 +893,189 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                 child: child,
               );
             },
-
-        child: SafeArea(
-          top: !_borderlessFullMode,
-          bottom: !_borderlessFullMode,
-          left: !_borderlessFullMode,
-          right: !_borderlessFullMode,
-          child: Stack(
-            children: [
-              if (_showWatermark)
-                const Positioned.fill(
-                  child: IgnorePointer(
-                    child: _StreamDeckHellSignatureWatermark(),
-                  ),
-                ),
-              Column(
+            child: SafeArea(
+              top: !_borderlessFullMode,
+              bottom: !_borderlessFullMode,
+              left: !_borderlessFullMode,
+              right: !_borderlessFullMode,
+              child: Stack(
                 children: [
-                  if (!_borderlessFullMode)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      color: const Color(0xFF071029).withOpacity(0.85),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            tooltip: 'Voltar',
-                            icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: Color(0xFF38BDF8)),
-                            onPressed: widget.onMinimizeDeck,
-                          ),
-                          Expanded(
-                            child: Center(
-                              child: Text(
-                                'STREAM DECK HELL · ${_cols}x$_rows',
-                                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1.0),
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Grelha & Fundo RGB',
-                            icon: const Icon(Icons.dashboard_customize_rounded, color: Color(0xFF38BDF8), size: 20),
-                            onPressed: _openAppearanceAndGridDialog,
-                          ),
-                          IconButton(
-                            tooltip: 'Gravador de Episódios & Replay (0 MB)',
-                            icon: const Icon(Icons.video_library_rounded, color: Colors.redAccent, size: 20),
-                            onPressed: () => showModalBottomSheet(
-                              context: context,
-                              isScrollControlled: true,
-                              backgroundColor: const Color(0xFF050B1E),
-                              builder: (_) => Padding(
-                                padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
-                                child: SingleChildScrollView(
-                                  child: HellEpisodeRecorderPanel(onSendDeckCommand: widget.onSendCommand),
-                                ),
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Editar Teclas',
-                            icon: Icon(_editMode ? Icons.check_circle_rounded : Icons.edit_rounded, color: Colors.amberAccent, size: 20),
-                            onPressed: () => setState(() => _editMode = !_editMode),
-                          ),
-                          IconButton(
-                            tooltip: 'Adicionar Tecla',
-                            icon: const Icon(Icons.add_box_outlined, color: Colors.greenAccent, size: 20),
-                            onPressed: () => _openProKeyEditorModal(null),
-                          ),
-                          IconButton(
-                            tooltip: 'Emparelhar 2.º Equipamento (QR Code)',
-                            icon: const Icon(Icons.qr_code_2_rounded, color: Color(0xFF38BDF8), size: 20),
-                            onPressed: _openPairDeviceDialog,
-                          ),
-                          IconButton(
-                            tooltip: 'Ecrã Completo Sem Bordas',
-                            icon: const Icon(Icons.fullscreen_rounded, color: Colors.white70, size: 21),
-                            onPressed: () => _setTrueBorderlessFullScreen(true),
-
-                          ),
-                        ],
+                  if (_showWatermark)
+                    const Positioned.fill(
+                      child: IgnorePointer(
+                        child: _StreamDeckHellSignatureWatermark(),
                       ),
                     ),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        const double spacing = 10.0;
-                        const double pad = 12.0;
-                        final double availW = (constraints.maxWidth - (pad * 2) - (spacing * (_cols - 1))).clamp(80.0, 4000.0);
-                        final double availH = (constraints.maxHeight - (pad * 2) - (spacing * (_rows - 1))).clamp(80.0, 4000.0);
-                        final double cellW = availW / _cols;
-                        final double cellH = availH / _rows;
-                        final double exactAspectRatio = (cellW / cellH).clamp(0.45, 3.2);
-
-                        return PageView.builder(
-                          controller: _pageCtrl,
-                          onPageChanged: (p) => setState(() => _currentPage = p),
-                          itemCount: pageCount,
-                          itemBuilder: (context, pageIndex) {
-                            final start = pageIndex * totalPerPage;
-                            final end = (start + totalPerPage).clamp(0, _buttons.length);
-                            final pageButtons = _buttons.sublist(start, end);
-
-                            return Padding(
-                              padding: const EdgeInsets.all(pad),
-                              child: GridView.builder(
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: pageButtons.length,
-                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: _cols,
-                                  crossAxisSpacing: spacing,
-                                  mainAxisSpacing: spacing,
-                                  childAspectRatio: exactAspectRatio,
-                                ),
-                                itemBuilder: (ctx, idx) {
-                                  final realIndex = start + idx;
-                                  final b = _buttons[realIndex];
-
-                                  return DragTarget<int>(
-                                    onWillAcceptWithDetails: (details) => details.data != realIndex,
-                                    onAcceptWithDetails: (details) {
-                                      final fromIdx = details.data;
-                                      setState(() {
-                                        final moved = _buttons.removeAt(fromIdx);
-                                        _buttons.insert(realIndex, moved);
-                                      });
-                                      _saveDeckPrefs();
-                                    },
-                                    builder: (context, candidateData, _) {
-                                      final keyWidget = GestureDetector(
-                                        onTap: () => _editMode ? _openProKeyEditorModal(realIndex) : _executeKeyAction(realIndex, b),
-                                        child: _buildSingleGlassDeckKey(realIndex, b, isDraggingHover: candidateData.isNotEmpty),
-                                      );
-
-                                      return LongPressDraggable<int>(
-                                        data: realIndex,
-                                        delay: const Duration(milliseconds: 260),
-                                        feedback: Material(
-                                          color: Colors.transparent,
-                                          child: SizedBox(
-                                            width: cellW.clamp(70.0, 180.0),
-                                            height: cellH.clamp(60.0, 150.0),
-                                            child: _buildSingleGlassDeckKey(realIndex, b, isDraggingHover: true),
-                                          ),
-                                        ),
-                                        childWhenDragging: Opacity(opacity: 0.28, child: keyWidget),
-                                        child: keyWidget,
-                                      );
-                                    },
-                                  );
-                                },
+                  Column(
+                    children: [
+                      if (!_borderlessFullMode)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                          color: const Color(0xFF071029).withOpacity(0.85),
+                          child: Row(
+                            children: [
+                              IconButton(
+                                tooltip: 'Voltar',
+                                icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: Color(0xFF38BDF8)),
+                                onPressed: widget.onMinimizeDeck,
                               ),
+                              Expanded(
+                                child: Center(
+                                  child: Text(
+                                    'STREAM DECK HELL · ${_cols}x$_rows',
+                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1.0),
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Grelha & Fundo RGB',
+                                icon: const Icon(Icons.dashboard_customize_rounded, color: Color(0xFF38BDF8), size: 20),
+                                onPressed: _openAppearanceAndGridDialog,
+                              ),
+                              IconButton(
+                                tooltip: 'Gravador de Episódios & Replay (0 MB)',
+                                icon: const Icon(Icons.video_library_rounded, color: Colors.redAccent, size: 20),
+                                onPressed: () => showModalBottomSheet(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  backgroundColor: const Color(0xFF050B1E),
+                                  builder: (_) => Padding(
+                                    padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
+                                    child: SingleChildScrollView(
+                                      child: HellEpisodeRecorderPanel(onSendDeckCommand: widget.onSendCommand),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Editar Teclas',
+                                icon: Icon(_editMode ? Icons.check_circle_rounded : Icons.edit_rounded, color: Colors.amberAccent, size: 20),
+                                onPressed: () => setState(() => _editMode = !_editMode),
+                              ),
+                              IconButton(
+                                tooltip: 'Adicionar Tecla',
+                                icon: const Icon(Icons.add_box_outlined, color: Colors.greenAccent, size: 20),
+                                onPressed: () => _openProKeyEditorModal(null),
+                              ),
+                              IconButton(
+                                tooltip: 'Emparelhar 2.º Equipamento (QR Code)',
+                                icon: const Icon(Icons.qr_code_2_rounded, color: Color(0xFF38BDF8), size: 20),
+                                onPressed: _openPairDeviceDialog,
+                              ),
+                              IconButton(
+                                tooltip: 'Ecrã Completo Sem Bordas',
+                                icon: const Icon(Icons.fullscreen_rounded, color: Colors.white70, size: 21),
+                                onPressed: () => _setTrueBorderlessFullScreen(true),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            const double spacing = 10.0;
+                            const double pad = 12.0;
+                            final double availW = (constraints.maxWidth - (pad * 2) - (spacing * (_cols - 1))).clamp(80.0, 4000.0);
+                            final double availH = (constraints.maxHeight - (pad * 2) - (spacing * (_rows - 1))).clamp(80.0, 4000.0);
+                            final double cellW = availW / _cols;
+                            final double cellH = availH / _rows;
+                            final double exactAspectRatio = (cellW / cellH).clamp(0.45, 3.2);
+
+                            return PageView.builder(
+                              controller: _pageCtrl,
+                              onPageChanged: (p) => setState(() => _currentPage = p),
+                              itemCount: pageCount,
+                              itemBuilder: (context, pageIndex) {
+                                final start = pageIndex * totalPerPage;
+                                final end = (start + totalPerPage).clamp(0, _buttons.length);
+                                final pageButtons = _buttons.sublist(start, end);
+
+                                return Padding(
+                                  padding: const EdgeInsets.all(pad),
+                                  child: GridView.builder(
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    itemCount: pageButtons.length,
+                                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: _cols,
+                                      crossAxisSpacing: spacing,
+                                      mainAxisSpacing: spacing,
+                                      childAspectRatio: exactAspectRatio,
+                                    ),
+                                    itemBuilder: (ctx, idx) {
+                                      final realIndex = start + idx;
+                                      final b = _buttons[realIndex];
+
+                                      return DragTarget<int>(
+                                        onWillAcceptWithDetails: (details) => details.data != realIndex,
+                                        onAcceptWithDetails: (details) {
+                                          final fromIdx = details.data;
+                                          setState(() {
+                                            final moved = _buttons.removeAt(fromIdx);
+                                            _buttons.insert(realIndex, moved);
+                                          });
+                                          _saveDeckPrefs();
+                                        },
+                                        builder: (context, candidateData, _) {
+                                          final keyWidget = GestureDetector(
+                                            onTap: () => _editMode ? _openProKeyEditorModal(realIndex) : _executeKeyAction(realIndex, b),
+                                            child: _buildSingleGlassDeckKey(realIndex, b, isDraggingHover: candidateData.isNotEmpty),
+                                          );
+
+                                          return LongPressDraggable<int>(
+                                            data: realIndex,
+                                            delay: const Duration(milliseconds: 260),
+                                            feedback: Material(
+                                              color: Colors.transparent,
+                                              child: SizedBox(
+                                                width: cellW.clamp(70.0, 180.0),
+                                                height: cellH.clamp(60.0, 150.0),
+                                                child: _buildSingleGlassDeckKey(realIndex, b, isDraggingHover: true),
+                                              ),
+                                            ),
+                                            childWhenDragging: Opacity(opacity: 0.28, child: keyWidget),
+                                            child: keyWidget,
+                                          );
+                                        },
+                                      );
+                                    },
+                                  ),
+                                );
+                              },
                             );
                           },
-                        );
-                      },
-                    ),
-                  ),
-                                    if (!_borderlessFullMode)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6, top: 2),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(pageCount, (pIdx) {
-                          final active = pIdx == _currentPage;
-                          return GestureDetector(
-                            onTap: () => _pageCtrl.animateToPage(pIdx, duration: const Duration(milliseconds: 260), curve: Curves.easeOut),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              margin: const EdgeInsets.symmetric(horizontal: 4),
-                              width: active ? 20 : 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(999),
-                                color: active ? const Color(0xFF38BDF8) : Colors.white24,
-                                boxShadow: active ? [BoxShadow(color: const Color(0xFF38BDF8).withOpacity(0.8), blurRadius: 8)] : null,
-                              ),
-                            ),
-                          );
-                        }),
+                        ),
                       ),
-                    ),
+                      if (!_borderlessFullMode)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6, top: 2),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(pageCount, (pIdx) {
+                              final active = pIdx == _currentPage;
+                              return GestureDetector(
+                                onTap: () => _pageCtrl.animateToPage(pIdx, duration: const Duration(milliseconds: 260), curve: Curves.easeOut),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                                  width: active ? 20 : 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    color: active ? const Color(0xFF38BDF8) : Colors.white24,
+                                    boxShadow: active ? [BoxShadow(color: const Color(0xFF38BDF8).withOpacity(0.8), blurRadius: 8)] : null,
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
-           ),
       ),
     );
   }
@@ -1215,6 +1189,7 @@ class _MetallicSignaturePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+
 
 class MarketplaceState {
   static final List<Map<String, dynamic>> studioPacks = <Map<String, dynamic>>[
