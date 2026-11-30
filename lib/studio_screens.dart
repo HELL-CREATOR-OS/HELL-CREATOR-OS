@@ -1969,29 +1969,28 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
       );
     }
 
-    if (id == 'gestao_ia') {
+        if (id == 'gestao_ia') {
       return _buildWindowShell(
         windowId: id,
         title: 'GESTÃO IA & COPILOTO',
         icon: Icons.auto_awesome_rounded,
         accent: const Color(0xFFC084FC),
         badge: 'IA ATIVA',
-        onExpandPage: () => _openExpandedWindow('Gestão IA', AiManagerScreen(activePlatforms: widget.activePlatforms, chatFeed: widget.chatFeed)),
         child: Row(
           children: [
             const Expanded(
               child: Text('Resumo automático do chat, ideias de títulos e análise de retenção em tempo real.', style: TextStyle(fontSize: 11.5, color: Colors.white70)),
             ),
             const SizedBox(width: 8),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF7E22CE)),
-              onPressed: () => _openExpandedWindow('Gestão IA', AiManagerScreen(activePlatforms: widget.activePlatforms, chatFeed: widget.chatFeed)),
-              child: const Text('Abrir IA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+            OutlinedButton(
+              onPressed: _openAddRemoveWindowsDialog,
+              child: const Text('Configurar', style: TextStyle(fontSize: 11)),
             ),
           ],
         ),
       );
     }
+
 
     return _buildWindowShell(
       windowId: id,
