@@ -1254,28 +1254,19 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                                     borderRadius: BorderRadius.circular(999),
                                     color: active ? const Color(0xFF38BDF8) : Colors.white24,
                                     boxShadow: active ? [BoxShadow(color: const Color(0xFF38BDF8).withOpacity(0.8), blurRadius: 8)] : null,
-                                  ),
-                                ),
-                              );
-                            }),
-                          ),
-                        ),
-                    ],
-                  ),
+                                                     ),
+                    ),
                 ],
               ),
             ),
           ),
         ),
-        ),
-        ),
-      ),
       ),
     );
   }
 }
 
-class _StreamDeckHellSignatureWatermark extends StatelessWidget {
+                class _StreamDeckHellSignatureWatermark extends StatelessWidget {
   const _StreamDeckHellSignatureWatermark();
 
   @override
