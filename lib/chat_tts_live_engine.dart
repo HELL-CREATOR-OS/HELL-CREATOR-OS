@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -190,7 +191,7 @@ class HellEdgeNeuralOnlineEngine {
     return list.firstWhere((v) => v.id == voiceId, orElse: () => list.first).id;
   }
 
-  static Future<String?> synthesizeToMp3({
+  static Future<Uint8List?> synthesizeToBytes({
     required String text,
     required String voiceId,
     required String langCode,
@@ -223,7 +224,7 @@ class HellEdgeNeuralOnlineEngine {
           'Origin': 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
         },
-      ).timeout(const Duration(seconds: 4));
+      ).timeout(const Duration(seconds: 3));
 
       final timestamp = DateTime.now().toUtc().toIso8601String();
       socket.add(
@@ -242,10 +243,10 @@ class HellEdgeNeuralOnlineEngine {
       );
 
       final audioBytes = <int>[];
-      await for (final event in socket.timeout(const Duration(seconds: 6))) {
+      await for (final event in socket.timeout(const Duration(seconds: 4))) {
         if (event is List<int>) {
           if (event.length > 2) {
-           final headerLen = (event.first << 8) | event.elementAt(1);
+            final headerLen = (event.first << 8) | event.elementAt(1);
             final dataStart = 2 + headerLen;
             if (dataStart < event.length) {
               audioBytes.addAll(event.sublist(dataStart));
@@ -257,11 +258,8 @@ class HellEdgeNeuralOnlineEngine {
       }
 
       await socket.close();
-      if (audioBytes.length > 400) {
-        final tempDir = await getTemporaryDirectory();
-        final mp3Path = '${tempDir.path}/hell_edge_${DateTime.now().microsecondsSinceEpoch}.mp3';
-        await File(mp3Path).writeAsBytes(audioBytes);
-        return mp3Path;
+      if (audioBytes.length > 350) {
+        return Uint8List.fromList(audioBytes);
       }
     } catch (_) {
       try {
@@ -269,7 +267,6 @@ class HellEdgeNeuralOnlineEngine {
       } catch (_) {}
     }
 
-         // Nível 2: StreamElements / Polly Neural HTTP direto (100% gratuito e instantâneo)
     try {
       final seVoice = voiceName.contains('Duarte')
           ? 'Cristiano'
@@ -279,26 +276,30 @@ class HellEdgeNeuralOnlineEngine {
         'voice': seVoice,
         'text': text,
       });
-      final response = await http.get(uri).timeout(const Duration(seconds: 4));
+      final response = await http.get(uri).timeout(const Duration(seconds: 3));
 
-      if (response.statusCode == 200 && response.bodyBytes.length > 400) {
-        final tempDir = await getTemporaryDirectory();
-        final mp3Path = '${tempDir.path}/hell_edge_${DateTime.now().microsecondsSinceEpoch}.mp3';
-        await File(mp3Path).writeAsBytes(response.bodyBytes);
-        return mp3Path;
+      if (response.statusCode == 200 && response.bodyBytes.length > 350) {
+        return response.bodyBytes;
       }
     } catch (_) {}
-
 
     return null;
   }
 }
 
+
 class _HellSpeechTask {
   final String text;
   final String? alertClipPath;
-  _HellSpeechTask({required this.text, this.alertClipPath});
+  Future<Uint8List?>? preloadedAudio;
+
+  _HellSpeechTask({
+    required this.text,
+    this.alertClipPath,
+    this.preloadedAudio,
+  });
 }
+
 
 class HellChatTtsController extends ChangeNotifier {
   static HellChatTtsController? activeInstance;
@@ -357,6 +358,15 @@ class HellChatTtsController extends ChangeNotifier {
   double customSpeed = 1.0;
   String selectedVoiceId = 'pt-PT-DuarteNeural';
   String readFilter = 'all';
+    final Map<String, bool> audienceFilters = <String, bool>{
+    'all_chat': true,
+    'subscribers': true,
+    'gifts': true,
+    'follows': true,
+    'shares': true,
+    'command': true,
+  };
+  
   int maxChars = 160;
   bool readSenderName = true;
   bool filterSpam = true;
@@ -383,7 +393,10 @@ class HellChatTtsController extends ChangeNotifier {
     selectedLanguage = p.getString('hell_tts_lang_v3') ?? 'pt-PT';
     selectedVoiceId = p.getString('hell_tts_voice_id_v6') ?? allAvailableVoices.first.id;
     customSpeed = p.getDouble('hell_tts_speed_v4') ?? 1.0;
-    readFilter = p.getString('hell_tts_filter_v3') ?? 'all';
+        for (final key in audienceFilters.keys) {
+      audienceFilters[key] = p.getBool('hell_tts_aud_$key') ?? true;
+    }
+
     maxChars = p.getInt('hell_tts_maxchars_v3') ?? 160;
     readSenderName = p.getBool('hell_tts_read_sender_v3') ?? true;
     twitchChannel = p.getString('hell_platform_handle_twitch') ?? '';
@@ -562,9 +575,39 @@ class HellChatTtsController extends ChangeNotifier {
       _processNextInQueue();
     }
   }
-  Future<void> _playTask(_HellSpeechTask task) async {
-    final v = currentVoice;
+  Future<void> setAudienceFilterOption(String key, bool enabled) async {
+    audienceFilters[key] = enabled;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('hell_tts_aud_$key', enabled);
+    notifyListeners();
+  }
 
+  Future<void> setOnlySubscribersAndPaidPreset() async {
+    await setAudienceFilterOption('all_chat', false);
+    await setAudienceFilterOption('subscribers', true);
+    await setAudienceFilterOption('gifts', true);
+    await setAudienceFilterOption('follows', false);
+    await setAudienceFilterOption('shares', false);
+    await setAudienceFilterOption('command', true);
+  }
+
+  Future<void> setAllAudiencePreset() async {
+    for (final k in audienceFilters.keys.toList()) {
+      await setAudienceFilterOption(k, true);
+    }
+  }
+
+  Future<Uint8List?>? _startPreload(String text) {
+    if (text.trim().isEmpty) return null;
+    return HellEdgeNeuralOnlineEngine.synthesizeToBytes(
+      text: text.trim(),
+      voiceId: currentVoice.id,
+      langCode: selectedLanguage,
+      speed: customSpeed,
+    );
+  }
+
+  Future<void> _playTask(_HellSpeechTask task) async {
     if (task.alertClipPath != null && File(task.alertClipPath!).existsSync()) {
       try {
         final completer = Completer<void>();
@@ -585,27 +628,12 @@ class HellChatTtsController extends ChangeNotifier {
       return;
     }
 
-
     try {
-      if (_lastTempAudioPath != null) {
-        try {
-          final oldFile = File(_lastTempAudioPath!);
-          if (await oldFile.exists()) await oldFile.delete();
-        } catch (_) {}
-      }
-
-      final audioPath = await HellEdgeNeuralOnlineEngine.synthesizeToMp3(
-        text: task.text,
-        voiceId: v.id,
-        langCode: selectedLanguage,
-        speed: customSpeed,
-      );
-
-      if (audioPath != null && File(audioPath).existsSync()) {
-        _lastTempAudioPath = audioPath;
+      final bytes = await (task.preloadedAudio ?? _startPreload(task.text));
+      if (bytes != null && bytes.isNotEmpty) {
         await _player.stop();
         await _player.setPlaybackRate(1.0);
-        await _player.play(DeviceFileSource(audioPath));
+        await _player.play(BytesSource(bytes));
         return;
       }
     } catch (_) {}
@@ -617,13 +645,20 @@ class HellChatTtsController extends ChangeNotifier {
     await _player.stop();
     isSpeaking = true;
     notifyListeners();
-    await _playTask(_HellSpeechTask(text: sampleText));
+    await _playTask(_HellSpeechTask(text: sampleText, preloadedAudio: _startPreload(sampleText)));
   }
 
   void enqueueSpeech(String text, {String? alertClipPath, bool highPriority = false}) {
     if (!ttsEnabled && alertClipPath == null) return;
     if (text.trim().isEmpty && alertClipPath == null) return;
-    final task = _HellSpeechTask(text: text.trim(), alertClipPath: alertClipPath);
+
+    final Future<Uint8List?>? preload = _speechQueue.length < 4 ? _startPreload(text) : null;
+    final task = _HellSpeechTask(
+      text: text.trim(),
+      alertClipPath: alertClipPath,
+      preloadedAudio: preload,
+    );
+
     if (highPriority) {
       _speechQueue.insert(0, task);
     } else {
@@ -642,6 +677,11 @@ class HellChatTtsController extends ChangeNotifier {
     }
     isSpeaking = true;
     notifyListeners();
+
+    for (int i = 0; i < _speechQueue.length && i < 3; i++) {
+      _speechQueue[i].preloadedAudio ??= _startPreload(_speechQueue[i].text);
+    }
+
     final nextTask = _speechQueue.removeAt(0);
     try {
       await _playTask(nextTask);
@@ -674,31 +714,44 @@ class HellChatTtsController extends ChangeNotifier {
       clipPath = customAlertClips['follow'];
     }
 
-    bool allowedByFilter = true;
-    if (readFilter == 'vip_sub') {
-      allowedByFilter = msg.badge == 'VIP' || msg.badge == 'SUB' || msg.badge == 'MOD' || msg.isGiftOrDonation;
-    } else if (readFilter == 'gifts') {
-      allowedByFilter = msg.isGiftOrDonation;
-    } else if (readFilter == 'command') {
-      allowedByFilter = lower.startsWith('!falar ');
+    final bool isGift = msg.isGiftOrDonation;
+    final bool isSubOrVip = msg.badge == 'SUB' || msg.badge == 'VIP' || msg.badge == 'MOD';
+    final bool isFollow = msg.badge == 'FOLLOW';
+    final bool isShare = msg.badge == 'SHARE' || lower.contains('partilhou a live');
+    final bool isCmd = lower.startsWith('!hell ');
+
+    bool allowedByFilter = false;
+    if (isGift && audienceFilters['gifts'] == true) {
+      allowedByFilter = true;
+    } else if (isSubOrVip && audienceFilters['subscribers'] == true) {
+      allowedByFilter = true;
+    } else if (isFollow && audienceFilters['follows'] == true) {
+      allowedByFilter = true;
+    } else if (isShare && audienceFilters['shares'] == true) {
+      allowedByFilter = true;
+    } else if (isCmd && audienceFilters['command'] == true) {
+      allowedByFilter = true;
+    } else if (!isGift && !isSubOrVip && !isFollow && !isShare && audienceFilters['all_chat'] == true) {
+      allowedByFilter = true;
     }
 
     if (allowedByFilter && (ttsEnabled || clipPath != null)) {
-      String textToRead = lower.startsWith('!falar ') ? msg.text.trim().substring(7) : msg.text;
+      String textToRead = isCmd ? msg.text.trim().substring(6) : msg.text;
       final sanitized = _sanitizeForSpeech(textToRead);
       if (sanitized.isNotEmpty || clipPath != null) {
-        final prefix = msg.isGiftOrDonation
+        final prefix = isGift
             ? '${msg.sender} enviou ${msg.giftInfo}. '
             : (readSenderName && sanitized.isNotEmpty ? '${msg.sender} disse: ' : '');
         enqueueSpeech(
           '$prefix$sanitized',
           alertClipPath: clipPath,
-          highPriority: msg.isGiftOrDonation || msg.badge == 'SUB' || msg.badge == 'FOLLOW',
+          highPriority: isGift || isSubOrVip,
         );
       }
     }
     notifyListeners();
   }
+
 
   Future<void> connectTwitchPublicChat(String rawChannel) async {
     final clean = rawChannel.replaceAll('@', '').trim().toLowerCase();
