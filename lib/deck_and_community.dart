@@ -1104,10 +1104,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
       ),
       ),
     );
-  }
 }
-
-
 class _StreamDeckHellSignatureWatermark extends StatelessWidget {
   const _StreamDeckHellSignatureWatermark();
 
