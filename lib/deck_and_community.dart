@@ -1026,7 +1026,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     );
   }
 
-  @override
+   @override
   Widget build(BuildContext context) {
     final totalPerPage = _cols * _rows;
     final pageCount = (_buttons.length / totalPerPage).ceil().clamp(1, 20);
@@ -1055,7 +1055,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
           }
           return KeyEventResult.ignored;
         },
-              child: GestureDetector(
+        child: GestureDetector(
           behavior: HitTestBehavior.translucent,
           onScaleUpdate: (details) {
             if (details.pointerCount >= 2) {
@@ -1160,110 +1160,109 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                               ],
                             ),
                           ),
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              const double spacing = 10.0;
+                              const double pad = 12.0;
+                              final double availW = (constraints.maxWidth - (pad * 2) - (spacing * (_cols - 1))).clamp(80.0, 4000.0);
+                              final double availH = (constraints.maxHeight - (pad * 2) - (spacing * (_rows - 1))).clamp(80.0, 4000.0);
+                              final double cellW = availW / _cols;
+                              final double cellH = availH / _rows;
+                              final double exactAspectRatio = (cellW / cellH).clamp(0.45, 3.2);
 
-                      Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            const double spacing = 10.0;
-                            const double pad = 12.0;
-                            final double availW = (constraints.maxWidth - (pad * 2) - (spacing * (_cols - 1))).clamp(80.0, 4000.0);
-                            final double availH = (constraints.maxHeight - (pad * 2) - (spacing * (_rows - 1))).clamp(80.0, 4000.0);
-                            final double cellW = availW / _cols;
-                            final double cellH = availH / _rows;
-                            final double exactAspectRatio = (cellW / cellH).clamp(0.45, 3.2);
+                              return PageView.builder(
+                                controller: _pageCtrl,
+                                onPageChanged: (p) => setState(() => _currentPage = p),
+                                itemCount: pageCount,
+                                itemBuilder: (context, pageIndex) {
+                                  final start = pageIndex * totalPerPage;
+                                  final end = (start + totalPerPage).clamp(0, _buttons.length);
+                                  final pageButtons = _buttons.sublist(start, end);
 
-                            return PageView.builder(
-                              controller: _pageCtrl,
-                              onPageChanged: (p) => setState(() => _currentPage = p),
-                              itemCount: pageCount,
-                              itemBuilder: (context, pageIndex) {
-                                final start = pageIndex * totalPerPage;
-                                final end = (start + totalPerPage).clamp(0, _buttons.length);
-                                final pageButtons = _buttons.sublist(start, end);
+                                  return Padding(
+                                    padding: const EdgeInsets.all(pad),
+                                    child: GridView.builder(
+                                      physics: const NeverScrollableScrollPhysics(),
+                                      itemCount: pageButtons.length,
+                                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: _cols,
+                                        crossAxisSpacing: spacing,
+                                        mainAxisSpacing: spacing,
+                                        childAspectRatio: exactAspectRatio,
+                                      ),
+                                      itemBuilder: (ctx, idx) {
+                                        final realIndex = start + idx;
+                                        final b = _buttons[realIndex];
 
-                                return Padding(
-                                  padding: const EdgeInsets.all(pad),
-                                  child: GridView.builder(
-                                    physics: const NeverScrollableScrollPhysics(),
-                                    itemCount: pageButtons.length,
-                                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: _cols,
-                                      crossAxisSpacing: spacing,
-                                      mainAxisSpacing: spacing,
-                                      childAspectRatio: exactAspectRatio,
-                                    ),
-                                    itemBuilder: (ctx, idx) {
-                                      final realIndex = start + idx;
-                                      final b = _buttons[realIndex];
+                                        return DragTarget<int>(
+                                          onWillAcceptWithDetails: (details) => details.data != realIndex,
+                                          onAcceptWithDetails: (details) {
+                                            final fromIdx = details.data;
+                                            setState(() {
+                                              final moved = _buttons.removeAt(fromIdx);
+                                              _buttons.insert(realIndex, moved);
+                                            });
+                                            _saveDeckPrefs();
+                                          },
+                                          builder: (context, candidateData, _) {
+                                            final keyWidget = GestureDetector(
+                                                                                            onTap: () => _editMode ? _openProKeyEditorModal(realIndex) : _executeKeyAction(realIndex, b),
+                                              child: _buildSingleGlassDeckKey(realIndex, b, isDraggingHover: candidateData.isNotEmpty),
+                                            );
 
-                                      return DragTarget<int>(
-                                        onWillAcceptWithDetails: (details) => details.data != realIndex,
-                                        onAcceptWithDetails: (details) {
-                                          final fromIdx = details.data;
-                                          setState(() {
-                                            final moved = _buttons.removeAt(fromIdx);
-                                            _buttons.insert(realIndex, moved);
-                                          });
-                                          _saveDeckPrefs();
-                                        },
-                                        builder: (context, candidateData, _) {
-                                          final keyWidget = GestureDetector(
-                                            onTap: () => _editMode ? _openProKeyEditorModal(realIndex) : _executeKeyAction(realIndex, b),
-                                            child: _buildSingleGlassDeckKey(realIndex, b, isDraggingHover: candidateData.isNotEmpty),
-                                          );
-
-                                          return LongPressDraggable<int>(
-                                            data: realIndex,
-                                            delay: const Duration(milliseconds: 260),
-                                            feedback: Material(
-                                              color: Colors.transparent,
-                                              child: SizedBox(
-                                                width: cellW.clamp(70.0, 180.0),
-                                                height: cellH.clamp(60.0, 150.0),
-                                                child: _buildSingleGlassDeckKey(realIndex, b, isDraggingHover: true),
+                                            return LongPressDraggable<int>(
+                                              data: realIndex,
+                                              delay: const Duration(milliseconds: 260),
+                                              feedback: Material(
+                                                color: Colors.transparent,
+                                                child: SizedBox(
+                                                  width: cellW.clamp(70.0, 180.0),
+                                                  height: cellH.clamp(60.0, 150.0),
+                                                  child: _buildSingleGlassDeckKey(realIndex, b, isDraggingHover: true),
+                                                ),
                                               ),
-                                            ),
-                                            childWhenDragging: Opacity(opacity: 0.28, child: keyWidget),
-                                            child: keyWidget,
-                                          );
-                                        },
-                                      );
-                                    },
-                                  ),
-                                );
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                        ),
-                                           if (!_borderlessFullMode)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6, top: 2),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: List.generate(pageCount, (pIdx) {
-                              final active = pIdx == _currentPage;
-                              return GestureDetector(
-                                onTap: () => _pageCtrl.animateToPage(pIdx, duration: const Duration(milliseconds: 260), curve: Curves.easeOut),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                                  width: active ? 20 : 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(999),
-                                    color: active ? const Color(0xFF38BDF8) : Colors.white24,
-                                                               boxShadow: active ? [BoxShadow(color: const Color(0xFF38BDF8).withOpacity(0.8), blurRadius: 8)] : null,
-                                  ),
-                                ),
+                                              childWhenDragging: Opacity(opacity: 0.28, child: keyWidget),
+                                              child: keyWidget,
+                                            );
+                                          },
+                                        );
+                                      },
+                                    ),
+                                  );
+                                },
                               );
-                            }),
+                            },
                           ),
                         ),
-                    ],
-                  ),
-                ],
+                        if (!_borderlessFullMode)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6, top: 2),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: List.generate(pageCount, (pIdx) {
+                                final active = pIdx == _currentPage;
+                                return GestureDetector(
+                                  onTap: () => _pageCtrl.animateToPage(pIdx, duration: const Duration(milliseconds: 260), curve: Curves.easeOut),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                                    width: active ? 20 : 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(999),
+                                      color: active ? const Color(0xFF38BDF8) : Colors.white24,
+                                      boxShadow: active ? [BoxShadow(color: const Color(0xFF38BDF8).withOpacity(0.8), blurRadius: 8)] : null,
+                                    ),
+                                  ),
+                                );
+                              }),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
