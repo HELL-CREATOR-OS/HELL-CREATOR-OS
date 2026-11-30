@@ -150,13 +150,34 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     });
   }
 
+  Future<void> _setTrueBorderlessFullScreen(bool enable) async {
+    setState(() => _borderlessFullMode = enable);
+    if (enable) {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+  }
+
+    Future<void> _setTrueBorderlessFullScreen(bool enable) async {
+    setState(() => _borderlessFullMode = enable);
+    if (enable) {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+  }
+
   @override
   void dispose() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _rgbCtrl.dispose();
     _deckAudioPlayer.dispose();
     _pageCtrl.dispose();
     super.dispose();
   }
+
+
 
 
    void _openPairDeviceDialog() {
@@ -366,7 +387,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                   title: const Text('Ecrã Completo Sem Bordas', style: TextStyle(fontSize: 12)),
                   value: _borderlessFullMode,
                   onChanged: (v) {
-                    setState(() => _borderlessFullMode = v);
+                  _setTrueBorderlessFullScreen(v);
                     setDlg(() {});
                   },
                 ),
@@ -862,18 +883,42 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     final pageCount = (_buttons.length / totalPerPage).ceil().clamp(1, 20);
     if (_currentPage >= pageCount) _currentPage = pageCount - 1;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF030612),
-      body: AnimatedBuilder(
-        animation: _rgbCtrl,
-        builder: (context, child) {
-          return Container(
-            width: double.infinity,
-            height: double.infinity,
-            decoration: _buildDynamicDeckBackground(_rgbCtrl.value),
-            child: child,
-          );
+       return PopScope(
+      canPop: !_borderlessFullMode,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _borderlessFullMode) {
+          _setTrueBorderlessFullScreen(false);
+        }
+      },
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent) {
+            final k = event.logicalKey;
+            if (k == LogicalKeyboardKey.f11 || k == LogicalKeyboardKey.f12) {
+              _setTrueBorderlessFullScreen(!_borderlessFullMode);
+              return KeyEventResult.handled;
+            }
+            if (k == LogicalKeyboardKey.escape && _borderlessFullMode) {
+              _setTrueBorderlessFullScreen(false);
+              return KeyEventResult.handled;
+            }
+          }
+          return KeyEventResult.ignored;
         },
+        child: Scaffold(
+          backgroundColor: const Color(0xFF030612),
+          body: AnimatedBuilder(
+            animation: _rgbCtrl,
+            builder: (context, child) {
+              return Container(
+                width: double.infinity,
+                height: double.infinity,
+                decoration: _buildDynamicDeckBackground(_rgbCtrl.value),
+                child: child,
+              );
+            },
+
         child: SafeArea(
           top: !_borderlessFullMode,
           bottom: !_borderlessFullMode,
@@ -946,7 +991,8 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                           IconButton(
                             tooltip: 'Ecrã Completo Sem Bordas',
                             icon: const Icon(Icons.fullscreen_rounded, color: Colors.white70, size: 21),
-                            onPressed: () => setState(() => _borderlessFullMode = true),
+                            onPressed: () => _setTrueBorderlessFullScreen(true),
+
                           ),
                         ],
                       ),
@@ -1026,12 +1072,12 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                       },
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6, top: 2),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        ...List.generate(pageCount, (pIdx) {
+                                    if (!_borderlessFullMode)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6, top: 2),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(pageCount, (pIdx) {
                           final active = pIdx == _currentPage;
                           return GestureDetector(
                             onTap: () => _pageCtrl.animateToPage(pIdx, duration: const Duration(milliseconds: 260), curve: Curves.easeOut),
@@ -1048,32 +1094,19 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                             ),
                           );
                         }),
-                        if (_borderlessFullMode) ...[
-                          const SizedBox(width: 14),
-                          InkWell(
-                            onTap: () => setState(() => _borderlessFullMode = false),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: Colors.white10,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Icon(Icons.fullscreen_exit_rounded, size: 16, color: Colors.white70),
-                            ),
-                          ),
-                        ],
-                      ],
+                      ),
                     ),
-                  ),
                 ],
               ),
             ],
           ),
         ),
       ),
+      ),
     );
   }
 }
+
 
 class _StreamDeckHellSignatureWatermark extends StatelessWidget {
   const _StreamDeckHellSignatureWatermark();
