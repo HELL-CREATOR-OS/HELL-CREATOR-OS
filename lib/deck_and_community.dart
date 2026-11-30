@@ -1236,6 +1236,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                           },
                         ),
                       ),
+                        ),
                                            if (!_borderlessFullMode)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6, top: 2),
@@ -1267,6 +1268,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
             ),
           ),
         ),
+        ),        
     );
   }
 }
