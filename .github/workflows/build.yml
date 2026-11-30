@@ -46,6 +46,9 @@ jobs:
           cp hell_release.jks android/app/hell_release.jks
           printf "storePassword=hell12026os\nkeyPassword=hell12026os\nkeyAlias=hell_key\nstoreFile=hell_release.jks\n" > android/key.properties
                    python3 -c 'import pathlib; p=pathlib.Path("android/app/build.gradle.kts"); p.write_text(p.read_text().replace("signingConfigs.getByName(\"debug\")", "signingConfigs.create(\"release\") { storeFile = file(\"hell_release.jks\"); storePassword = \"hell12026os\"; keyAlias = \"hell_key\"; keyPassword = \"hell12026os\" }"))'
+                       python3 -c 'import pathlib, glob; [pathlib.Path(f).write_text(pathlib.Path(f).read_text().replace("mavenCentral()", "maven { url \"https://googleapis.com\" }; mavenCentral()")) for f in glob.glob("android/*.gradle")]'
+                       python3 -c 'import pathlib, glob; [pathlib.Path(f).write_text(pathlib.Path(f).read_text().replace("mavenCentral()", "maven(\"https://googleapis.com\"); mavenCentral()")) for f in glob.glob("android/*.gradle.kts")]'
+
                        flutter build apk --release
           keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | grep -i "sha" || true
 
