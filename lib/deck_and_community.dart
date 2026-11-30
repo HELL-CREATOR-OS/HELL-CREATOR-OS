@@ -1215,8 +1215,6 @@ class _MetallicSignaturePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-
-}
 class MarketplaceState {
   static final List<Map<String, dynamic>> studioPacks = <Map<String, dynamic>>[
     {'id': 'mp_1', 'title': 'Pack Overlays Néon Cyber 3D + Webcam HUD', 'creator': '@HELLCreator', 'category': 'Overlays & Webcam', 'price': 0.0, 'desc': 'Moldura webcam + barra de metas transparente.', 'owned': true},
