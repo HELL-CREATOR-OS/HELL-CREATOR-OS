@@ -13,7 +13,6 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'app_data.dart';
 import 'live_connectors.dart';
 
@@ -56,18 +55,22 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
   final AudioRecorder _deckRecorder = AudioRecorder();
 
   bool _borderlessFullMode = false;
-  bool _editMode = false;
   bool _previewPopupEnabled = true;
-  bool _showWatermark = true;
-  String _bgThemeMode = 'dark';
-  String _keyRgbMode = 'key_wave'; // 'off', 'key_wave', 'key_breathe', 'key_random'
-  String _keyRgbZone = 'both'; // 'borders', 'inside', 'both'
+
+  // Predefinições Clean & Premium OLED 4K QHD+
+  String _bgThemeMode = 'oled_black'; // 'oled_black', 'gradient_blue', 'gradient_purple', 'rgb_wave'
+  String _keyRgbMode = 'off'; // 'off', 'ripple', 'pulse', 'starlight', 'wave', 'scanline', 'matrix'
+  String _keyRgbZone = 'both'; // 'both', 'borders', 'inside'
+  double _rgbBrightness = 0.65; // 0.0 a 1.0 (intensidade da luz RGB)
+  bool _useGlobalKeyColor = true;
+  int _globalKeyColorVal = 0xFFF8FAFC; // Branco Cristal Clean por defeito
+
+  int? _rippleOriginIndex;
+  DateTime? _rippleStartTime;
 
   late AnimationController _rgbCtrl;
   final PageController _pageCtrl = PageController();
   int _currentPage = 0;
-
-  static String get _sfxBase => 'https://${['actions.', 'google.', 'com'].join()}/sounds/v1';
 
   final Map<String, IconData> _iconCatalog = <String, IconData>{
     'bolt': Icons.bolt_rounded,
@@ -80,6 +83,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     'game': Icons.sports_esports_rounded,
     'pause': Icons.pause_circle_filled_rounded,
     'clip': Icons.movie_creation_rounded,
+    'rec': Icons.fiber_manual_record_rounded,
     'wheel': Icons.casino_rounded,
     'alert': Icons.notifications_active_rounded,
     'fire': Icons.local_fire_department_rounded,
@@ -91,32 +95,30 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
   @override
   void initState() {
     super.initState();
-    _rgbCtrl = AnimationController(vsync: this, duration: const Duration(seconds: 5))..repeat();
+    _rgbCtrl = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat();
     _buttons = _defaultButtons();
     _loadDeckPrefs();
     _bindRealtimeSync();
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkAndShowDeckTutorial());
   }
 
-   List<Map<String, dynamic>> _defaultButtons() => <Map<String, dynamic>>[
+  List<Map<String, dynamic>> _defaultButtons() => <Map<String, dynamic>>[
         {'label': 'CORTAR SOM', 'cmd': 'toggle_mute', 'val': '', 'iconKey': 'mic', 'colorVal': 0xFFEF4444, 'glowColor': 0xFFEF4444, 'isContinuous': true, 'sceneGroup': false, 'soundPath': 'sounds/tap_pulse.wav', 'scenePreview': '🔇 Microfone silenciado/reativado na transmissão.'},
-        {'label': 'CENA LIVE', 'cmd': 'scene_game', 'val': 'game', 'iconKey': 'game', 'colorVal': 0xFF38BDF8, 'glowColor': 0xFF22C55E, 'isContinuous': true, 'sceneGroup': true, 'soundPath': 'sounds/tap_cyber.wav', 'scenePreview': '🎮 Transição para a Cena Principal da Live!'},
-        {'label': 'CÂMARA FULL', 'cmd': 'scene_cam', 'val': 'cam', 'iconKey': 'scene', 'colorVal': 0xFF3B82F6, 'glowColor': 0xFF22C55E, 'isContinuous': true, 'sceneGroup': true, 'soundPath': 'sounds/tap_glass.wav', 'scenePreview': '📷 Câmara em Ecrã Inteiro destacada na live.'},
-        {'label': 'PAUSA / BRB', 'cmd': 'scene_brb', 'val': 'brb', 'iconKey': 'pause', 'colorVal': 0xFFF59E0B, 'glowColor': 0xFF22C55E, 'isContinuous': true, 'sceneGroup': true, 'soundPath': 'sounds/tap_zerog.wav', 'scenePreview': '⏸️ Ecrã de Pausa (Volto Já) ativo com luz verde.'},
-        {'label': 'PLAY / PAUSE', 'cmd': 'music_toggle', 'val': '', 'iconKey': 'music', 'colorVal': 0xFF10B981, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_glass.wav', 'scenePreview': '🎵 Música / Rádio de fundo alternada.'},
-        {'label': 'PRÓXIMA FAIXA', 'cmd': 'music_next', 'val': '', 'iconKey': 'skip', 'colorVal': 0xFF06B6D4, 'glowColor': 0xFF38BDF8, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_cyber.wav', 'scenePreview': '⏭️ Faixa seguinte a tocar no leitor.'},
+        {'label': 'CENA LIVE', 'cmd': 'scene_game', 'val': 'game', 'iconKey': 'game', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': true, 'sceneGroup': true, 'soundPath': 'sounds/tap_cyber.wav', 'scenePreview': '🎮 Transição para a Cena Principal da Live!'},
+        {'label': 'CÂMARA FULL', 'cmd': 'scene_cam', 'val': 'cam', 'iconKey': 'scene', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': true, 'sceneGroup': true, 'soundPath': 'sounds/tap_glass.wav', 'scenePreview': '📷 Câmara em Ecrã Inteiro destacada.'},
+        {'label': 'PAUSA / BRB', 'cmd': 'scene_brb', 'val': 'brb', 'iconKey': 'pause', 'colorVal': 0xFFF59E0B, 'glowColor': 0xFF22C55E, 'isContinuous': true, 'sceneGroup': true, 'soundPath': 'sounds/tap_zerog.wav', 'scenePreview': '⏸️ Ecrã de Pausa (Volto Já) ativo.'},
+        {'label': 'PLAY / PAUSE', 'cmd': 'music_toggle', 'val': '', 'iconKey': 'music', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_glass.wav', 'scenePreview': '🎵 Música / Rádio de fundo alternada.'},
+        {'label': 'PRÓXIMA FAIXA', 'cmd': 'music_next', 'val': '', 'iconKey': 'skip', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF38BDF8, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_cyber.wav', 'scenePreview': '⏭️ Faixa seguinte a tocar no leitor.'},
         {'label': 'CRIAR CLIPE', 'cmd': 'save_clip', 'val': '', 'iconKey': 'clip', 'colorVal': 0xFFF43F5E, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_pulse.wav', 'scenePreview': '🎬 Últimos 30s guardados em formato Vertical 9:16!'},
-        {'label': 'APLAUSOS', 'cmd': 'sound_clap', 'val': '', 'iconKey': 'clap', 'colorVal': 0xFF8B5CF6, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_cyber.wav', 'ttsText': 'Aplausos para o chat!', 'scenePreview': '👏 Efeito sonoro de Aplausos disparado na live!'},
+        {'label': 'APLAUSOS', 'cmd': 'sound_clap', 'val': '', 'iconKey': 'clap', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_cyber.wav', 'ttsText': 'Aplausos para o chat!', 'scenePreview': '👏 Efeito sonoro de Aplausos disparado!'},
         {'label': 'BUZINA MLG', 'cmd': 'sound_horn', 'val': '', 'iconKey': 'horn', 'colorVal': 0xFFF97316, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_zerog.wav', 'ttsText': 'Buzina de alerta!', 'scenePreview': '📯 Buzina épica disparada na live!'},
-        {'label': 'GIRAR ROLETA', 'cmd': 'spin_wheel', 'val': '', 'iconKey': 'wheel', 'colorVal': 0xFFEC4899, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_cyber.wav', 'scenePreview': '🎡 Roleta 3D interativa a girar no ecrã!'},
-        {'label': 'ALERTA VIP', 'cmd': 'test_alert', 'val': '', 'iconKey': 'alert', 'colorVal': 0xFFEAB308, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_glass.wav', 'scenePreview': '🔔 Overlay de Alerta VIP exibido na live!'},
-        {'label': 'HYPE FIRE', 'cmd': 'test_alert', 'val': 'hype', 'iconKey': 'fire', 'colorVal': 0xFF0EA5E9, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_pulse.wav', 'scenePreview': '🔥 Animação Hype Fire ativada no overlay!'},
+        {'label': 'GIRAR ROLETA', 'cmd': 'spin_wheel', 'val': '', 'iconKey': 'wheel', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_cyber.wav', 'scenePreview': '🎡 Roleta 3D interativa a girar!'},
+        {'label': 'ALERTA VIP', 'cmd': 'test_alert', 'val': '', 'iconKey': 'alert', 'colorVal': 0xFFEAB308, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'soundPath': 'sounds/tap_glass.wav', 'scenePreview': '🔔 Overlay de Alerta VIP exibido!'},
       ];
-
 
   Future<void> _loadDeckPrefs() async {
     final p = await SharedPreferences.getInstance();
-    final rawBtns = p.getString('hell_streamdeck_buttons_v4');
+    final rawBtns = p.getString('hell_streamdeck_buttons_v5');
     if (rawBtns != null && rawBtns.isNotEmpty) {
       try {
         final decoded = jsonDecode(rawBtns) as List;
@@ -125,32 +127,35 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     }
     if (mounted) {
       setState(() {
-        _cols = p.getInt('hell_deck_cols_v4') ?? 4;
-        _rows = p.getInt('hell_deck_rows_v4') ?? 3;
-        _bgThemeMode = p.getString('hell_deck_bg_v4') ?? 'dark';
-        _keyRgbMode = p.getString('hell_deck_key_rgb_v1') ?? 'key_wave';
-        _keyRgbZone = p.getString('hell_deck_key_zone_v1') ?? 'both';
-        _showWatermark = p.getBool('hell_deck_wm_v4') ?? true;
-        _previewPopupEnabled = p.getBool('hell_deck_prev_v4') ?? true;
+        _cols = p.getInt('hell_deck_cols_v5') ?? 4;
+        _rows = p.getInt('hell_deck_rows_v5') ?? 3;
+        _bgThemeMode = p.getString('hell_deck_bg_v5') ?? 'oled_black';
+        _keyRgbMode = p.getString('hell_deck_key_rgb_v5') ?? 'off';
+        _keyRgbZone = p.getString('hell_deck_key_zone_v5') ?? 'both';
+        _rgbBrightness = p.getDouble('hell_deck_rgb_bright_v5') ?? 0.65;
+        _useGlobalKeyColor = p.getBool('hell_deck_use_global_col_v5') ?? true;
+        _globalKeyColorVal = p.getInt('hell_deck_global_col_v5') ?? 0xFFF8FAFC;
+        _previewPopupEnabled = p.getBool('hell_deck_prev_v5') ?? true;
       });
     }
   }
 
   Future<void> _saveDeckPrefs() async {
     final p = await SharedPreferences.getInstance();
-    await p.setString('hell_streamdeck_buttons_v4', jsonEncode(_buttons));
-    await p.setInt('hell_deck_cols_v4', _cols);
-    await p.setInt('hell_deck_rows_v4', _rows);
-    await p.setString('hell_deck_bg_v4', _bgThemeMode);
-    await p.setString('hell_deck_key_rgb_v1', _keyRgbMode);
-    await p.setString('hell_deck_key_zone_v1', _keyRgbZone);
-    await p.setBool('hell_deck_wm_v4', _showWatermark);
-    await p.setBool('hell_deck_prev_v4', _previewPopupEnabled);
+    await p.setString('hell_streamdeck_buttons_v5', jsonEncode(_buttons));
+    await p.setInt('hell_deck_cols_v5', _cols);
+    await p.setInt('hell_deck_rows_v5', _rows);
+    await p.setString('hell_deck_bg_v5', _bgThemeMode);
+    await p.setString('hell_deck_key_rgb_v5', _keyRgbMode);
+    await p.setString('hell_deck_key_zone_v5', _keyRgbZone);
+    await p.setDouble('hell_deck_rgb_bright_v5', _rgbBrightness);
+    await p.setBool('hell_deck_use_global_col_v5', _useGlobalKeyColor);
+    await p.setInt('hell_deck_global_col_v5', _globalKeyColorVal);
+    await p.setBool('hell_deck_prev_v5', _previewPopupEnabled);
   }
-
   Future<void> _checkAndShowDeckTutorial() async {
     final p = await SharedPreferences.getInstance();
-    final hideTutorial = p.getBool('hell_deck_hide_tutorial_v1') ?? false;
+    final hideTutorial = p.getBool('hell_deck_hide_tutorial_v2') ?? false;
     if (!hideTutorial && mounted) {
       _openDeckHelpTutorialDialog();
     }
@@ -158,24 +163,24 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
 
   void _openDeckHelpTutorialDialog() async {
     final p = await SharedPreferences.getInstance();
-    bool dontShowAgain = p.getBool('hell_deck_hide_tutorial_v1') ?? false;
+    bool dontShowAgain = p.getBool('hell_deck_hide_tutorial_v2') ?? false;
     if (!mounted) return;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          backgroundColor: const Color(0xFF0A1433),
+          backgroundColor: const Color(0xFF060C1F),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: Color(0xFF38BDF8), width: 1.5),
+            side: const BorderSide(color: Color(0xFF38BDF8), width: 1.4),
           ),
           title: const Row(
             children: [
               Icon(Icons.help_outline_rounded, color: Color(0xFF38BDF8)),
               SizedBox(width: 8),
               Expanded(
-                child: Text('Guia Rápido · Stream Deck HELL Pro', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+                child: Text('Guia · Stream Deck HELL Pro', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
               ),
             ],
           ),
@@ -184,20 +189,21 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('🖥️ ECRÃ CHEIO SEM BORDAS (PRO):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
-                const SizedBox(height: 4),
-                const Text(
-                  '• No Telemóvel / Tablet: Afasta 2 dedos no ecrã para entrar em Ecrã Cheio. Junta 2 dedos ou usa o gesto retroceder para sair.\n'
-                  '• No PC (Windows): Prime F11 ou F12 para alternar Ecrã Cheio, ou ESC para sair.',
-                  style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.35),
-                ),
-                const Divider(height: 18),
-                const Text('📱 EMPARELHAR 2.º EQUIPAMENTO:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Colors.greenAccent)),
+                const Text('📱 EMPARELHAR 2.º EQUIPAMENTO (TEMPO REAL):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Colors.greenAccent)),
                 const SizedBox(height: 4),
                 const Text(
                   '1. Instala o HELL CREATOR OS no 2.º aparelho (Telemóvel, Tablet ou PC) e inicia sessão na tua conta.\n'
-                  '2. No equipamento principal onde decorre a live, toca no ícone QR Code da barra superior.\n'
-                  '3. Lê o QR Code ou cola o Código de Sincronização no 2.º aparelho para controlar cenas, sons e alertas em tempo real!',
+                  '2. No equipamento principal onde decorre a live, abre o Stream Deck e toca no ícone de Sincronizar (corrente/link) para copiar o teu Código.\n'
+                  '3. No 2.º aparelho, toca no mesmo ícone, cola o Código e carrega em "Sincronizar Agora". Passas a controlar toda a app em simultâneo!',
+                  style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.35),
+                ),
+                const Divider(height: 18),
+                const Text('🎛️ GESTOS & PERSONALIZAÇÃO:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+                const SizedBox(height: 4),
+                const Text(
+                  '• Pressionar sem arrastar numa tecla: Abre a personalização dessa tecla.\n'
+                  '• Pressionar e arrastar: Move a tecla para qualquer posição.\n'
+                  '• Afasta 2 dedos no ecrã para Ecrã Cheio (junta 2 dedos, usa retroceder ou F11/ESC no PC para sair).',
                   style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.35),
                 ),
                 const SizedBox(height: 10),
@@ -205,12 +211,12 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   activeColor: const Color(0xFF38BDF8),
-                  title: const Text('Não voltar a mostrar esta mensagem ao abrir', style: TextStyle(fontSize: 11.5)),
+                  title: const Text('Não voltar a mostrar esta mensagem', style: TextStyle(fontSize: 11.5)),
                   value: dontShowAgain,
                   onChanged: (v) async {
                     final val = v ?? false;
                     setDlg(() => dontShowAgain = val);
-                    await p.setBool('hell_deck_hide_tutorial_v1', val);
+                    await p.setBool('hell_deck_hide_tutorial_v2', val);
                   },
                 ),
               ],
@@ -255,266 +261,346 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     _pageCtrl.dispose();
     super.dispose();
   }
-  void _openPairDeviceDialog() {
+
+  void _openPairDeviceDialog() async {
+    final p = await SharedPreferences.getInstance();
+    final hidePairGuide = p.getBool('hell_deck_hide_pair_guide_v1') ?? false;
+    bool dontShowPairGuide = hidePairGuide;
+    if (!mounted) return;
+
     final code = widget.generatedCode ?? 'HELL-482910';
-    final room = widget.activeRoom.isEmpty ? 'default' : widget.activeRoom;
-    final localUrl = 'http://${LocalObsServer.localIp}:${LocalObsServer.port}';
-    final qrPayload = jsonEncode(<String, String>{
-      'app': 'HELL_CREATOR_OS',
-      'action': 'open_stream_deck',
-      'room': room,
-      'code': code,
-      'host': localUrl,
-    });
     final codeCtrl = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0A1433),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFF38BDF8), width: 1.5),
-        ),
-        title: const Row(
-          children: [
-            Icon(Icons.qr_code_2_rounded, color: Color(0xFF38BDF8)),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text('Emparelhar 2.º Equipamento (Tempo Real)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-            ),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF38BDF8).withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45)),
-                ),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('💡 COMO ATIVAR NO 2.º APARELHO:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
-                    SizedBox(height: 4),
-                    Text(
-                      '1. Mantém a live a correr no equipamento principal (PC ou Telemóvel).\n'
-                      '2. Abre o HELL CREATOR OS no 2.º aparelho (Telemóvel/Tablet) com a mesma conta.\n'
-                      '3. Lê o QR Code abaixo ou cola o Código de Sincronização para controlar cenas, sons e alertas sem tocar no ecrã principal!',
-                      style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.35),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: QrImageView(
-                    data: qrPayload,
-                    version: QrVersions.auto,
-                    size: 155,
-                    backgroundColor: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Center(
-                child: Text(
-                  'Ligação Direta Wi-Fi: $localUrl',
-                  style: const TextStyle(fontSize: 11, color: Colors.greenAccent, fontWeight: FontWeight.w700),
-                ),
-              ),
-              const Divider(height: 20),
-              const Text('CÓDIGO DESTE EQUIPAMENTO:', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  SelectableText(code, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 2)),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: code));
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Código copiado!')));
-                    },
-                    icon: const Icon(Icons.copy, size: 15),
-                    label: const Text('Copiar'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: codeCtrl,
-                decoration: InputDecoration(
-                  labelText: 'Colar código do equipamento principal',
-                  hintText: code,
-                  isDense: true,
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar')),
-          ElevatedButton(
-            onPressed: () {
-              if (codeCtrl.text.trim().isNotEmpty) {
-                widget.onJoinWithCode(codeCtrl.text.trim());
-                widget.socket.emit('join_room', codeCtrl.text.trim());
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('🟢 Equipamentos sincronizados em tempo real!')),
-                );
-              }
-            },
-            child: const Text('Sincronizar Agora'),
-          ),
-        ],
-      ),
-    );
-  }
-
-
-  void _openAppearanceAndGridDialog() {
-    const gridOptions = <String>['4x1', '4x2', '4x3', '4x4', '5x1', '5x2', '5x3', '5x4'];
-    const bgModes = <Map<String, String>>[
-      {'id': 'dark', 'label': '🌑 Escuro Profundo OLED (Destaca Assinatura)'},
-      {'id': 'gradient_blue', 'label': '🌌 Gradiente Azul Estúdio'},
-      {'id': 'gradient_purple', 'label': '🔮 Gradiente Cyber Roxo'},
-      {'id': 'rgb_wave', 'label': '🌈 Fundo RGB Onda Contínua'},
-    ];
-    const keyRgbModes = <Map<String, String>>[
-      {'id': 'key_wave', 'label': '🌊 Onda Diagonal Tecla a Tecla'},
-      {'id': 'key_breathe', 'label': '💓 Respiração Néon Sincronizada'},
-      {'id': 'key_random', 'label': '⚡ Matrix / Cyber Aleatório Tecla a Tecla'},
-      {'id': 'off', 'label': '🚫 Desligado (Cor Fixa da Tecla)'},
-    ];
-    const keyRgbZones = <Map<String, String>>[
-      {'id': 'both', 'label': '✨ Bordas + Interior da Tecla'},
-      {'id': 'borders', 'label': '🔲 Apenas nas Bordas (Contorno Néon)'},
-      {'id': 'inside', 'label': '💡 Interior (Ilumina Toda a Tecla)'},
-    ];
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          backgroundColor: const Color(0xFF0B1636),
-          title: const Text('🎨 Grelha, RGB Teclas & Aspeto Deck', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+          backgroundColor: const Color(0xFF060C1F),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: Color(0xFF38BDF8), width: 1.4),
+          ),
+          title: const Row(
+            children: [
+              Icon(Icons.sync_alt_rounded, color: Color(0xFF38BDF8)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text('Emparelhar 2.º Equipamento', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+              ),
+            ],
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Disposição da Grelha (Stream Deck Pro):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: gridOptions.map((label) {
-                    final parts = label.split('x');
-                    final c = int.parse(parts.first);
-                    final r = int.parse(parts.last);
-                    final sel = _cols == c && _rows == r;
-                    return ChoiceChip(
-                      label: Text(label, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
-                      selected: sel,
-                      selectedColor: const Color(0xFF1E78FF),
-                      onSelected: (_) {
-                        setState(() {
-                          _cols = c;
-                          _rows = r;
-                          _currentPage = 0;
-                        });
-                        setDlg(() {});
-                        _saveDeckPrefs();
+                if (!dontShowPairGuide) ...[
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF38BDF8).withOpacity(0.10),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.40)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('📖 COMO EMPARELHAR (1.ª VEZ):', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+                        const SizedBox(height: 4),
+                        const Text(
+                          '1. Instala o HELL CREATOR OS no 2.º equipamento (Telemóvel, Tablet ou PC) com a mesma conta.\n'
+                          '2. Copia o Código abaixo no aparelho principal (onde decorre a live) e cola-o no 2.º aparelho.\n'
+                          '3. Carrega em "Sincronizar Agora" para controlar cenas, sons, roleta e gravação em simultâneo!',
+                          style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.35),
+                        ),
+                        CheckboxListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          activeColor: const Color(0xFF38BDF8),
+                          title: const Text('Não voltar a mostrar este guia', style: TextStyle(fontSize: 11)),
+                          value: dontShowPairGuide,
+                          onChanged: (v) async {
+                            final val = v ?? false;
+                            setDlg(() => dontShowPairGuide = val);
+                            await p.setBool('hell_deck_hide_pair_guide_v1', val);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                const Text('CÓDIGO DESTE EQUIPAMENTO:', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    SelectableText(code, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: code));
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Código copiado!')));
                       },
-                    );
-                  }).toList(),
+                      icon: const Icon(Icons.copy, size: 15),
+                      label: const Text('Copiar'),
+                    ),
+                  ],
                 ),
-                const Divider(height: 18),
-                DropdownButtonFormField<String>(
-                  value: _keyRgbMode,
-                  dropdownColor: const Color(0xFF04091A),
-                  decoration: const InputDecoration(labelText: '🌈 Animação RGB Tecla a Tecla', isDense: true),
-                  items: keyRgbModes.map((m) => DropdownMenuItem(value: m['id'], child: Text(m['label']!, style: const TextStyle(fontSize: 12)))).toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setState(() => _keyRgbMode = v);
-                      setDlg(() {});
-                      _saveDeckPrefs();
-                    }
-                  },
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: _keyRgbZone,
-                  dropdownColor: const Color(0xFF04091A),
-                  decoration: const InputDecoration(labelText: '💡 Zona da Luz RGB na Tecla', isDense: true),
-                  items: keyRgbZones.map((m) => DropdownMenuItem(value: m['id'], child: Text(m['label']!, style: const TextStyle(fontSize: 12)))).toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setState(() => _keyRgbZone = v);
-                      setDlg(() {});
-                      _saveDeckPrefs();
-                    }
-                  },
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: _bgThemeMode,
-                  dropdownColor: const Color(0xFF04091A),
-                  decoration: const InputDecoration(labelText: 'Fundo por Trás das Teclas', isDense: true),
-                  items: bgModes.map((m) => DropdownMenuItem(value: m['id'], child: Text(m['label']!, style: const TextStyle(fontSize: 12)))).toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setState(() => _bgThemeMode = v);
-                      setDlg(() {});
-                      _saveDeckPrefs();
-                    }
-                  },
-                ),
-                SwitchListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  activeColor: const Color(0xFF38BDF8),
-                  title: const Text('Assinatura "Stream Deck HELL" no Fundo', style: TextStyle(fontSize: 12)),
-                  value: _showWatermark,
-                  onChanged: (v) {
-                    setState(() => _showWatermark = v);
-                    setDlg(() {});
-                    _saveDeckPrefs();
-                  },
-                ),
-                SwitchListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  activeColor: const Color(0xFF38BDF8),
-                  title: const Text('Ecrã Completo Sem Bordas', style: TextStyle(fontSize: 12)),
-                  value: _borderlessFullMode,
-                  onChanged: (v) {
-                    _setTrueBorderlessFullScreen(v);
-                    setDlg(() {});
-                  },
+                const Divider(height: 22),
+                TextField(
+                  controller: codeCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Colar código do equipamento principal',
+                    hintText: code,
+                    isDense: true,
+                  ),
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Concluir')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar')),
+            ElevatedButton(
+              onPressed: () {
+                if (codeCtrl.text.trim().isNotEmpty) {
+                  widget.onJoinWithCode(codeCtrl.text.trim());
+                  widget.socket.emit('join_room', codeCtrl.text.trim());
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('🟢 Equipamentos sincronizados em tempo real!')),
+                  );
+                }
+              },
+              child: const Text('Sincronizar Agora'),
+            ),
           ],
         ),
       ),
     );
   }
+  void _openDeckSettingsSheet() {
+    const gridOptions = <String>['4x1', '4x2', '4x3', '4x4', '5x1', '5x2', '5x3', '5x4'];
+    const bgModes = <Map<String, String>>[
+      {'id': 'oled_black', 'label': '🌑 Preto Profundo OLED (Padrão Clean)'},
+      {'id': 'gradient_blue', 'label': '🌌 Gradiente Azul Estúdio'},
+      {'id': 'gradient_purple', 'label': '🔮 Gradiente Cyber Roxo'},
+      {'id': 'rgb_wave', 'label': '🌈 Fundo RGB Onda Contínua'},
+    ];
+    const keyRgbModes = <Map<String, String>>[
+      {'id': 'off', 'label': '⚪ Desligado (Clean / Cor Fixa da Tecla)'},
+      {'id': 'ripple', 'label': '💧 Gota de Água (Ilumina ao Redor ao Tocar)'},
+      {'id': 'pulse', 'label': '💓 Pulsar (Respiração Néon Suave)'},
+      {'id': 'starlight', 'label': '✨ Céu Estrelado (Cintilação OLED QHD+)'},
+      {'id': 'wave', 'label': '🌊 Onda Diagonal Tecla a Tecla'},
+      {'id': 'scanline', 'label': '📡 Linha a Linha (Varrimento Pro)'},
+      {'id': 'matrix', 'label': '⚡ Matrix / Cyber Aleatório'},
+    ];
+    const keyRgbZones = <Map<String, String>>[
+      {'id': 'both', 'label': '✨ Bordas + Interior da Tecla'},
+      {'id': 'borders', 'label': '🔲 Apenas nas Bordas (Contorno)'},
+      {'id': 'inside', 'label': '💡 Interior (Ilumina Toda a Tecla)'},
+    ];
+    const quickColors = <int>[
+      0xFFF8FAFC, // Branco Cristal Clean
+      0xFF38BDF8, // Azul Gelo
+      0xFF1E78FF, // Azul Royal
+      0xFF22C55E, // Verde Néon
+      0xFFEF4444, // Vermelho Rubi
+      0xFFF59E0B, // Âmbar Ouro
+      0xFFA855F7, // Roxo Cyber
+      0xFFEC4899, // Rosa Néon
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF060C1F),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final double currentHue = HSVColor.fromColor(Color(_globalKeyColorVal)).hue;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('⚙️ Configurações · Stream Deck Pro', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+                        IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, color: Colors.white70)),
+                      ],
+                    ),
+                    const Text('💡 Dica: Pressiona sem arrastar numa tecla para personalizá-la, ou arrasta para mudar de lugar.', style: TextStyle(fontSize: 11, color: Colors.white60)),
+                    const Divider(height: 18),
+                    const Text('Disposição da Grelha (Adapta auto Vertical/Horizontal):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: gridOptions.map((label) {
+                        final parts = label.split('x');
+                        final c = int.parse(parts.first);
+                        final r = int.parse(parts.last);
+                        final sel = _cols == c && _rows == r;
+                        return ChoiceChip(
+                          label: Text(label, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                          selected: sel,
+                          selectedColor: const Color(0xFF1E78FF),
+                          onSelected: (_) {
+                            setState(() {
+                              _cols = c;
+                              _rows = r;
+                              _currentPage = 0;
+                            });
+                            setSheet(() {});
+                            _saveDeckPrefs();
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const Divider(height: 18),
+                    DropdownButtonFormField<String>(
+                      value: _keyRgbMode,
+                      dropdownColor: const Color(0xFF030612),
+                      decoration: const InputDecoration(labelText: '🌈 Efeito RGB Tecla a Tecla (OLED QHD+)', isDense: true),
+                      items: keyRgbModes.map((m) => DropdownMenuItem(value: m['id'], child: Text(m['label']!, style: const TextStyle(fontSize: 12)))).toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setState(() => _keyRgbMode = v);
+                          setSheet(() {});
+                          _saveDeckPrefs();
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      value: _keyRgbZone,
+                      dropdownColor: const Color(0xFF030612),
+                      decoration: const InputDecoration(labelText: '💡 Zona da Luz RGB na Tecla', isDense: true),
+                      items: keyRgbZones.map((m) => DropdownMenuItem(value: m['id'], child: Text(m['label']!, style: const TextStyle(fontSize: 12)))).toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setState(() => _keyRgbZone = v);
+                          setSheet(() {});
+                          _saveDeckPrefs();
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('🔆 Intensidade / Brilho da Luz RGB:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        Text('${(_rgbBrightness * 100).round()}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+                      ],
+                    ),
+                    Slider(
+                      value: _rgbBrightness,
+                      min: 0.0,
+                      max: 1.0,
+                      activeColor: const Color(0xFF38BDF8),
+                      onChanged: (v) {
+                        setState(() => _rgbBrightness = v);
+                        setSheet(() {});
+                        _saveDeckPrefs();
+                      },
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: const Color(0xFF38BDF8),
+                      title: const Text('Iluminar Todas as Teclas com a Mesma Cor Global', style: TextStyle(fontSize: 12)),
+                      subtitle: const Text('Desativa para usar a cor individual escolhida em cada tecla', style: TextStyle(fontSize: 10.5, color: Colors.white54)),
+                      value: _useGlobalKeyColor,
+                      onChanged: (v) {
+                        setState(() => _useGlobalKeyColor = v);
+                        setSheet(() {});
+                        _saveDeckPrefs();
+                      },
+                    ),
+                    if (_useGlobalKeyColor) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: quickColors.map((c) => GestureDetector(
+                              onTap: () {
+                                setState(() => _globalKeyColorVal = c);
+                                setSheet(() {});
+                                _saveDeckPrefs();
+                              },
+                              child: Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(c),
+                                  border: Border.all(
+                                    color: _globalKeyColorVal == c ? const Color(0xFF38BDF8) : Colors.white24,
+                                    width: _globalKeyColorVal == c ? 2.5 : 1,
+                                  ),
+                                ),
+                                child: _globalKeyColorVal == c ? Icon(Icons.check, size: 15, color: c == 0xFFF8FAFC ? Colors.black : Colors.white) : null,
+                              ),
+                            )).toList(),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text('🎯 Círculo Cromático Livre (Qualquer Cor):', style: TextStyle(fontSize: 11, color: Colors.white70)),
+                      Slider(
+                        value: currentHue,
+                        min: 0.0,
+                        max: 360.0,
+                        activeColor: HSVColor.fromAHSV(1.0, currentHue, 0.90, 1.0).toColor(),
+                        onChanged: (h) {
+                          final picked = HSVColor.fromAHSV(1.0, h, 0.90, 1.0).toColor().value;
+                          setState(() => _globalKeyColorVal = picked);
+                          setSheet(() {});
+                          _saveDeckPrefs();
+                        },
+                      ),
+                    ],
+                    const Divider(height: 18),
+                    DropdownButtonFormField<String>(
+                      value: _bgThemeMode,
+                      dropdownColor: const Color(0xFF030612),
+                      decoration: const InputDecoration(labelText: 'Fundo por Trás das Teclas', isDense: true),
+                      items: bgModes.map((m) => DropdownMenuItem(value: m['id'], child: Text(m['label']!, style: const TextStyle(fontSize: 12)))).toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setState(() => _bgThemeMode = v);
+                          setSheet(() {});
+                          _saveDeckPrefs();
+                        }
+                      },
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: const Color(0xFF38BDF8),
+                      title: const Text('Pré-visualização Visual ao Carregar na Tecla', style: TextStyle(fontSize: 12)),
+                      value: _previewPopupEnabled,
+                      onChanged: (v) {
+                        setState(() => _previewPopupEnabled = v);
+                        setSheet(() {});
+                        _saveDeckPrefs();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _playDeckAudioOrTts({String? audioPath, String? ttsText}) async {
     try {
       await _deckAudioPlayer.stop();
@@ -533,7 +619,6 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
             await _deckAudioPlayer.play(UrlSource(audioPath));
             playedLocal = true;
           } catch (_) {
-            // Sem internet: usa efeito local embutido como fallback imediato
             await _deckAudioPlayer.play(AssetSource('sounds/tap_cyber.wav'));
           }
         }
@@ -551,9 +636,11 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     } catch (_) {}
   }
 
-
   void _syncButtonVisualState(int index, Map<String, dynamic> b) {
     setState(() {
+      _rippleOriginIndex = index;
+      _rippleStartTime = DateTime.now();
+
       if (b['sceneGroup'] == true) {
         for (int i = 0; i < _buttons.length; i++) {
           if (_buttons[i]['sceneGroup'] == true) {
@@ -575,27 +662,44 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     final cmd = (b['cmd'] ?? '').toString();
     final val = (b['val'] ?? '').toString();
     final label = (b['label'] ?? 'Tecla').toString();
-    final color = Color((b['colorVal'] as int?) ?? 0xFF38BDF8);
+    final color = Color((b['colorVal'] as int?) ?? 0xFFF8FAFC);
     final soundPath = (b['soundPath'] ?? 'sounds/tap_cyber.wav').toString();
     final ttsText = (b['ttsText'] ?? '').toString();
     final previewDesc = (b['scenePreview'] ?? 'Ação [$cmd] executada na live!').toString();
 
     HapticFeedback.mediumImpact();
     _playDeckAudioOrTts(audioPath: soundPath, ttsText: ttsText);
+    _syncButtonVisualState(index, b);
+
+    if (cmd == 'open_episode_recorder') {
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF060C1F),
+        builder: (_) => Padding(
+          padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
+          child: SingleChildScrollView(
+            child: HellEpisodeRecorderPanel(onSendDeckCommand: widget.onSendCommand),
+          ),
+        ),
+      );
+      return;
+    }
+
     if (cmd == 'toggle_mute') {
       widget.onToggleMute();
     } else {
-      _syncButtonVisualState(index, b);
       widget.onSendCommand(cmd, val);
-      try {
-        widget.socket.emit('deck_command', {
-          'room': widget.pairedRoom ?? widget.activeRoom,
-          'index': index,
-          'cmd': cmd,
-          'val': val,
-        });
-      } catch (_) {}
     }
+
+    try {
+      widget.socket.emit('deck_command', {
+        'room': widget.pairedRoom ?? widget.activeRoom,
+        'index': index,
+        'cmd': cmd,
+        'val': val,
+      });
+    } catch (_) {}
 
     if (_previewPopupEnabled && mounted) {
       LiveActionSimulator.showSimulatedOverlay(
@@ -608,7 +712,6 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
       );
     }
   }
-
   void _openProKeyEditorModal(int? editIndex) {
     final isEditing = editIndex != null;
     final existing = isEditing ? Map<String, dynamic>.from(_buttons[editIndex]) : <String, dynamic>{};
@@ -618,7 +721,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     final descCtrl = TextEditingController(text: (existing['scenePreview'] ?? '').toString());
     String selectedCmd = (existing['cmd'] ?? 'scene_game').toString();
     String selectedIconKey = (existing['iconKey'] ?? 'bolt').toString();
-    int selectedColor = (existing['colorVal'] as int?) ?? 0xFF38BDF8;
+    int selectedColor = (existing['colorVal'] as int?) ?? 0xFFF8FAFC;
     int selectedGlowColor = (existing['glowColor'] as int?) ?? 0xFF22C55E;
     bool isContinuous = existing['isContinuous'] == true;
     String? imagePath = existing['imagePath']?.toString();
@@ -632,6 +735,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
       {'cmd': 'scene_brb', 'name': '⏸️ Pausa / BRB (Luz Ativa)'},
       {'cmd': 'toggle_mute', 'name': '🔇 Mutar / Ativar Microfone'},
       {'cmd': 'save_clip', 'name': '🎬 Criar Clipe 9:16 Agora'},
+      {'cmd': 'open_episode_recorder', 'name': '🎥 Abrir Gravador de Episódios & Replay'},
       {'cmd': 'music_toggle', 'name': '🎵 Música / Rádio Play / Pause'},
       {'cmd': 'music_next', 'name': '⏭️ Próxima Música / Rádio'},
       {'cmd': 'spin_wheel', 'name': '🎡 Girar Roleta 3D'},
@@ -639,195 +743,285 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     ];
 
     if (!actionsList.any((a) => a['cmd'] == selectedCmd)) selectedCmd = 'play_sound_only';
-    const palette = <int>[0xFF38BDF8, 0xFF1E78FF, 0xFF22C55E, 0xFFEF4444, 0xFFF59E0B, 0xFFA855F7, 0xFFEC4899, 0xFF14B8A6];
+    const palette = <int>[0xFFF8FAFC, 0xFF38BDF8, 0xFF1E78FF, 0xFF22C55E, 0xFFEF4444, 0xFFF59E0B, 0xFFA855F7, 0xFFEC4899];
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          backgroundColor: const Color(0xFF0B1636),
-          title: Text(isEditing ? '🎛️ Personalizar Tecla 4K' : '➕ Nova Tecla', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(controller: labelCtrl, decoration: const InputDecoration(labelText: 'Nome da Tecla', isDense: true)),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: selectedCmd,
-                  dropdownColor: const Color(0xFF050B1E),
-                  decoration: const InputDecoration(labelText: 'Ação da Tecla', isDense: true),
-                  items: actionsList.map((a) => DropdownMenuItem(value: a['cmd'], child: Text(a['name']!, style: const TextStyle(fontSize: 12)))).toList(),
-                  onChanged: (v) => setDlg(() => selectedCmd = v ?? 'scene_game'),
-                ),
-                const SizedBox(height: 10),
-                const Text('Símbolo da Tecla:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: _iconCatalog.entries.map((e) {
-                    final sel = selectedIconKey == e.key;
-                    return InkWell(
-                      onTap: () => setDlg(() => selectedIconKey = e.key),
-                      child: Container(
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          color: sel ? Color(selectedColor).withOpacity(0.3) : const Color(0xFF04091A),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: sel ? Colors.white : Colors.white12),
+        builder: (ctx, setDlg) {
+          final double keyHue = HSVColor.fromColor(Color(selectedColor)).hue;
+          return AlertDialog(
+            backgroundColor: const Color(0xFF060C1F),
+            title: Text(isEditing ? '🎛️ Personalizar Tecla' : '➕ Nova Tecla', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(controller: labelCtrl, decoration: const InputDecoration(labelText: 'Nome da Tecla', isDense: true)),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: selectedCmd,
+                    dropdownColor: const Color(0xFF030612),
+                    decoration: const InputDecoration(labelText: 'Ação da Tecla', isDense: true),
+                    items: actionsList.map((a) => DropdownMenuItem(value: a['cmd'], child: Text(a['name']!, style: const TextStyle(fontSize: 12)))).toList(),
+                    onChanged: (v) => setDlg(() => selectedCmd = v ?? 'scene_game'),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('Símbolo da Tecla:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: _iconCatalog.entries.map((e) {
+                      final sel = selectedIconKey == e.key;
+                      return InkWell(
+                        onTap: () => setDlg(() => selectedIconKey = e.key),
+                        child: Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            color: sel ? Color(selectedColor).withOpacity(0.25) : const Color(0xFF030612),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: sel ? Colors.white : Colors.white12),
+                          ),
+                          child: Icon(e.value, size: 18, color: Color(selectedColor)),
                         ),
-                        child: Icon(e.value, size: 18, color: Color(selectedColor)),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Descrição na Pré-visualização', isDense: true)),
+                  const SizedBox(height: 8),
+                  TextField(controller: ttsCtrl, decoration: const InputDecoration(labelText: '🗣️ Frase Falada pela Voz TTS', isDense: true)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () async {
+                          final picked = await OnlineMediaRepository.openOnlineLibraryPicker(context, initialTab: 'sounds', previewPlayer: _deckAudioPlayer);
+                          if (picked != null && picked['url'] != null) setDlg(() => soundPath = picked['url']);
+                        },
+                        icon: const Icon(Icons.library_music_rounded, size: 15),
+                        label: const Text('Sons Online', style: TextStyle(fontSize: 11)),
                       ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 8),
-                TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Descrição da Cena na Pré-visualização', isDense: true)),
-                const SizedBox(height: 8),
-                TextField(controller: ttsCtrl, decoration: const InputDecoration(labelText: '🗣️ Frase Falada pela Voz TTS', isDense: true)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () async {
-                        final picked = await OnlineMediaRepository.openOnlineLibraryPicker(context, initialTab: 'sounds', previewPlayer: _deckAudioPlayer);
-                        if (picked != null && picked['url'] != null) setDlg(() => soundPath = picked['url']);
-                      },
-                      icon: const Icon(Icons.library_music_rounded, size: 15),
-                      label: const Text('Sons Online', style: TextStyle(fontSize: 11)),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: () async {
-                        final picked = await OnlineMediaRepository.openOnlineLibraryPicker(context, initialTab: 'gifs');
-                        if (picked != null && picked['url'] != null) setDlg(() => imagePath = picked['url']);
-                      },
-                      icon: const Icon(Icons.gif_box_outlined, size: 15),
-                      label: const Text('GIF / Imagem', style: TextStyle(fontSize: 11)),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: () async {
-                        if (!isRecordingVoice) {
-                          if (await _deckRecorder.hasPermission()) {
-                            final dir = await getApplicationDocumentsDirectory();
-                            await _deckRecorder.start(const RecordConfig(), path: '${dir.path}/deck_voice_${DateTime.now().millisecondsSinceEpoch}.m4a');
-                            setDlg(() => isRecordingVoice = true);
+                      ElevatedButton.icon(
+                        onPressed: () async {
+                          final picked = await OnlineMediaRepository.openOnlineLibraryPicker(context, initialTab: 'gifs');
+                          if (picked != null && picked['url'] != null) setDlg(() => imagePath = picked['url']);
+                        },
+                        icon: const Icon(Icons.gif_box_outlined, size: 15),
+                        label: const Text('GIF / Imagem', style: TextStyle(fontSize: 11)),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () async {
+                          if (!isRecordingVoice) {
+                            if (await _deckRecorder.hasPermission()) {
+                              final dir = await getApplicationDocumentsDirectory();
+                              await _deckRecorder.start(const RecordConfig(), path: '${dir.path}/deck_voice_${DateTime.now().millisecondsSinceEpoch}.m4a');
+                              setDlg(() => isRecordingVoice = true);
+                            }
+                          } else {
+                            final saved = await _deckRecorder.stop();
+                            setDlg(() {
+                              isRecordingVoice = false;
+                              if (saved != null) soundPath = saved;
+                            });
                           }
-                        } else {
-                          final saved = await _deckRecorder.stop();
-                          setDlg(() {
-                            isRecordingVoice = false;
-                            if (saved != null) soundPath = saved;
-                          });
-                        }
-                      },
-                      icon: Icon(isRecordingVoice ? Icons.stop : Icons.mic, size: 15),
-                      label: Text(isRecordingVoice ? 'Parar' : 'Gravar Voz', style: const TextStyle(fontSize: 11)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text('Cor da Tecla & Luz de Estado Ativo:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  children: palette.map((c) => GestureDetector(
-                        onTap: () => setDlg(() => selectedColor = c),
-                        child: CircleAvatar(
-                          radius: 12,
-                          backgroundColor: Color(c),
-                          child: selectedColor == c ? const Icon(Icons.check, size: 14, color: Colors.white) : null,
-                        ),
-                      )).toList(),
-                ),
-                SwitchListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Manter Luz Acesa Enquanto Ativa', style: TextStyle(fontSize: 11.5)),
-                  value: isContinuous,
-                  onChanged: (v) => setDlg(() => isContinuous = v),
-                ),
-              ],
+                        },
+                        icon: Icon(isRecordingVoice ? Icons.stop : Icons.mic, size: 15),
+                        label: Text(isRecordingVoice ? 'Parar' : 'Gravar Voz', style: const TextStyle(fontSize: 11)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('Cor Individual desta Tecla:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: palette.map((c) => GestureDetector(
+                          onTap: () => setDlg(() => selectedColor = c),
+                          child: CircleAvatar(
+                            radius: 12,
+                            backgroundColor: Color(c),
+                            child: selectedColor == c ? Icon(Icons.check, size: 14, color: c == 0xFFF8FAFC ? Colors.black : Colors.white) : null,
+                          ),
+                        )).toList(),
+                  ),
+                  Slider(
+                    value: keyHue,
+                    min: 0.0,
+                    max: 360.0,
+                    activeColor: HSVColor.fromAHSV(1.0, keyHue, 0.90, 1.0).toColor(),
+                    onChanged: (h) {
+                      setDlg(() => selectedColor = HSVColor.fromAHSV(1.0, h, 0.90, 1.0).toColor().value);
+                    },
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Manter Luz Acesa Enquanto Ativa', style: TextStyle(fontSize: 11.5)),
+                    value: isContinuous,
+                    onChanged: (v) => setDlg(() => isContinuous = v),
+                  ),
+                ],
+              ),
             ),
-          ),
-          actions: [
-            if (isEditing)
-              TextButton(
+            actions: [
+              if (isEditing)
+                TextButton(
+                  onPressed: () {
+                    setState(() => _buttons.removeAt(editIndex));
+                    _saveDeckPrefs();
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text('Remover', style: TextStyle(color: Colors.redAccent)),
+                ),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+              ElevatedButton(
                 onPressed: () {
-                  setState(() => _buttons.removeAt(editIndex));
+                  final isScene = selectedCmd.startsWith('scene_');
+                  final newKey = <String, dynamic>{
+                    'label': labelCtrl.text.trim().isEmpty ? 'Tecla Pro' : labelCtrl.text.trim(),
+                    'cmd': selectedCmd,
+                    'val': 'true',
+                    'iconKey': selectedIconKey,
+                    'colorVal': selectedColor,
+                    'glowColor': selectedGlowColor,
+                    'isContinuous': isContinuous || isScene,
+                    'sceneGroup': isScene,
+                    'imagePath': imagePath,
+                    'soundPath': soundPath,
+                    'ttsText': ttsCtrl.text.trim(),
+                    'scenePreview': descCtrl.text.trim().isEmpty ? 'Ação "${labelCtrl.text.trim()}" ativada!' : descCtrl.text.trim(),
+                  };
+                  setState(() {
+                    if (isEditing) {
+                      _buttons[editIndex] = newKey;
+                    } else {
+                      _buttons.add(newKey);
+                    }
+                    _useGlobalKeyColor = false;
+                  });
                   _saveDeckPrefs();
                   Navigator.pop(ctx);
                 },
-                child: const Text('Remover', style: TextStyle(color: Colors.redAccent)),
+                child: const Text('Guardar'),
               ),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-            ElevatedButton(
-              onPressed: () {
-                final isScene = selectedCmd.startsWith('scene_');
-                final newKey = <String, dynamic>{
-                  'label': labelCtrl.text.trim().isEmpty ? 'Tecla Pro' : labelCtrl.text.trim(),
-                  'cmd': selectedCmd,
-                  'val': 'true',
-                  'iconKey': selectedIconKey,
-                  'colorVal': selectedColor,
-                  'glowColor': selectedGlowColor,
-                  'isContinuous': isContinuous || isScene,
-                  'sceneGroup': isScene,
-                  'imagePath': imagePath,
-                  'soundPath': soundPath,
-                  'ttsText': ttsCtrl.text.trim(),
-                  'scenePreview': descCtrl.text.trim().isEmpty ? 'Ação "${labelCtrl.text.trim()}" ativada!' : descCtrl.text.trim(),
-                };
-                setState(() {
-                  if (isEditing) {
-                    _buttons[editIndex] = newKey;
-                  } else {
-                    _buttons.add(newKey);
-                  }
-                });
-                _saveDeckPrefs();
-                Navigator.pop(ctx);
-              },
-              child: const Text('Guardar'),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  ({Color color, double intensity}) _computeProKeyLighting(int index, Color baseAccent, int effectiveCols) {
+    final double t = _rgbCtrl.value;
+    final int row = index ~/ effectiveCols;
+    final int col = index % effectiveCols;
+
+    if (_keyRgbMode == 'off') {
+      return (color: baseAccent, intensity: _rgbBrightness);
+    }
+
+    if (_keyRgbMode == 'ripple') {
+      double rippleBoost = 0.0;
+      if (_rippleOriginIndex != null && _rippleStartTime != null) {
+        final double elapsedSec = DateTime.now().difference(_rippleStartTime!).inMilliseconds / 1000.0;
+        if (elapsedSec < 1.1) {
+          final int oRow = _rippleOriginIndex! ~/ effectiveCols;
+          final int oCol = _rippleOriginIndex! % effectiveCols;
+          final double dist = sqrt(pow(row - oRow, 2) + pow(col - oCol, 2));
+          final double waveRadius = elapsedSec * 5.2;
+          final double diff = (dist - waveRadius).abs();
+          if (diff < 1.15) {
+            rippleBoost = (1.0 - (diff / 1.15)) * (1.0 - (elapsedSec / 1.1));
+          }
+        }
+      }
+      final double finalIntensity = (_rgbBrightness * 0.35 + rippleBoost * 0.95).clamp(0.0, 1.0);
+      return (color: baseAccent, intensity: finalIntensity);
+    }
+
+    if (_keyRgbMode == 'pulse') {
+      final double pulse = 0.45 + 0.55 * (0.5 + 0.5 * sin(t * 2 * pi));
+      return (color: baseAccent, intensity: (_rgbBrightness * pulse).clamp(0.0, 1.0));
+    }
+
+    if (_keyRgbMode == 'starlight') {
+      final double phase = (index * 1.6180339) * 2 * pi;
+      final double twinkle = pow(0.5 + 0.5 * sin(t * 2 * pi * 2 + phase), 3).toDouble();
+      return (color: baseAccent, intensity: (_rgbBrightness * (0.15 + 0.85 * twinkle)).clamp(0.0, 1.0));
+    }
+
+    if (_keyRgbMode == 'scanline') {
+      final double scanPos = (t * (_rows + 1)) - 0.5;
+      final double distRow = (row - scanPos).abs();
+      final double factor = distRow < 1.0 ? (1.0 - distRow) : 0.15;
+      return (color: baseAccent, intensity: (_rgbBrightness * factor).clamp(0.0, 1.0));
+    }
+
+    if (_keyRgbMode == 'matrix') {
+      final double seed = ((index + 1) * 73.17 + (t * 8).floor() * 41.3) % 360;
+      final Color matrixCol = _useGlobalKeyColor
+          ? baseAccent
+          : HSVColor.fromAHSV(1.0, seed, 0.92, 1.0).toColor();
+      final double flicker = (((index * 19 + (t * 10).floor()) % 5) == 0) ? 1.0 : 0.28;
+      return (color: matrixCol, intensity: (_rgbBrightness * flicker).clamp(0.0, 1.0));
+    }
+
+    // 'wave' (Onda Diagonal Arco-Íris)
+    final double waveHue = ((t * 360) + (col * 36) + (row * 28)) % 360;
+    final Color waveCol = HSVColor.fromAHSV(1.0, waveHue, 0.90, 1.0).toColor();
+    return (color: waveCol, intensity: _rgbBrightness);
+  }
+
+  Widget _buildAddSlotGlassKey(double iconSize, double fontSize) {
+    return GestureDetector(
+      onTap: () => _openProKeyEditorModal(null),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white24, width: 1.4),
+          color: Colors.white.withOpacity(0.04),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.add_rounded, size: iconSize, color: Colors.white70),
+            const SizedBox(height: 4),
+            Text(
+              'ADICIONAR',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: fontSize * 0.9, fontWeight: FontWeight.w800, color: Colors.white60, letterSpacing: 0.4),
             ),
           ],
         ),
       ),
     );
   }
-
-   Color _computeKeyRgbColor(int index, Color baseAccent) {
-    if (_keyRgbMode == 'off') return baseAccent;
-    final double t = _rgbCtrl.value;
-    final int row = index ~/ _cols;
-    final int col = index % _cols;
-
-    if (_keyRgbMode == 'key_breathe') {
-      final double hue = (t * 360) % 360;
-      return HSVColor.fromAHSV(1.0, hue, 0.90, 1.0).toColor();
-    }
-    if (_keyRgbMode == 'key_random') {
-      final double seed = ((index + 1) * 73.17 + (t * 8).floor() * 41.3) % 360;
-      return HSVColor.fromAHSV(1.0, seed, 0.92, 1.0).toColor();
-    }
-    // Onda diagonal tecla a tecla ('key_wave')
-    final double waveHue = ((t * 360) + (col * 36) + (row * 28)) % 360;
-    return HSVColor.fromAHSV(1.0, waveHue, 0.90, 1.0).toColor();
-  }
-
-  Widget _buildSingleGlassDeckKey(int index, Map<String, dynamic> b, {bool isDraggingHover = false}) {
+  Widget _buildSingleGlassDeckKey(
+    int index,
+    Map<String, dynamic> b, {
+    required int effectiveCols,
+    required double iconSize,
+    required double fontSize,
+    bool isDraggingHover = false,
+  }) {
     final isMuteBtn = b['cmd'] == 'toggle_mute';
     final isOn = isMuteBtn ? widget.isMuted : (_activeContinuousStates[index] == true);
     final Color baseAccent = isMuteBtn
         ? (widget.isMuted ? Colors.redAccent : const Color(0xFF38BDF8))
-        : Color((b['colorVal'] as int?) ?? 0xFF38BDF8);
-    final Color rgbColor = _computeKeyRgbColor(index, baseAccent);
+        : Color(_useGlobalKeyColor ? _globalKeyColorVal : ((b['colorVal'] as int?) ?? 0xFFF8FAFC));
 
-    final bool rgbOnBorders = _keyRgbMode != 'off' && (_keyRgbZone == 'borders' || _keyRgbZone == 'both');
-    final bool rgbOnInside = _keyRgbMode != 'off' && (_keyRgbZone == 'inside' || _keyRgbZone == 'both');
+    final lighting = _computeProKeyLighting(index, baseAccent, effectiveCols);
+    final Color lightCol = lighting.color;
+    final double intensity = lighting.intensity;
+
+    final bool lightBorders = _keyRgbZone == 'borders' || _keyRgbZone == 'both';
+    final bool lightInside = _keyRgbZone == 'inside' || _keyRgbZone == 'both';
 
     final Color activeGlow = isMuteBtn
         ? Colors.redAccent
@@ -837,19 +1031,21 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
         ? Colors.amberAccent
         : (isOn
             ? activeGlow
-            : (rgbOnBorders ? rgbColor.withOpacity(0.88) : baseAccent.withOpacity(0.55)));
+            : (lightBorders
+                ? lightCol.withOpacity((0.18 + 0.78 * intensity).clamp(0.0, 1.0))
+                : Colors.white.withOpacity(0.18)));
 
     final IconData iconData = isMuteBtn
         ? (widget.isMuted ? Icons.mic_off_rounded : Icons.mic_rounded)
         : (_iconCatalog[b['iconKey']] ?? Icons.bolt_rounded);
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 140),
+      duration: const Duration(milliseconds: 110),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: borderColor,
-          width: isDraggingHover ? 2.4 : (isOn ? 2.3 : (rgbOnBorders ? 1.8 : 1.3)),
+          width: isDraggingHover ? 2.4 : (isOn ? 2.3 : (lightBorders && intensity > 0.1 ? 1.7 : 1.15)),
         ),
         boxShadow: [
           if (isOn)
@@ -858,28 +1054,30 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
               blurRadius: 20,
               spreadRadius: 1,
             )
-          else if (rgbOnBorders)
+          else if (lightBorders && intensity > 0.12)
             BoxShadow(
-              color: rgbColor.withOpacity(0.35),
-              blurRadius: 12,
-              spreadRadius: 0.5,
+              color: lightCol.withOpacity((0.36 * intensity).clamp(0.0, 0.7)),
+              blurRadius: 14 * intensity + 4,
+              spreadRadius: 0.4,
             ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18.5),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 4.5, sigmaY: 4.5),
+          filter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
           child: Container(
-            // Vidro ultra-translúcido para deixar ver claramente a assinatura "Stream Deck HELL" atrás
+            // Vidro 4K QHD+ ultra-translúcido para deixar ver nitidamente a assinatura "Stream Deck HELL" atrás
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Colors.white.withOpacity(isOn ? 0.16 : 0.08),
-                  (rgbOnInside ? rgbColor : baseAccent).withOpacity(isOn ? 0.22 : (rgbOnInside ? 0.16 : 0.04)),
-                  const Color(0xFF04091A).withOpacity(0.22),
+                  Colors.white.withOpacity(isOn ? 0.16 : (0.05 + 0.06 * intensity)),
+                  (lightInside ? lightCol : baseAccent).withOpacity(
+                    isOn ? 0.22 : (lightInside ? (0.24 * intensity) : 0.02),
+                  ),
+                  const Color(0xFF02040A).withOpacity(0.20),
                 ],
               ),
             ),
@@ -887,17 +1085,17 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
               alignment: Alignment.center,
               children: [
                 AnimatedOpacity(
-                  duration: const Duration(milliseconds: 220),
+                  duration: const Duration(milliseconds: 200),
                   opacity: isOn ? 1.0 : 0.0,
                   child: Container(
-                    width: 68,
-                    height: 68,
+                    width: iconSize * 2.2,
+                    height: iconSize * 2.2,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
                         colors: [
-                          activeGlow.withOpacity(0.90),
-                          activeGlow.withOpacity(0.32),
+                          activeGlow.withOpacity(0.88),
+                          activeGlow.withOpacity(0.30),
                           Colors.transparent,
                         ],
                       ),
@@ -909,21 +1107,25 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                   left: 10,
                   right: 10,
                   child: Container(
-                    height: 1.5,
+                    height: 1.4,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Colors.transparent, Colors.white.withOpacity(0.60), Colors.transparent],
+                        colors: [
+                          Colors.transparent,
+                          Colors.white.withOpacity((0.25 + 0.45 * intensity).clamp(0.0, 0.85)),
+                          Colors.transparent,
+                        ],
                       ),
                     ),
                   ),
                 ),
                 if (isOn)
                   Positioned(
-                    top: 7,
-                    right: 7,
+                    top: 6,
+                    right: 6,
                     child: Container(
-                      width: 8,
-                      height: 8,
+                      width: 7,
+                      height: 7,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: activeGlow,
@@ -932,7 +1134,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                     ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -941,12 +1143,14 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                           fit: BoxFit.scaleDown,
                           child: Icon(
                             iconData,
-                            size: 30,
-                            color: isOn ? Colors.white : (rgbOnInside ? rgbColor : baseAccent),
+                            size: iconSize,
+                            color: isOn
+                                ? Colors.white
+                                : lightCol.withOpacity((0.55 + 0.45 * intensity).clamp(0.45, 1.0)),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 4),
                       Text(
                         isMuteBtn ? (widget.isMuted ? 'CORTADO' : 'SOM ATIVO') : (b['label'] ?? '').toString(),
                         textAlign: TextAlign.center,
@@ -954,10 +1158,10 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          fontSize: 10.5,
-                          letterSpacing: 0.3,
+                          fontSize: fontSize,
+                          letterSpacing: 0.25,
                           shadows: const [Shadow(color: Colors.black, blurRadius: 6)],
-                          color: isOn ? Colors.white : Colors.white.withOpacity(0.95),
+                          color: isOn ? Colors.white : Colors.white.withOpacity(0.94),
                         ),
                       ),
                     ],
@@ -972,15 +1176,12 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
   }
 
   BoxDecoration _buildDynamicDeckBackground(double animVal) {
-    if (_bgThemeMode == 'dark') {
-      return const BoxDecoration(color: Color(0xFF030612));
-    }
     if (_bgThemeMode == 'gradient_blue') {
       return const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF0B1F4D), Color(0xFF04091A), Color(0xFF082F49)],
+          colors: [Color(0xFF0A1B44), Color(0xFF02040A), Color(0xFF06253B)],
         ),
       );
     }
@@ -989,47 +1190,44 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF2E1065), Color(0xFF050B1E), Color(0xFF4C0519)],
+          colors: [Color(0xFF260D54), Color(0xFF02040A), Color(0xFF3F0415)],
         ),
       );
     }
-    if (_bgThemeMode == 'rgb_random') {
-      final h1 = ((animVal * 360) + 45) % 360;
-      final h2 = ((animVal * 360) + 190) % 360;
-      final h3 = ((animVal * 360) + 300) % 360;
+    if (_bgThemeMode == 'rgb_wave') {
+      final hueA = (animVal * 360) % 360;
+      final hueB = (hueA + 120) % 360;
+      final hueC = (hueA + 240) % 360;
       return BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(sin(animVal * 2 * pi) * 0.4, cos(animVal * 2 * pi) * 0.4),
-          radius: 1.25,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
           colors: [
-            HSVColor.fromAHSV(1.0, h1, 0.85, 0.26).toColor(),
-            HSVColor.fromAHSV(1.0, h2, 0.85, 0.16).toColor(),
-            HSVColor.fromAHSV(1.0, h3, 0.85, 0.10).toColor(),
+            HSVColor.fromAHSV(1.0, hueA, 0.80, 0.18).toColor(),
+            const Color(0xFF02040A),
+            HSVColor.fromAHSV(1.0, hueB, 0.80, 0.16).toColor(),
+            HSVColor.fromAHSV(1.0, hueC, 0.80, 0.14).toColor(),
           ],
         ),
       );
     }
-    final hueA = (animVal * 360) % 360;
-    final hueB = (hueA + 120) % 360;
-    final hueC = (hueA + 240) % 360;
-    return BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          HSVColor.fromAHSV(1.0, hueA, 0.82, 0.22).toColor(),
-          const Color(0xFF04091A),
-          HSVColor.fromAHSV(1.0, hueB, 0.82, 0.20).toColor(),
-          HSVColor.fromAHSV(1.0, hueC, 0.82, 0.18).toColor(),
-        ],
-      ),
-    );
+    // Preto Profundo OLED (Padrão)
+    return const BoxDecoration(color: Color(0xFF02040A));
   }
-
-   @override
+  @override
   Widget build(BuildContext context) {
-    final totalPerPage = _cols * _rows;
-    final pageCount = (_buttons.length / totalPerPage).ceil().clamp(1, 20);
+    final size = MediaQuery.sizeOf(context);
+    final bool isPortrait = size.height > size.width;
+    // Adaptação automática Vertical <-> Horizontal para nunca cortar ícones ou texto no telemóvel
+    final int effectiveCols = isPortrait ? _rows : _cols;
+    final int effectiveRows = isPortrait ? _cols : _rows;
+    final int totalPerPage = effectiveCols * effectiveRows;
+
+    // Adiciona automaticamente o botão '+' no espaço logo após a última tecla enquanto houver espaço na página atual
+    final int remainder = _buttons.length % totalPerPage;
+    final bool showAddSlot = _buttons.isEmpty || remainder != 0;
+    final int displayTotalItems = _buttons.length + (showAddSlot ? 1 : 0);
+    final int pageCount = (displayTotalItems / totalPerPage).ceil().clamp(1, 20);
     if (_currentPage >= pageCount) _currentPage = pageCount - 1;
 
     return PopScope(
@@ -1067,7 +1265,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
             }
           },
           child: Scaffold(
-            backgroundColor: const Color(0xFF030612),
+            backgroundColor: const Color(0xFF02040A),
             body: AnimatedBuilder(
               animation: _rgbCtrl,
               builder: (context, child) {
@@ -1085,18 +1283,18 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                 right: !_borderlessFullMode,
                 child: Stack(
                   children: [
-                    if (_showWatermark)
-                      const Positioned.fill(
-                        child: IgnorePointer(
-                          child: _StreamDeckHellSignatureWatermark(),
-                        ),
+                    // Assinatura "Stream Deck / HELL" sempre visível no fundo OLED
+                    const Positioned.fill(
+                      child: IgnorePointer(
+                        child: _StreamDeckHellSignatureWatermark(),
                       ),
+                    ),
                     Column(
                       children: [
                         if (!_borderlessFullMode)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                            color: const Color(0xFF071029).withOpacity(0.85),
+                            color: const Color(0xFF060C1F).withOpacity(0.88),
                             child: Row(
                               children: [
                                 IconButton(
@@ -1107,44 +1305,19 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                                 Expanded(
                                   child: Center(
                                     child: Text(
-                                      'STREAM DECK HELL · ${_cols}x$_rows',
+                                      'STREAM DECK HELL · ${effectiveCols}x$effectiveRows',
                                       style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1.0),
                                     ),
                                   ),
                                 ),
                                 IconButton(
-                                  tooltip: 'Grelha & RGB Teclas',
-                                  icon: const Icon(Icons.dashboard_customize_rounded, color: Color(0xFF38BDF8), size: 20),
-                                  onPressed: _openAppearanceAndGridDialog,
+                                  tooltip: 'Configurações do Deck (Grelha & RGB)',
+                                  icon: const Icon(Icons.edit_rounded, color: Colors.amberAccent, size: 20),
+                                  onPressed: _openDeckSettingsSheet,
                                 ),
                                 IconButton(
-                                  tooltip: 'Gravador de Episódios & Replay (0 MB)',
-                                  icon: const Icon(Icons.video_library_rounded, color: Colors.redAccent, size: 20),
-                                  onPressed: () => showModalBottomSheet(
-                                    context: context,
-                                    isScrollControlled: true,
-                                    backgroundColor: const Color(0xFF050B1E),
-                                    builder: (_) => Padding(
-                                      padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
-                                      child: SingleChildScrollView(
-                                        child: HellEpisodeRecorderPanel(onSendDeckCommand: widget.onSendCommand),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Editar Teclas',
-                                  icon: Icon(_editMode ? Icons.check_circle_rounded : Icons.edit_rounded, color: Colors.amberAccent, size: 20),
-                                  onPressed: () => setState(() => _editMode = !_editMode),
-                                ),
-                                IconButton(
-                                  tooltip: 'Adicionar Tecla',
-                                  icon: const Icon(Icons.add_box_outlined, color: Colors.greenAccent, size: 20),
-                                  onPressed: () => _openProKeyEditorModal(null),
-                                ),
-                                IconButton(
-                                  tooltip: 'Emparelhar 2.º Equipamento (QR Code)',
-                                  icon: const Icon(Icons.qr_code_2_rounded, color: Color(0xFF38BDF8), size: 20),
+                                  tooltip: 'Emparelhar 2.º Equipamento (Tempo Real)',
+                                  icon: const Icon(Icons.sync_alt_rounded, color: Color(0xFF38BDF8), size: 20),
                                   onPressed: _openPairDeviceDialog,
                                 ),
                                 IconButton(
@@ -1165,11 +1338,14 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                             builder: (context, constraints) {
                               const double spacing = 10.0;
                               const double pad = 12.0;
-                              final double availW = (constraints.maxWidth - (pad * 2) - (spacing * (_cols - 1))).clamp(80.0, 4000.0);
-                              final double availH = (constraints.maxHeight - (pad * 2) - (spacing * (_rows - 1))).clamp(80.0, 4000.0);
-                              final double cellW = availW / _cols;
-                              final double cellH = availH / _rows;
-                              final double exactAspectRatio = (cellW / cellH).clamp(0.45, 3.2);
+                              final double availW = (constraints.maxWidth - (pad * 2) - (spacing * (effectiveCols - 1))).clamp(80.0, 4000.0);
+                              final double availH = (constraints.maxHeight - (pad * 2) - (spacing * (effectiveRows - 1))).clamp(80.0, 4000.0);
+                              final double cellW = availW / effectiveCols;
+                              final double cellH = availH / effectiveRows;
+                              final double exactAspectRatio = (cellW / cellH).clamp(0.42, 3.2);
+                              final double minDim = min(cellW, cellH);
+                              final double dynamicIconSize = (minDim * 0.34).clamp(18.0, 46.0);
+                              final double dynamicFontSize = (minDim * 0.125).clamp(8.5, 14.0);
 
                               return PageView.builder(
                                 controller: _pageCtrl,
@@ -1177,22 +1353,26 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                                 itemCount: pageCount,
                                 itemBuilder: (context, pageIndex) {
                                   final start = pageIndex * totalPerPage;
-                                  final end = (start + totalPerPage).clamp(0, _buttons.length);
-                                  final pageButtons = _buttons.sublist(start, end);
+                                  final end = (start + totalPerPage).clamp(0, displayTotalItems);
+                                  final int itemCountInPage = end - start;
 
                                   return Padding(
                                     padding: const EdgeInsets.all(pad),
                                     child: GridView.builder(
                                       physics: const NeverScrollableScrollPhysics(),
-                                      itemCount: pageButtons.length,
+                                      itemCount: itemCountInPage,
                                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: _cols,
+                                        crossAxisCount: effectiveCols,
                                         crossAxisSpacing: spacing,
                                         mainAxisSpacing: spacing,
                                         childAspectRatio: exactAspectRatio,
                                       ),
                                       itemBuilder: (ctx, idx) {
-                                        final realIndex = start + idx;
+                                        final int realIndex = start + idx;
+                                        if (realIndex >= _buttons.length) {
+                                          return _buildAddSlotGlassKey(dynamicIconSize, dynamicFontSize);
+                                        }
+
                                         final b = _buttons[realIndex];
 
                                         return DragTarget<int>(
@@ -1207,22 +1387,39 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                                           },
                                           builder: (context, candidateData, _) {
                                             final keyWidget = GestureDetector(
-                                                                                            onTap: () => _editMode ? _openProKeyEditorModal(realIndex) : _executeKeyAction(realIndex, b),
-                                              child: _buildSingleGlassDeckKey(realIndex, b, isDraggingHover: candidateData.isNotEmpty),
+                                              onTap: () => _executeKeyAction(realIndex, b),
+                                              onLongPress: () {
+                                                HapticFeedback.heavyImpact();
+                                                _openProKeyEditorModal(realIndex);
+                                              },
+                                              child: _buildSingleGlassDeckKey(
+                                                realIndex,
+                                                b,
+                                                effectiveCols: effectiveCols,
+                                                iconSize: dynamicIconSize,
+                                                fontSize: dynamicFontSize,
+                                                isDraggingHover: candidateData.isNotEmpty,
+                                              ),
                                             );
 
-                                            return LongPressDraggable<int>(
+                                            return Draggable<int>(
                                               data: realIndex,
-                                              delay: const Duration(milliseconds: 260),
                                               feedback: Material(
                                                 color: Colors.transparent,
                                                 child: SizedBox(
-                                                  width: cellW.clamp(70.0, 180.0),
-                                                  height: cellH.clamp(60.0, 150.0),
-                                                  child: _buildSingleGlassDeckKey(realIndex, b, isDraggingHover: true),
+                                                  width: cellW.clamp(68.0, 180.0),
+                                                  height: cellH.clamp(58.0, 150.0),
+                                                  child: _buildSingleGlassDeckKey(
+                                                    realIndex,
+                                                    b,
+                                                    effectiveCols: effectiveCols,
+                                                    iconSize: dynamicIconSize,
+                                                    fontSize: dynamicFontSize,
+                                                    isDraggingHover: true,
+                                                  ),
                                                 ),
                                               ),
-                                              childWhenDragging: Opacity(opacity: 0.28, child: keyWidget),
+                                              childWhenDragging: Opacity(opacity: 0.25, child: keyWidget),
                                               child: keyWidget,
                                             );
                                           },
@@ -1235,7 +1432,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                             },
                           ),
                         ),
-                        if (!_borderlessFullMode)
+                        if (!_borderlessFullMode && pageCount > 1)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 6, top: 2),
                             child: Row(
@@ -1273,17 +1470,16 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
 }
 
 class _StreamDeckHellSignatureWatermark extends StatelessWidget {
-
   const _StreamDeckHellSignatureWatermark();
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final double sigWidth = (constraints.maxWidth * 0.88).clamp(260.0, 740.0);
+        final double sigWidth = (constraints.maxWidth * 0.88).clamp(240.0, 740.0);
         return Center(
           child: Opacity(
-            opacity: 0.34,
+            opacity: 0.36,
             child: SizedBox(
               width: sigWidth,
               height: sigWidth * 0.44,
@@ -1309,10 +1505,10 @@ class _MetallicSignaturePainter extends CustomPainter {
       end: Alignment.bottomRight,
       colors: [
         Color(0xFFFFFFFF),
-        Color(0xFFCBD5E1),
-        Color(0xFF38BDF8),
         Color(0xFFE2E8F0),
         Color(0xFF94A3B8),
+        Color(0xFFF8FAFC),
+        Color(0xFFCBD5E1),
       ],
     ).createShader(Rect.fromLTWH(0, 0, w, h));
 
@@ -1325,7 +1521,7 @@ class _MetallicSignaturePainter extends CustomPainter {
           fontWeight: FontWeight.w600,
           fontSize: w * 0.125,
           letterSpacing: 1.8,
-          color: Colors.black.withOpacity(0.80),
+          color: Colors.black.withOpacity(0.85),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -1362,7 +1558,7 @@ class _MetallicSignaturePainter extends CustomPainter {
           fontWeight: FontWeight.w900,
           fontSize: w * 0.165,
           letterSpacing: 8.0,
-          color: Colors.black.withOpacity(0.85),
+          color: Colors.black.withOpacity(0.90),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -1395,7 +1591,7 @@ class _MetallicSignaturePainter extends CustomPainter {
       ..quadraticBezierTo(w * 0.50, h * 0.74, w * 0.76, h * 0.82);
 
     final swooshShadow = Paint()
-      ..color = Colors.black.withOpacity(0.70)
+      ..color = Colors.black.withOpacity(0.75)
       ..style = PaintingStyle.stroke
       ..strokeWidth = (h * 0.022).clamp(1.8, 4.0)
       ..strokeCap = StrokeCap.round;
@@ -1412,6 +1608,7 @@ class _MetallicSignaturePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+
 
 class MarketplaceState {
   static final List<Map<String, dynamic>> studioPacks = <Map<String, dynamic>>[
