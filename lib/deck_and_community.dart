@@ -1267,7 +1267,6 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
             ),
           ),
         ),
-      ),
     );
   }
 }
