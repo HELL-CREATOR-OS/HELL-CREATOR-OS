@@ -728,7 +728,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
   int _pollVotes1 = 0;
   int _pollVotes2 = 0;
 
-  static const Map<String, Map<String, dynamic>> _windowCatalog = <String, Map<String, dynamic>>{
+   static const Map<String, Map<String, dynamic>> _windowCatalog = <String, Map<String, dynamic>>{
     'chat_geral': {'title': 'Chat Geral', 'icon': Icons.forum_rounded, 'accent': Color(0xFF38BDF8)},
     'alertas': {'title': 'Alertas', 'icon': Icons.notifications_active_rounded, 'accent': Color(0xFFA855F7)},
     'live_analytics': {'title': 'Gráficos & Pulso Ao Vivo', 'icon': Icons.show_chart_rounded, 'accent': Color(0xFF22D3EE)},
@@ -736,8 +736,13 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
     'pedidos_musica': {'title': 'Pedidos de Música (!pedir)', 'icon': Icons.queue_music_rounded, 'accent': Color(0xFFF59E0B)},
     'cenas_overlay': {'title': 'Cenas OBS & Votação Real', 'icon': Icons.layers_rounded, 'accent': Color(0xFF6366F1)},
     'soundboard': {'title': 'Soundboard Rápido', 'icon': Icons.graphic_eq_rounded, 'accent': Color(0xFFEC4899)},
+    'stream_deck': {'title': 'Stream Deck HELL (Atalhos)', 'icon': Icons.grid_view_rounded, 'accent': Color(0xFF38BDF8)},
+    'fabrica_conteudos': {'title': 'Fábrica de Conteúdos & Clipes', 'icon': Icons.movie_creation_rounded, 'accent': Color(0xFFF43F5E)},
+    'gestao_ia': {'title': 'Gestão IA & Copiloto', 'icon': Icons.auto_awesome_rounded, 'accent': Color(0xFFC084FC)},
+    'comunidade_market': {'title': 'Comunidade & Marketplace', 'icon': Icons.storefront_rounded, 'accent': Color(0xFF34D399)},
     'notas': {'title': 'Notas & Guião', 'icon': Icons.sticky_note_2_rounded, 'accent': Color(0xFF94A3B8)},
   };
+
 
   @override
   void initState() {
@@ -969,7 +974,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
     );
   }
 
-  Widget _buildFixedTopCommandBar() {
+   Widget _buildFixedTopCommandBar() {
     final platforms = <Map<String, String>>[
       {'id': 'twitch', 'name': 'Twitch', 'key': 'Twitch'},
       {'id': 'tiktok', 'name': 'TikTok', 'key': 'TikTok'},
@@ -983,168 +988,149 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
     });
     final bool serverOnline = widget.socket?.connected == true;
 
-    Widget buildPlatformChips() {
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: platforms.map((p) {
-            final id = p['id']!;
-            final name = p['name']!;
-            final isOn = widget.activePlatforms[id] == true;
-            final accent = _platColor(id);
-            final viewers = LocalObsServer.platformViewers[p['key']!] ?? 0;
-            final lastMsgTime = _platformLastActivity[id];
-            final hasPulse = lastMsgTime != null && DateTime.now().difference(lastMsgTime).inSeconds <= 3;
-
-            return Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () {
-                  if (widget.onTogglePlatformLive != null) {
-                    widget.onTogglePlatformLive!(id, !isOn);
-                  } else {
-                    setState(() => widget.activePlatforms[id] = !isOn);
-                  }
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: isOn ? accent.withOpacity(0.22) : const Color(0xFF04091A),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: hasPulse ? Colors.amberAccent : (isOn ? Colors.greenAccent : Colors.white12),
-                      width: hasPulse ? 2.0 : (isOn ? 1.5 : 1.0),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      PlatformBrandLogo(platform: id, size: 16),
-                      const SizedBox(width: 6),
-                      Text(name, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: isOn ? Colors.white : Colors.white60)),
-                      if (isOn) ...[
-                        const SizedBox(width: 5),
-                        Text('$viewers', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.greenAccent)),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      );
-    }
-
-    Widget buildActionControls() {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          InkWell(
-            onTap: _openEngineIpDialog,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedBuilder(
-                  animation: _pulseAnimCtrl,
-                  builder: (_, __) => Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: (serverOnline ? Colors.greenAccent : Colors.amberAccent).withOpacity(0.45 + (_pulseAnimCtrl.value * 0.55)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  '$realTotalViewers · ${serverOnline ? "SYNC" : "IP"}',
-                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF38BDF8)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (_expandedInlineWidget != null)
-            TextButton.icon(
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
-              onPressed: _closeExpandedWindow,
-              icon: const Icon(Icons.close_fullscreen_rounded, size: 15, color: Colors.amberAccent),
-              label: const Text('Grelha', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.amberAccent)),
-            )
-          else
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                side: const BorderSide(color: Color(0xFF38BDF8)),
-              ),
-              onPressed: _openAddRemoveWindowsDialog,
-              icon: const Icon(Icons.add_box_rounded, size: 15, color: Color(0xFF38BDF8)),
-              label: const Text('Janelas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
-            ),
-          const SizedBox(width: 6),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _panicMuted ? Colors.redAccent : const Color(0xFFB91C1C),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-            ),
-            onPressed: _togglePanicMute,
-            icon: Icon(_panicMuted ? Icons.volume_off_rounded : Icons.notifications_off_rounded, size: 15),
-            label: Text(_panicMuted ? 'SILENCIADO' : 'SILENCIAR', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900)),
-          ),
-        ],
-      );
-    }
-
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       decoration: BoxDecoration(
         color: const Color(0xFF071029),
         border: Border(bottom: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.45), width: 1.4)),
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.6), blurRadius: 12, offset: const Offset(0, 4))],
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth >= 760) {
-            return Row(
-              children: [
-                Expanded(child: buildPlatformChips()),
-                const SizedBox(width: 10),
-                buildActionControls(),
-              ],
-            );
-          }
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              buildPlatformChips(),
-              const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  InkWell(
-                    onTap: _openEngineIpDialog,
-                    child: Text(
-                      'AUDIÊNCIA: $realTotalViewers · ${serverOnline ? "SYNC" : "CONFIG IP"}',
-                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF38BDF8)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Linha 1: Multiplataformas a ocupar de ponta a ponta (100% da largura)
+          Row(
+            children: List.generate(platforms.length, (index) {
+              final p = platforms[index];
+              final id = p['id']!;
+              final name = p['name']!;
+              final isOn = widget.activePlatforms[id] == true;
+              final accent = _platColor(id);
+              final viewers = LocalObsServer.platformViewers[p['key']!] ?? 0;
+              final lastMsgTime = _platformLastActivity[id];
+              final hasPulse = lastMsgTime != null && DateTime.now().difference(lastMsgTime).inSeconds <= 3;
+
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: index < platforms.length - 1 ? 6 : 0),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      if (widget.onTogglePlatformLive != null) {
+                        widget.onTogglePlatformLive!(id, !isOn);
+                      } else {
+                        setState(() => widget.activePlatforms[id] = !isOn);
+                      }
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: isOn ? accent.withOpacity(0.24) : const Color(0xFF04091A),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: hasPulse ? Colors.amberAccent : (isOn ? Colors.greenAccent : Colors.white12),
+                          width: hasPulse ? 2.0 : (isOn ? 1.5 : 1.0),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          PlatformBrandLogo(platform: id, size: 16),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                                color: isOn ? Colors.white : Colors.white60,
+                              ),
+                            ),
+                          ),
+                          if (isOn) ...[
+                            const SizedBox(width: 4),
+                            Text(
+                              '$viewers',
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.greenAccent),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
-                  buildActionControls(),
-                ],
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 7),
+          // Linha 2: Estado Ao Vivo + Adicionar Janelas + Silenciar Tudo
+          Row(
+            children: [
+              InkWell(
+                onTap: _openEngineIpDialog,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedBuilder(
+                      animation: _pulseAnimCtrl,
+                      builder: (_, __) => Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: (serverOnline ? Colors.greenAccent : Colors.amberAccent).withOpacity(0.45 + (_pulseAnimCtrl.value * 0.55)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'AUDIÊNCIA: $realTotalViewers · ${serverOnline ? "SYNC" : "IP"}',
+                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF38BDF8)),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              if (_expandedInlineWidget != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+                  onPressed: _closeExpandedWindow,
+                  icon: const Icon(Icons.close_fullscreen_rounded, size: 15, color: Colors.amberAccent),
+                  label: const Text('Grelha', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.amberAccent)),
+                )
+              else
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    side: const BorderSide(color: Color(0xFF38BDF8)),
+                  ),
+                  onPressed: _openAddRemoveWindowsDialog,
+                  icon: const Icon(Icons.add_box_rounded, size: 15, color: Color(0xFF38BDF8)),
+                  label: const Text('+ Janelas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
+                ),
+              const SizedBox(width: 6),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _panicMuted ? Colors.redAccent : const Color(0xFFB91C1C),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                ),
+                onPressed: _togglePanicMute,
+                icon: Icon(_panicMuted ? Icons.volume_off_rounded : Icons.notifications_off_rounded, size: 15),
+                label: Text(_panicMuted ? 'SILENCIADO' : 'SILENCIAR', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900)),
               ),
             ],
-          );
-        },
+          ),
+        ],
       ),
     );
   }
+
   void _openChatCustomizationDialog() {
     final bgColors = [
       const Color(0xFF04091A),
@@ -1905,6 +1891,129 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
     );
   }
 
+   Widget _buildExternalModulesWidgets(String id) {
+    if (id == 'stream_deck') {
+      final quickButtons = [
+        {'label': 'Cena Live', 'cmd': 'scene', 'payload': 'live', 'color': Colors.greenAccent},
+        {'label': 'Pausa BRB', 'cmd': 'scene', 'payload': 'brb', 'color': Colors.amberAccent},
+        {'label': 'Girar Roleta', 'cmd': 'wheel', 'payload': '', 'color': const Color(0xFF38BDF8)},
+        {'label': 'Limpar Fila TTS', 'cmd': 'tts_stop', 'payload': '', 'color': Colors.redAccent},
+      ];
+      return _buildWindowShell(
+        windowId: id,
+        title: 'STREAM DECK HELL',
+        icon: Icons.grid_view_rounded,
+        accent: const Color(0xFF38BDF8),
+        badge: 'ATALHOS',
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: quickButtons.map((b) {
+            final c = b['color'] as Color;
+            return ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF04091A),
+                side: BorderSide(color: c.withOpacity(0.75)),
+              ),
+              onPressed: () async {
+                final cmd = b['cmd'].toString();
+                if (cmd == 'tts_stop') {
+                  await HellChatTtsController.activeInstance?.stopAndClearQueue();
+                } else {
+                  try {
+                    widget.socket?.emit('remote_command', {
+                      'room': _activeRoomName(),
+                      'command': cmd,
+                      'payload': b['payload'],
+                    });
+                  } catch (_) {}
+                }
+              },
+              child: Text(b['label'].toString(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: c)),
+            );
+          }).toList(),
+        ),
+      );
+    }
+
+    if (id == 'fabrica_conteudos') {
+      return _buildWindowShell(
+        windowId: id,
+        title: 'FÁBRICA DE CONTEÚDOS',
+        icon: Icons.movie_creation_rounded,
+        accent: const Color(0xFFF43F5E),
+        badge: 'CLIPES 9:16',
+        onExpandPage: () => _openExpandedWindow('Fábrica de Conteúdos', const ContentFactoryScreen()),
+        child: Row(
+          children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF43F5E)),
+                onPressed: () {
+                  LocalObsServer.pushAlert('MARCADOR DE CLIPE', 'Momento épico guardado na timeline!', '');
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('🎬 Marcador de Clipe registado na sessão!')),
+                  );
+                },
+                icon: const Icon(Icons.cut_rounded, size: 16),
+                label: const Text('Marcar Clipe Agora', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: () => _openExpandedWindow('Fábrica de Conteúdos', const ContentFactoryScreen()),
+              child: const Text('Abrir Estúdio', style: TextStyle(fontSize: 11)),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (id == 'gestao_ia') {
+      return _buildWindowShell(
+        windowId: id,
+        title: 'GESTÃO IA & COPILOTO',
+        icon: Icons.auto_awesome_rounded,
+        accent: const Color(0xFFC084FC),
+        badge: 'IA ATIVA',
+        onExpandPage: () => _openExpandedWindow('Gestão IA', AiManagerScreen(activePlatforms: widget.activePlatforms, chatFeed: widget.chatFeed)),
+        child: Row(
+          children: [
+            const Expanded(
+              child: Text('Resumo automático do chat, ideias de títulos e análise de retenção em tempo real.', style: TextStyle(fontSize: 11.5, color: Colors.white70)),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF7E22CE)),
+              onPressed: () => _openExpandedWindow('Gestão IA', AiManagerScreen(activePlatforms: widget.activePlatforms, chatFeed: widget.chatFeed)),
+              child: const Text('Abrir IA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return _buildWindowShell(
+      windowId: id,
+      title: 'COMUNIDADE & MARKETPLACE',
+      icon: Icons.storefront_rounded,
+      accent: const Color(0xFF34D399),
+      badge: 'EXTRAS',
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text('Packs de overlays, vozes e recursos da comunidade HELL CREATOR.', style: TextStyle(fontSize: 11.5, color: Colors.white70)),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            onPressed: _openAddRemoveWindowsDialog,
+            child: const Text('Gerir', style: TextStyle(fontSize: 11)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildWindowShell({
     required String windowId,
     required String title,
@@ -1914,9 +2023,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
     String? badge,
     VoidCallback? onExpandPage,
   }) {
-    final idx = _activeWindows.indexOf(windowId);
-
-    return Container(
+    final cardContent = Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -1933,8 +2040,39 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
         children: [
           Row(
             children: [
+              // Pega para arrastar livremente para qualquer posição no ecrã
+              Draggable<String>(
+                data: windowId,
+                feedback: Material(
+                  color: Colors.transparent,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0B1636),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.amberAccent, width: 2),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, color: accent, size: 18),
+                        const SizedBox(width: 8),
+                        Text('Mover: $title', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                ),
+                childWhenDragging: Icon(Icons.open_with_rounded, color: Colors.amberAccent, size: 18),
+                child: Tooltip(
+                  message: 'Arrasta para mudar a ordem desta janela',
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Icon(Icons.drag_indicator_rounded, color: Colors.white54, size: 19),
+                  ),
+                ),
+              ),
               Icon(icon, color: accent, size: 18),
-              const SizedBox(width: 8),
+              const SizedBox(width: 7),
               Expanded(
                 child: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Colors.white), overflow: TextOverflow.ellipsis),
               ),
@@ -1945,39 +2083,10 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
                   decoration: BoxDecoration(color: accent.withOpacity(0.18), borderRadius: BorderRadius.circular(999)),
                   child: Text(badge, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: accent)),
                 ),
-              if (idx > 0)
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  tooltip: 'Subir janela',
-                  icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 19, color: Colors.white70),
-                  onPressed: () {
-                    setState(() {
-                      final item = _activeWindows.removeAt(idx);
-                      _activeWindows.insert(idx - 1, item);
-                    });
-                    _savePreferences();
-                  },
-                ),
-              if (idx < _activeWindows.length - 1)
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  tooltip: 'Descer janela',
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 19, color: Colors.white70),
-                  onPressed: () {
-                    setState(() {
-                      final item = _activeWindows.removeAt(idx);
-                      _activeWindows.insert(idx + 1, item);
-                    });
-                    _savePreferences();
-                  },
-                ),
-              const SizedBox(width: 4),
               IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
-                tooltip: 'Expandir página completa aqui',
+                tooltip: 'Expandir janela completa aqui',
                 icon: const Icon(Icons.open_in_full_rounded, size: 16, color: Color(0xFF38BDF8)),
                 onPressed: onExpandPage ?? () => _openExpandedWindow(title, SingleChildScrollView(padding: const EdgeInsets.all(16), child: child)),
               ),
@@ -1999,6 +2108,35 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
         ],
       ),
     );
+
+    return DragTarget<String>(
+      onWillAcceptWithDetails: (details) => details.data != windowId,
+      onAcceptWithDetails: (details) {
+        final draggedId = details.data;
+        final fromIdx = _activeWindows.indexOf(draggedId);
+        final toIdx = _activeWindows.indexOf(windowId);
+        if (fromIdx != -1 && toIdx != -1) {
+          setState(() {
+            final item = _activeWindows.removeAt(fromIdx);
+            _activeWindows.insert(toIdx, item);
+          });
+          _savePreferences();
+        }
+      },
+      builder: (context, candidateData, rejectedData) {
+        final isHovered = candidateData.isNotEmpty;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          decoration: isHovered
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.amberAccent, width: 2.2),
+                )
+              : null,
+          child: cardContent,
+        );
+      },
+    );
   }
 
   void _openAddRemoveWindowsDialog() {
@@ -2007,9 +2145,9 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) => AlertDialog(
           backgroundColor: const Color(0xFF0B1636),
-          title: const Text('Janelas do Centro de Comando', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 15, fontWeight: FontWeight.w900)),
+          title: const Text('Personalizar Janelas do Centro de Comando', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 15, fontWeight: FontWeight.w900)),
           content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
+            constraints: const BoxConstraints(maxWidth: 420),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -2041,7 +2179,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Concluir')),
           ],
         ),
       ),
@@ -2066,6 +2204,11 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
         return _buildSoundboardWindow();
       case 'notas':
         return _buildNotasWindow();
+      case 'stream_deck':
+      case 'fabrica_conteudos':
+      case 'gestao_ia':
+      case 'comunidade_market':
+        return _buildExternalModulesWidgets(id);
       default:
         return const SizedBox.shrink();
     }
@@ -2157,6 +2300,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
     );
   }
 }
+
 
 class ContentFactoryScreen extends StatefulWidget {
   const ContentFactoryScreen({super.key});
