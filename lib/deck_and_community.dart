@@ -2173,7 +2173,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                                     Icon(Icons.bolt_rounded, size: 11, color: Colors.white38),
                                     SizedBox(width: 5),
                                     Text(
-                                      'STREAM DECK HELL',
+                                                                            'STREAM DECK HELL',
                                       style: TextStyle(
                                         fontSize: 9.5,
                                         fontWeight: FontWeight.w800,
@@ -2200,8 +2200,8 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
   }
 }
 
-
 class MarketplaceState {
+
   static final List<Map<String, dynamic>> studioPacks = <Map<String, dynamic>>[
     {'id': 'mp_1', 'title': 'Pack Overlays Néon Cyber 3D + Webcam HUD', 'creator': '@HELLCreator', 'category': 'Overlays & Webcam', 'price': 0.0, 'desc': 'Moldura webcam + barra de metas transparente.', 'owned': true},
     {'id': 'mp_2', 'title': 'Pack 25 Efeitos Sonoros & Alertas Épicos', 'creator': '@SofiaLive (VIP)', 'category': 'Sons & Áudio', 'price': 4.99, 'desc': 'Efeitos masterizados prontos a usar.', 'owned': false},
