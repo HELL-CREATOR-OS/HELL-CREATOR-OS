@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,9 +14,10 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'app_data.dart';
 import 'live_connectors.dart';
+
 
 class StreamDeckScreen extends StatefulWidget {
   final IO.Socket socket;
@@ -1048,17 +1050,19 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Expanded(
+                                            Expanded(
                         child: ElevatedButton.icon(
                           onPressed: () async {
-                            final picker = ImagePicker();
-                            final xfile = await picker.pickImage(source: ImageSource.gallery);
-                            if (xfile != null) setDlg(() => imagePath = xfile.path);
+                            final res = await FilePicker.platform.pickFiles(type: FileType.image);
+                            if (res != null && res.files.single.path != null) {
+                              setDlg(() => imagePath = res.files.single.path!);
+                            }
                           },
                           icon: const Icon(Icons.photo_library_outlined, size: 15),
                           label: const Text('Logo da Galeria', style: TextStyle(fontSize: 11)),
                         ),
                       ),
+
                       const SizedBox(width: 6),
                       Expanded(
                         child: ElevatedButton.icon(
