@@ -853,7 +853,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('⚡ Velocidade RGB:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                                const Text('⚡ Velocidade RGB:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                         Text('${_rgbSpeed.toStringAsFixed(1)}x', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Colors.amberAccent)),
                       ],
                     ),
@@ -869,6 +869,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                       },
                     ),
                     SwitchListTile(
+
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       activeColor: const Color(0xFF38BDF8),
