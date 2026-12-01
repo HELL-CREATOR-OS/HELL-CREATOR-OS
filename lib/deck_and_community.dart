@@ -15,6 +15,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
+import 'deck_media_search.dart';
 import 'app_data.dart';
 import 'live_connectors.dart';
 
@@ -66,8 +67,10 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
   String _keyRgbZone = 'both'; // 'both', 'borders', 'inside'
   double _rgbBrightness = 0.65; // 0.0 a 1.0
   double _rgbSpeed = 1.0; // 0.2x a 3.0x
+  double _keyGlassFrost = 0.22; // 0.0 (100% transparente) a 1.0 (vidro fosco 3D)
   bool _useGlobalKeyColor = true;
-  int _globalKeyColorVal = 0xFFF8FAFC; // Branco Cristal Clean por defeito
+  int _globalKeyColorVal = 0xFFF8FAFC;
+  int _customBgColorVal = 0xFF02040A; // Preto Profundo OLED por defeito
 
   int? _rippleOriginIndex;
   DateTime? _rippleStartTime;
@@ -132,8 +135,8 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
         {'label': 'PAUSA / BRB', 'cmd': 'scene_brb', 'val': 'brb', 'iconKey': 'pause', 'colorVal': 0xFFF59E0B, 'glowColor': 0xFF22C55E, 'isContinuous': true, 'sceneGroup': true, 'synthId': 'click', 'scenePreview': '⏸️ Ecrã de Pausa (Volto Já) ativo.'},
         {'label': 'PLAY / PAUSE', 'cmd': 'music_toggle', 'val': '', 'iconKey': 'spotify', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'click', 'scenePreview': '🎵 Música / Rádio alternada.'},
         {'label': 'CRIAR CLIPE', 'cmd': 'save_clip', 'val': '', 'iconKey': 'clip', 'colorVal': 0xFFF43F5E, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'clip', 'scenePreview': '🎬 Últimos 30s guardados em formato Vertical 9:16!'},
-        {'label': 'APLAUSOS', 'cmd': 'sound_clap', 'val': '', 'iconKey': 'clap', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'clap', 'scenePreview': '👏 Efeito sonoro de Aplausos disparado!'},
-        {'label': 'BUZINA MLG', 'cmd': 'sound_horn', 'val': '', 'iconKey': 'horn', 'colorVal': 0xFFF97316, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'horn', 'scenePreview': '📯 Buzina épica disparada na live!'},
+        {'label': 'APLAUSOS', 'cmd': 'sound_clap', 'val': '', 'iconKey': 'clap', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'clap', 'scenePreview': '👏 Aplausos reais disparados na live!'},
+        {'label': 'BUZINA MLG', 'cmd': 'sound_horn', 'val': '', 'iconKey': 'horn', 'colorVal': 0xFFF97316, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'horn', 'scenePreview': '📯 Buzina Air Horn disparada na live!'},
         {'label': 'GIRAR ROLETA', 'cmd': 'spin_wheel', 'val': '', 'iconKey': 'wheel', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'wheel', 'scenePreview': '🎡 Roleta 3D interativa a girar!'},
         {'label': 'VITÓRIAS', 'cmd': 'counter_inc', 'val': '0', 'counterVal': 0, 'iconKey': 'trophy', 'colorVal': 0xFF38BDF8, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'coin', 'scenePreview': '🏆 Contador atualizado no overlay da live!'},
         {'label': 'INICIAR SHOW', 'cmd': 'macro_show', 'val': '', 'iconKey': 'tiktok', 'colorVal': 0xFFEC4899, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'fanfare', 'scenePreview': '🚀 Cadeia de Ações: Cena Live + Música + Alerta Hype!'},
@@ -141,7 +144,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
 
   Future<void> _loadDeckPrefs() async {
     final p = await SharedPreferences.getInstance();
-    final rawBtns = p.getString('hell_streamdeck_buttons_v6');
+    final rawBtns = p.getString('hell_streamdeck_buttons_v8');
     if (rawBtns != null && rawBtns.isNotEmpty) {
       try {
         final decoded = jsonDecode(rawBtns) as List;
@@ -150,34 +153,39 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     }
     if (mounted) {
       setState(() {
-        _cols = p.getInt('hell_deck_cols_v6') ?? 4;
-        _rows = p.getInt('hell_deck_rows_v6') ?? 3;
-        _bgThemeMode = p.getString('hell_deck_bg_v6') ?? 'oled_black';
-        _keyRgbMode = p.getString('hell_deck_key_rgb_v6') ?? 'off';
-        _keyRgbZone = p.getString('hell_deck_key_zone_v6') ?? 'both';
-        _rgbBrightness = p.getDouble('hell_deck_rgb_bright_v6') ?? 0.65;
-        _applyRgbSpeed(p.getDouble('hell_deck_rgb_speed_v6') ?? 1.0);
-        _useGlobalKeyColor = p.getBool('hell_deck_use_global_col_v6') ?? true;
-        _globalKeyColorVal = p.getInt('hell_deck_global_col_v6') ?? 0xFFF8FAFC;
-        _previewPopupEnabled = p.getBool('hell_deck_prev_v6') ?? true;
+        _cols = p.getInt('hell_deck_cols_v8') ?? 4;
+        _rows = p.getInt('hell_deck_rows_v8') ?? 3;
+        _bgThemeMode = p.getString('hell_deck_bg_v8') ?? 'custom_color';
+        _customBgColorVal = p.getInt('hell_deck_bg_col_v8') ?? 0xFF02040A;
+        _keyRgbMode = p.getString('hell_deck_key_rgb_v8') ?? 'off';
+        _keyRgbZone = p.getString('hell_deck_key_zone_v8') ?? 'both';
+        _rgbBrightness = p.getDouble('hell_deck_rgb_bright_v8') ?? 0.65;
+        _keyGlassFrost = p.getDouble('hell_deck_glass_frost_v8') ?? 0.22;
+        _applyRgbSpeed(p.getDouble('hell_deck_rgb_speed_v8') ?? 1.0);
+        _useGlobalKeyColor = p.getBool('hell_deck_use_global_col_v8') ?? true;
+        _globalKeyColorVal = p.getInt('hell_deck_global_col_v8') ?? 0xFFF8FAFC;
+        _previewPopupEnabled = p.getBool('hell_deck_prev_v8') ?? true;
       });
     }
   }
 
   Future<void> _saveDeckPrefs() async {
     final p = await SharedPreferences.getInstance();
-    await p.setString('hell_streamdeck_buttons_v6', jsonEncode(_buttons));
-    await p.setInt('hell_deck_cols_v6', _cols);
-    await p.setInt('hell_deck_rows_v6', _rows);
-    await p.setString('hell_deck_bg_v6', _bgThemeMode);
-    await p.setString('hell_deck_key_rgb_v6', _keyRgbMode);
-    await p.setString('hell_deck_key_zone_v6', _keyRgbZone);
-    await p.setDouble('hell_deck_rgb_bright_v6', _rgbBrightness);
-    await p.setDouble('hell_deck_rgb_speed_v6', _rgbSpeed);
-    await p.setBool('hell_deck_use_global_col_v6', _useGlobalKeyColor);
-    await p.setInt('hell_deck_global_col_v6', _globalKeyColorVal);
-    await p.setBool('hell_deck_prev_v6', _previewPopupEnabled);
+    await p.setString('hell_streamdeck_buttons_v8', jsonEncode(_buttons));
+    await p.setInt('hell_deck_cols_v8', _cols);
+    await p.setInt('hell_deck_rows_v8', _rows);
+    await p.setString('hell_deck_bg_v8', _bgThemeMode);
+    await p.setInt('hell_deck_bg_col_v8', _customBgColorVal);
+    await p.setString('hell_deck_key_rgb_v8', _keyRgbMode);
+    await p.setString('hell_deck_key_zone_v8', _keyRgbZone);
+    await p.setDouble('hell_deck_rgb_bright_v8', _rgbBrightness);
+    await p.setDouble('hell_deck_glass_frost_v8', _keyGlassFrost);
+    await p.setDouble('hell_deck_rgb_speed_v8', _rgbSpeed);
+    await p.setBool('hell_deck_use_global_col_v8', _useGlobalKeyColor);
+    await p.setInt('hell_deck_global_col_v8', _globalKeyColorVal);
+    await p.setBool('hell_deck_prev_v8', _previewPopupEnabled);
   }
+
   Future<void> _checkAndShowDeckTutorial() async {
     final p = await SharedPreferences.getInstance();
     final hideTutorial = p.getBool('hell_deck_hide_tutorial_v3') ?? false;
@@ -664,7 +672,246 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                         activeColor: HSVColor.fromAHSV(1.0, currentHue, 0.90, 1.0).toColor(),
                         onChanged: (h) {
                           final picked = HSVColor.fromAHSV(1.0, h, 0.90, 1.0).toColor().value;
-                          setState(() => _globalKeyColorVal = picked);
+  void _openDeckSettingsSheet() {
+    const grid4x = <String>['4x1', '4x2', '4x3', '4x4'];
+    const grid5x = <String>['5x1', '5x2', '5x3', '5x4'];
+    const bgModes = <Map<String, String>>[
+      {'id': 'custom_color', 'label': '🎨 Cor Sólida Livre (OLED / Qualquer Cor)'},
+      {'id': 'gradient_blue', 'label': '🌌 Gradiente Azul Estúdio'},
+      {'id': 'gradient_purple', 'label': '🔮 Gradiente Cyber Roxo'},
+      {'id': 'rgb_wave', 'label': '🌈 Fundo RGB Onda Contínua'},
+    ];
+    const keyRgbModes = <Map<String, String>>[
+      {'id': 'off', 'label': '⚪ Desligado (Clean)'},
+      {'id': 'ripple', 'label': '💧 Gota de Água'},
+      {'id': 'aurora', 'label': '🌌 Aurora Boreal'},
+      {'id': 'radar', 'label': '🎯 Radar 360°'},
+      {'id': 'plasma', 'label': '🔥 Fogo / Plasma'},
+      {'id': 'pulse', 'label': '💓 Pulsar Néon'},
+      {'id': 'starlight', 'label': '✨ Céu Estrelado'},
+      {'id': 'wave', 'label': '🌊 Onda Diagonal'},
+      {'id': 'scanline', 'label': '📡 Linha a Linha'},
+      {'id': 'matrix', 'label': '⚡ Matrix Cyber'},
+    ];
+    const keyRgbZones = <Map<String, String>>[
+      {'id': 'both', 'label': '✨ Bordas + Interior'},
+      {'id': 'borders', 'label': '🔲 Apenas Bordas'},
+      {'id': 'inside', 'label': '💡 Apenas Interior'},
+    ];
+    const quickColors = <int>[
+      0xFFF8FAFC, 0xFF38BDF8, 0xFF1E78FF, 0xFF22C55E,
+      0xFFEF4444, 0xFFF59E0B, 0xFFA855F7, 0xFFEC4899,
+    ];
+    const bgQuickColors = <int>[
+      0xFF02040A, 0xFF090D16, 0xFF0F172A, 0xFF1E1B4B,
+      0xFF2E1065, 0xFF3B0764, 0xFF042F2E, 0xFF1C1917,
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF060C1F),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final double currentHue = HSVColor.fromColor(Color(_globalKeyColorVal)).hue;
+          final double bgHue = HSVColor.fromColor(Color(_customBgColorVal)).hue;
+          final String? val4x = _cols == 4 ? '4x$_rows' : null;
+          final String? val5x = _cols == 5 ? '5x$_rows' : null;
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('⚙️ Configurações · Stream Deck Pro', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+                        IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, color: Colors.white70)),
+                      ],
+                    ),
+                    const Text('💡 Pressiona sem arrastar numa tecla para personalizá-la, ou arrasta para mudar de lugar.', style: TextStyle(fontSize: 11, color: Colors.white60)),
+                    const Divider(height: 18),
+                    const Text('Disposição da Grelha:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: val4x,
+                            hint: const Text('Formato 4x...', style: TextStyle(fontSize: 12)),
+                            dropdownColor: const Color(0xFF030612),
+                            decoration: const InputDecoration(labelText: 'Grelha 4x', isDense: true),
+                            items: grid4x.map((g) => DropdownMenuItem(value: g, child: Text(g, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)))).toList(),
+                            onChanged: (v) {
+                              if (v != null) {
+                                final r = int.parse(v.split('x').last);
+                                setState(() { _cols = 4; _rows = r; _currentPage = 0; });
+                                setSheet(() {});
+                                _saveDeckPrefs();
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: val5x,
+                            hint: const Text('Formato 5x...', style: TextStyle(fontSize: 12)),
+                            dropdownColor: const Color(0xFF030612),
+                            decoration: const InputDecoration(labelText: 'Grelha 5x', isDense: true),
+                            items: grid5x.map((g) => DropdownMenuItem(value: g, child: Text(g, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)))).toList(),
+                            onChanged: (v) {
+                              if (v != null) {
+                                final r = int.parse(v.split('x').last);
+                                setState(() { _cols = 5; _rows = r; _currentPage = 0; });
+                                setSheet(() {});
+                                _saveDeckPrefs();
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: _keyRgbMode,
+                            dropdownColor: const Color(0xFF030612),
+                            decoration: const InputDecoration(labelText: '🌈 Efeitos RGB', isDense: true),
+                            items: keyRgbModes.map((m) => DropdownMenuItem(value: m['id'], child: Text(m['label']!, style: const TextStyle(fontSize: 11.5)))).toList(),
+                            onChanged: (v) {
+                              if (v != null) {
+                                setState(() => _keyRgbMode = v);
+                                setSheet(() {});
+                                _saveDeckPrefs();
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: _keyRgbZone,
+                            dropdownColor: const Color(0xFF030612),
+                            decoration: const InputDecoration(labelText: '💡 Iluminação', isDense: true),
+                            items: keyRgbZones.map((m) => DropdownMenuItem(value: m['id'], child: Text(m['label']!, style: const TextStyle(fontSize: 11.5)))).toList(),
+                            onChanged: (v) {
+                              if (v != null) {
+                                setState(() => _keyRgbZone = v);
+                                setSheet(() {});
+                                _saveDeckPrefs();
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('🪟 Vidro Fosco 3D (0% Cristal -> 100% Fosco):', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                        Text('${(_keyGlassFrost * 100).round()}%', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Colors.cyanAccent)),
+                      ],
+                    ),
+                    Slider(
+                      value: _keyGlassFrost,
+                      min: 0.0,
+                      max: 1.0,
+                      activeColor: Colors.cyanAccent,
+                      onChanged: (v) {
+                        setState(() => _keyGlassFrost = v);
+                        setSheet(() {});
+                        _saveDeckPrefs();
+                      },
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('🔆 Brilho RGB:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                        Text('${(_rgbBrightness * 100).round()}%', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+                      ],
+                    ),
+                    Slider(
+                      value: _rgbBrightness,
+                      min: 0.0,
+                      max: 1.0,
+                      activeColor: const Color(0xFF38BDF8),
+                      onChanged: (v) {
+                        setState(() => _rgbBrightness = v);
+                        setSheet(() {});
+                        _saveDeckPrefs();
+                      },
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('⚡ Velocidade RGB:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                        Text('${_rgbSpeed.toStringAsFixed(1)}x', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Colors.amberAccent)),
+                      ],
+                    ),
+                    Slider(
+                      value: _rgbSpeed,
+                      min: 0.2,
+                      max: 3.0,
+                      activeColor: Colors.amberAccent,
+                      onChanged: (v) {
+                        setState(() => _applyRgbSpeed(v));
+                        setSheet(() {});
+                        _saveDeckPrefs();
+                      },
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: const Color(0xFF38BDF8),
+                      title: const Text('Iluminar Todas as Teclas com a Mesma Cor Global', style: TextStyle(fontSize: 12)),
+                      value: _useGlobalKeyColor,
+                      onChanged: (v) {
+                        setState(() => _useGlobalKeyColor = v);
+                        setSheet(() {});
+                        _saveDeckPrefs();
+                      },
+                    ),
+                    if (_useGlobalKeyColor) ...[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: quickColors.map((c) => GestureDetector(
+                              onTap: () {
+                                setState(() => _globalKeyColorVal = c);
+                                setSheet(() {});
+                                _saveDeckPrefs();
+                              },
+                              child: Container(
+                                width: 26,
+                                height: 26,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(c),
+                                  border: Border.all(
+                                    color: _globalKeyColorVal == c ? const Color(0xFF38BDF8) : Colors.white24,
+                                    width: _globalKeyColorVal == c ? 2.5 : 1,
+                                  ),
+                                ),
+                                child: _globalKeyColorVal == c ? Icon(Icons.check, size: 14, color: c == 0xFFF8FAFC ? Colors.black : Colors.white) : null,
+                              ),
+                            )).toList(),
+                      ),
+                      Slider(
+                        value: currentHue,
+                        min: 0.0,
+                        max: 360.0,
+                        activeColor: HSVColor.fromAHSV(1.0, currentHue, 0.90, 1.0).toColor(),
+                        onChanged: (h) {
+                          setState(() => _globalKeyColorVal = HSVColor.fromAHSV(1.0, h, 0.90, 1.0).toColor().value);
                           setSheet(() {});
                           _saveDeckPrefs();
                         },
@@ -684,6 +931,44 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                         }
                       },
                     ),
+                    if (_bgThemeMode == 'custom_color') ...[
+                      const SizedBox(height: 8),
+                      const Text('🎨 Cor do Fundo (OLED / Paleta Livre):', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        children: bgQuickColors.map((c) => GestureDetector(
+                              onTap: () {
+                                setState(() => _customBgColorVal = c);
+                                setSheet(() {});
+                                _saveDeckPrefs();
+                              },
+                              child: Container(
+                                width: 26,
+                                height: 26,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(c),
+                                  border: Border.all(
+                                    color: _customBgColorVal == c ? const Color(0xFF38BDF8) : Colors.white30,
+                                    width: _customBgColorVal == c ? 2.5 : 1,
+                                  ),
+                                ),
+                              ),
+                            )).toList(),
+                      ),
+                      Slider(
+                        value: bgHue,
+                        min: 0.0,
+                        max: 360.0,
+                        activeColor: HSVColor.fromAHSV(1.0, bgHue, 0.85, 0.65).toColor(),
+                        onChanged: (h) {
+                          setState(() => _customBgColorVal = HSVColor.fromAHSV(1.0, h, 0.85, 0.25).toColor().value);
+                          setSheet(() {});
+                          _saveDeckPrefs();
+                        },
+                      ),
+                    ],
                     SwitchListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
@@ -705,6 +990,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
       ),
     );
   }
+
 
   static const List<Map<String, String>> _offlineSynthCatalog = <Map<String, String>>[
     {'id': 'horn', 'name': '📯 Buzina MLG / Estádio'},
@@ -1050,18 +1336,19 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                                            Expanded(
+                                                                  Expanded(
                         child: ElevatedButton.icon(
                           onPressed: () async {
-                            final res = await FilePicker.platform.pickFiles(type: FileType.image);
-                            if (res != null && res.files.single.path != null) {
-                              setDlg(() => imagePath = res.files.single.path!);
+                            final picked = await DeckMediaHub.openMediaPickerSheet(context, initialType: 'icon');
+                            if (picked != null) {
+                              setDlg(() => imagePath = picked.localPath ?? picked.remoteUrl);
                             }
                           },
-                          icon: const Icon(Icons.photo_library_outlined, size: 15),
-                          label: const Text('Logo da Galeria', style: TextStyle(fontSize: 11)),
+                          icon: const Icon(Icons.search_rounded, size: 15),
+                          label: const Text('Logos Online (200k)', style: TextStyle(fontSize: 11)),
                         ),
                       ),
+
 
                       const SizedBox(width: 6),
                       Expanded(
@@ -1118,14 +1405,21 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      ElevatedButton.icon(
+                                            ElevatedButton.icon(
                         onPressed: () async {
-                          final picked = await OnlineMediaRepository.openOnlineLibraryPicker(context, initialTab: 'sounds', previewPlayer: _deckAudioPlayer);
-                          if (picked != null && picked['url'] != null) setDlg(() => soundPath = picked['url']);
+                          final picked = await DeckMediaHub.openMediaPickerSheet(
+                            context,
+                            initialType: 'sound',
+                            previewPlayer: _deckAudioPlayer,
+                          );
+                          if (picked != null) {
+                            setDlg(() => soundPath = picked.localPath ?? picked.remoteUrl);
+                          }
                         },
-                        icon: const Icon(Icons.cloud_download_rounded, size: 15),
-                        label: const Text('Baixar Som Online', style: TextStyle(fontSize: 11)),
+                        icon: const Icon(Icons.library_music_rounded, size: 15),
+                        label: const Text('Sons Estúdio & Memes', style: TextStyle(fontSize: 11)),
                       ),
+
                       ElevatedButton.icon(
                         onPressed: () async {
                           if (!isRecordingVoice) {
@@ -1338,7 +1632,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     );
   }
 
-  Widget _buildSingleGlassDeckKey(
+   Widget _buildSingleGlassDeckKey(
     int index,
     Map<String, dynamic> b, {
     required int effectiveCols,
@@ -1370,7 +1664,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
         : (isOn
             ? activeGlow
             : (lightBorders
-                ? lightCol.withOpacity((0.18 + 0.78 * intensity).clamp(0.0, 1.0))
+                ? lightCol.withOpacity((0.20 + 0.78 * intensity).clamp(0.0, 1.0))
                 : Colors.white.withOpacity(0.18)));
 
     final IconData iconData = isMuteBtn
@@ -1378,160 +1672,186 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
         : ((_logoCatalog[b['iconKey']]?['icon'] as IconData?) ?? Icons.bolt_rounded);
     final String? customImage = b['imagePath']?.toString();
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 110),
+    // Translucidez 3D: _keyGlassFrost = 0.0 -> 100% cristal transparente; 1.0 -> vidro fosco acetinado
+    final double frostBlur = 1.0 + (_keyGlassFrost * 14.0);
+    final double frostTintAlpha = 0.03 + (_keyGlassFrost * 0.28);
+
+    // Cavidade física (Key Well) escura onde a tecla assenta
+    return Container(
+      padding: const EdgeInsets.all(2.5),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: borderColor,
-          width: isDraggingHover ? 2.4 : (isOn ? 2.3 : (lightBorders && intensity > 0.1 ? 1.7 : 1.15)),
-        ),
-        boxShadow: [
-          if (isOn)
-            BoxShadow(
-              color: activeGlow.withOpacity(0.60),
-              blurRadius: 20,
-              spreadRadius: 1,
-            )
-          else if (lightBorders && intensity > 0.12)
-            BoxShadow(
-              color: lightCol.withOpacity((0.36 * intensity).clamp(0.0, 0.7)),
-              blurRadius: 14 * intensity + 4,
-              spreadRadius: 0.4,
-            ),
-        ],
+        borderRadius: BorderRadius.circular(21),
+        color: Colors.black.withOpacity(0.55),
+        border: Border.all(color: Colors.white.withOpacity(0.06), width: 1.0),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18.5),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 4.0, sigmaY: 4.0),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.white.withOpacity(isOn ? 0.16 : (0.05 + 0.06 * intensity)),
-                  (lightInside ? lightCol : baseAccent).withOpacity(
-                    isOn ? 0.22 : (lightInside ? (0.24 * intensity) : 0.02),
-                  ),
-                  const Color(0xFF02040A).withOpacity(0.20),
-                ],
-              ),
+      child: AnimatedScale(
+        scale: isOn ? 0.965 : 1.0,
+        duration: const Duration(milliseconds: 95),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 110),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18.5),
+            border: Border.all(
+              color: borderColor,
+              width: isDraggingHover ? 2.3 : (isOn ? 2.2 : (lightBorders && intensity > 0.1 ? 1.6 : 1.15)),
             ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                AnimatedOpacity(
-                  duration: const Duration(milliseconds: 200),
-                  opacity: isOn ? 1.0 : 0.0,
-                  child: Container(
-                    width: iconSize * 2.2,
-                    height: iconSize * 2.2,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          activeGlow.withOpacity(0.88),
-                          activeGlow.withOpacity(0.30),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.65),
+                offset: const Offset(0, 4),
+                blurRadius: 6,
+              ),
+              if (isOn)
+                BoxShadow(
+                  color: activeGlow.withOpacity(0.62),
+                  blurRadius: 18,
+                  spreadRadius: 1,
+                )
+              else if (lightBorders && intensity > 0.12)
+                BoxShadow(
+                  color: lightCol.withOpacity((0.36 * intensity).clamp(0.0, 0.7)),
+                  blurRadius: 14 * intensity + 4,
+                  spreadRadius: 0.4,
                 ),
-                Positioned(
-                  top: 0,
-                  left: 10,
-                  right: 10,
-                  child: Container(
-                    height: 1.4,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.transparent,
-                          Colors.white.withOpacity((0.25 + 0.45 * intensity).clamp(0.0, 0.85)),
-                          Colors.transparent,
-                        ],
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(17.2),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: frostBlur, sigmaY: frostBlur),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withOpacity(isOn ? 0.18 : frostTintAlpha),
+                      (lightInside ? lightCol : baseAccent).withOpacity(
+                        isOn ? 0.24 : (lightInside ? (0.24 * intensity) : 0.02),
                       ),
-                    ),
-                  ),
-                ),
-                if (isOn)
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: activeGlow,
-                        boxShadow: [BoxShadow(color: activeGlow, blurRadius: 8)],
-                      ),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: isCounterBtn
-                            ? FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  '${b['counterVal'] ?? 0}',
-                                  style: TextStyle(
-                                    fontSize: iconSize * 1.05,
-                                    fontWeight: FontWeight.w900,
-                                    color: isOn ? Colors.white : lightCol,
-                                    shadows: const [Shadow(color: Colors.black, blurRadius: 6)],
-                                  ),
-                                ),
-                              )
-                            : (customImage != null && customImage.isNotEmpty)
-                                ? ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: customImage.startsWith('http')
-                                        ? Image.network(customImage, width: iconSize * 1.15, height: iconSize * 1.15, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(iconData, size: iconSize, color: lightCol))
-                                        : Image.file(File(customImage), width: iconSize * 1.15, height: iconSize * 1.15, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(iconData, size: iconSize, color: lightCol)),
-                                  )
-                                : FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Icon(
-                                      iconData,
-                                      size: iconSize,
-                                      color: isOn
-                                          ? Colors.white
-                                          : lightCol.withOpacity((0.55 + 0.45 * intensity).clamp(0.45, 1.0)),
-                                    ),
-                                  ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        isMuteBtn ? (widget.isMuted ? 'CORTADO' : 'SOM ATIVO') : (b['label'] ?? '').toString(),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: fontSize,
-                          letterSpacing: 0.25,
-                          shadows: const [Shadow(color: Colors.black, blurRadius: 6)],
-                          color: isOn ? Colors.white : Colors.white.withOpacity(0.94),
-                        ),
-                      ),
+                      const Color(0xFF02040A).withOpacity(0.18 + _keyGlassFrost * 0.25),
                     ],
                   ),
                 ),
-              ],
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Bisel especular superior 3D de vidro curvo
+                    Positioned(
+                      top: 0,
+                      left: 8,
+                      right: 8,
+                      child: Container(
+                        height: 2.0,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.transparent,
+                              Colors.white.withOpacity((0.30 + 0.45 * intensity).clamp(0.0, 0.88)),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Reflexo diagonal sutil de lente LCD
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: const [0.0, 0.45, 1.0],
+                              colors: [
+                                Colors.white.withOpacity(0.09),
+                                Colors.transparent,
+                                Colors.black.withOpacity(0.22),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (isOn)
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: activeGlow,
+                            boxShadow: [BoxShadow(color: activeGlow, blurRadius: 8)],
+                          ),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: isCounterBtn
+                                ? FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '${b['counterVal'] ?? 0}',
+                                      style: TextStyle(
+                                        fontSize: iconSize * 1.05,
+                                        fontWeight: FontWeight.w900,
+                                        color: isOn ? Colors.white : lightCol,
+                                        shadows: const [Shadow(color: Colors.black, blurRadius: 6)],
+                                      ),
+                                    ),
+                                  )
+                                : (customImage != null && customImage.isNotEmpty)
+                                    ? ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: customImage.startsWith('http')
+                                            ? Image.network(customImage, width: iconSize * 1.15, height: iconSize * 1.15, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(iconData, size: iconSize, color: lightCol))
+                                            : Image.file(File(customImage), width: iconSize * 1.15, height: iconSize * 1.15, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(iconData, size: iconSize, color: lightCol)),
+                                      )
+                                    : FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Icon(
+                                          iconData,
+                                          size: iconSize,
+                                          color: isOn
+                                              ? Colors.white
+                                              : lightCol.withOpacity((0.58 + 0.42 * intensity).clamp(0.45, 1.0)),
+                                        ),
+                                      ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            isMuteBtn ? (widget.isMuted ? 'CORTADO' : 'SOM ATIVO') : (b['label'] ?? '').toString(),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: fontSize,
+                              letterSpacing: 0.25,
+                              shadows: const [Shadow(color: Colors.black, blurRadius: 6)],
+                              color: isOn ? Colors.white : Colors.white.withOpacity(0.95),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
   BoxDecoration _buildDynamicDeckBackground(double animVal) {
     if (_bgThemeMode == 'gradient_blue') {
       return const BoxDecoration(
@@ -1568,7 +1888,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
         ),
       );
     }
-    return const BoxDecoration(color: Color(0xFF02040A));
+    return BoxDecoration(color: Color(_customBgColorVal));
   }
 
   @override
@@ -1636,183 +1956,238 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                 bottom: !_borderlessFullMode,
                 left: !_borderlessFullMode,
                 right: !_borderlessFullMode,
-                child: Stack(
+                child: Column(
                   children: [
-                    const Positioned.fill(
-                      child: IgnorePointer(
-                        child: _StreamDeckHellSignatureWatermark(),
+                    if (!_borderlessFullMode)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        color: const Color(0xFF060C1F).withOpacity(0.90),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              tooltip: 'Voltar',
+                              icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: Color(0xFF38BDF8)),
+                              onPressed: widget.onMinimizeDeck,
+                            ),
+                            const Expanded(
+                              child: Center(
+                                child: Text(
+                                  'STREAM DECK HELL',
+                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, letterSpacing: 1.4),
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Configurações do Deck (Grelha & RGB)',
+                              icon: const Icon(Icons.edit_rounded, color: Colors.amberAccent, size: 20),
+                              onPressed: _openDeckSettingsSheet,
+                            ),
+                            IconButton(
+                              tooltip: 'Emparelhar 2.º Equipamento (Tempo Real)',
+                              icon: const Icon(Icons.sync_alt_rounded, color: Color(0xFF38BDF8), size: 20),
+                              onPressed: _openPairDeviceDialog,
+                            ),
+                            IconButton(
+                              tooltip: 'Manual & Guião TikTok / PC',
+                              icon: const Icon(Icons.help_outline_rounded, color: Colors.white70, size: 20),
+                              onPressed: _openDeckHelpTutorialDialog,
+                            ),
+                            IconButton(
+                              tooltip: 'Ecrã Completo Sem Bordas',
+                              icon: const Icon(Icons.fullscreen_rounded, color: Colors.white70, size: 21),
+                              onPressed: () => _setTrueBorderlessFullScreen(true),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Column(
-                      children: [
-                        if (!_borderlessFullMode)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                            color: const Color(0xFF060C1F).withOpacity(0.88),
-                            child: Row(
-                              children: [
-                                IconButton(
-                                  tooltip: 'Voltar',
-                                  icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: Color(0xFF38BDF8)),
-                                  onPressed: widget.onMinimizeDeck,
-                                ),
-                                Expanded(
-                                  child: Center(
-                                    child: Text(
-                                      'STREAM DECK HELL · ${effectiveCols}x$effectiveRows',
-                                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1.0),
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Configurações do Deck (Grelha & RGB)',
-                                  icon: const Icon(Icons.edit_rounded, color: Colors.amberAccent, size: 20),
-                                  onPressed: _openDeckSettingsSheet,
-                                ),
-                                IconButton(
-                                  tooltip: 'Emparelhar 2.º Equipamento (Tempo Real)',
-                                  icon: const Icon(Icons.sync_alt_rounded, color: Color(0xFF38BDF8), size: 20),
-                                  onPressed: _openPairDeviceDialog,
-                                ),
-                                IconButton(
-                                  tooltip: 'Manual & Guião TikTok / PC',
-                                  icon: const Icon(Icons.help_outline_rounded, color: Colors.white70, size: 20),
-                                  onPressed: _openDeckHelpTutorialDialog,
-                                ),
-                                IconButton(
-                                  tooltip: 'Ecrã Completo Sem Bordas',
-                                  icon: const Icon(Icons.fullscreen_rounded, color: Colors.white70, size: 21),
-                                  onPressed: () => _setTrueBorderlessFullScreen(true),
-                                ),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.all(_borderlessFullMode ? 6.0 : 10.0),
+                        child: Container(
+                          // Chassis físico de alumínio escovado 3D com borda biselada
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(28),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                const Color(0xFF1A2234).withOpacity(0.85),
+                                const Color(0xFF070B14).withOpacity(0.92),
+                                const Color(0xFF111827).withOpacity(0.88),
                               ],
                             ),
+                            border: Border.all(color: Colors.white.withOpacity(0.14), width: 1.5),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.85),
+                                blurRadius: 24,
+                                offset: const Offset(0, 10),
+                              ),
+                            ],
                           ),
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              const double spacing = 10.0;
-                              const double pad = 12.0;
-                              final double availW = (constraints.maxWidth - (pad * 2) - (spacing * (effectiveCols - 1))).clamp(80.0, 4000.0);
-                              final double availH = (constraints.maxHeight - (pad * 2) - (spacing * (effectiveRows - 1))).clamp(80.0, 4000.0);
-                              final double cellW = availW / effectiveCols;
-                              final double cellH = availH / effectiveRows;
-                              final double exactAspectRatio = (cellW / cellH).clamp(0.42, 3.2);
-                              final double minDim = min(cellW, cellH);
-                              final double dynamicIconSize = (minDim * 0.34).clamp(18.0, 46.0);
-                              final double dynamicFontSize = (minDim * 0.125).clamp(8.5, 14.0);
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    const double spacing = 10.0;
+                                    const double pad = 12.0;
+                                    final double availW = (constraints.maxWidth - (pad * 2) - (spacing * (effectiveCols - 1))).clamp(80.0, 4000.0);
+                                    final double availH = (constraints.maxHeight - (pad * 2) - (spacing * (effectiveRows - 1))).clamp(80.0, 4000.0);
+                                    final double cellW = availW / effectiveCols;
+                                    final double cellH = availH / effectiveRows;
+                                    final double exactAspectRatio = (cellW / cellH).clamp(0.42, 3.2);
+                                    final double minDim = min(cellW, cellH);
+                                    final double dynamicIconSize = (minDim * 0.34).clamp(18.0, 46.0);
+                                    final double dynamicFontSize = (minDim * 0.125).clamp(8.5, 14.0);
 
-                              return PageView.builder(
-                                controller: _pageCtrl,
-                                onPageChanged: (p) => setState(() => _currentPage = p),
-                                itemCount: pageCount,
-                                itemBuilder: (context, pageIndex) {
-                                  final start = pageIndex * totalPerPage;
-                                  final end = (start + totalPerPage).clamp(0, displayTotalItems);
-                                  final int itemCountInPage = end - start;
+                                    return PageView.builder(
+                                      controller: _pageCtrl,
+                                      onPageChanged: (p) => setState(() => _currentPage = p),
+                                      itemCount: pageCount,
+                                      itemBuilder: (context, pageIndex) {
+                                        final start = pageIndex * totalPerPage;
+                                        final end = (start + totalPerPage).clamp(0, displayTotalItems);
+                                        final int itemCountInPage = end - start;
 
-                                  return Padding(
-                                    padding: const EdgeInsets.all(pad),
-                                    child: GridView.builder(
-                                      physics: const NeverScrollableScrollPhysics(),
-                                      itemCount: itemCountInPage,
-                                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: effectiveCols,
-                                        crossAxisSpacing: spacing,
-                                        mainAxisSpacing: spacing,
-                                        childAspectRatio: exactAspectRatio,
-                                      ),
-                                      itemBuilder: (ctx, idx) {
-                                        final int realIndex = start + idx;
-                                        if (realIndex >= _buttons.length) {
-                                          return _buildAddSlotGlassKey(dynamicIconSize, dynamicFontSize);
-                                        }
+                                        return Padding(
+                                          padding: const EdgeInsets.all(pad),
+                                          child: GridView.builder(
+                                            physics: const NeverScrollableScrollPhysics(),
+                                            itemCount: itemCountInPage,
+                                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                              crossAxisCount: effectiveCols,
+                                              crossAxisSpacing: spacing,
+                                              mainAxisSpacing: spacing,
+                                              childAspectRatio: exactAspectRatio,
+                                            ),
+                                            itemBuilder: (ctx, idx) {
+                                              final int realIndex = start + idx;
+                                              if (realIndex >= _buttons.length) {
+                                                return _buildAddSlotGlassKey(dynamicIconSize, dynamicFontSize);
+                                              }
 
-                                        final b = _buttons[realIndex];
+                                              final b = _buttons[realIndex];
 
-                                        return DragTarget<int>(
-                                          onWillAcceptWithDetails: (details) => details.data != realIndex,
-                                          onAcceptWithDetails: (details) {
-                                            final fromIdx = details.data;
-                                            setState(() {
-                                              final moved = _buttons.removeAt(fromIdx);
-                                              _buttons.insert(realIndex, moved);
-                                            });
-                                            _saveDeckPrefs();
-                                          },
-                                          builder: (context, candidateData, _) {
-                                            final keyWidget = GestureDetector(
-                                              onTap: () => _executeKeyAction(realIndex, b),
-                                              onLongPress: () {
-                                                HapticFeedback.heavyImpact();
-                                                _openProKeyEditorModal(realIndex);
-                                              },
-                                              child: _buildSingleGlassDeckKey(
-                                                realIndex,
-                                                b,
-                                                effectiveCols: effectiveCols,
-                                                effectiveRows: effectiveRows,
-                                                iconSize: dynamicIconSize,
-                                                fontSize: dynamicFontSize,
-                                                isDraggingHover: candidateData.isNotEmpty,
-                                              ),
-                                            );
+                                              return DragTarget<int>(
+                                                onWillAcceptWithDetails: (details) => details.data != realIndex,
+                                                onAcceptWithDetails: (details) {
+                                                  final fromIdx = details.data;
+                                                  setState(() {
+                                                    final moved = _buttons.removeAt(fromIdx);
+                                                    _buttons.insert(realIndex, moved);
+                                                  });
+                                                  _saveDeckPrefs();
+                                                },
+                                                builder: (context, candidateData, _) {
+                                                  final keyWidget = GestureDetector(
+                                                    onTap: () => _executeKeyAction(realIndex, b),
+                                                    onLongPress: () {
+                                                      HapticFeedback.heavyImpact();
+                                                      _openProKeyEditorModal(realIndex);
+                                                    },
+                                                    child: _buildSingleGlassDeckKey(
+                                                      realIndex,
+                                                      b,
+                                                      effectiveCols: effectiveCols,
+                                                      effectiveRows: effectiveRows,
+                                                      iconSize: dynamicIconSize,
+                                                      fontSize: dynamicFontSize,
+                                                      isDraggingHover: candidateData.isNotEmpty,
+                                                    ),
+                                                  );
 
-                                            return Draggable<int>(
-                                              data: realIndex,
-                                              feedback: Material(
-                                                color: Colors.transparent,
-                                                child: SizedBox(
-                                                  width: cellW.clamp(68.0, 180.0),
-                                                  height: cellH.clamp(58.0, 150.0),
-                                                  child: _buildSingleGlassDeckKey(
-                                                    realIndex,
-                                                    b,
-                                                    effectiveCols: effectiveCols,
-                                                    effectiveRows: effectiveRows,
-                                                    iconSize: dynamicIconSize,
-                                                    fontSize: dynamicFontSize,
-                                                    isDraggingHover: true,
-                                                  ),
-                                                ),
-                                              ),
-                                              childWhenDragging: Opacity(opacity: 0.25, child: keyWidget),
-                                              child: keyWidget,
-                                            );
-                                          },
+                                                  return Draggable<int>(
+                                                    data: realIndex,
+                                                    feedback: Material(
+                                                      color: Colors.transparent,
+                                                      child: SizedBox(
+                                                        width: cellW.clamp(68.0, 180.0),
+                                                        height: cellH.clamp(58.0, 150.0),
+                                                        child: _buildSingleGlassDeckKey(
+                                                          realIndex,
+                                                          b,
+                                                          effectiveCols: effectiveCols,
+                                                          effectiveRows: effectiveRows,
+                                                          iconSize: dynamicIconSize,
+                                                          fontSize: dynamicFontSize,
+                                                          isDraggingHover: true,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    childWhenDragging: Opacity(opacity: 0.25, child: keyWidget),
+                                                    child: keyWidget,
+                                                  );
+                                                },
+                                              );
+                                            },
+                                          ),
                                         );
                                       },
+                                    );
+                                  },
+                                ),
+                              ),
+                              if (pageCount > 1)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: List.generate(pageCount, (pIdx) {
+                                      final active = pIdx == _currentPage;
+                                      return GestureDetector(
+                                        onTap: () => _pageCtrl.animateToPage(pIdx, duration: const Duration(milliseconds: 260), curve: Curves.easeOut),
+                                        child: AnimatedContainer(
+                                          duration: const Duration(milliseconds: 200),
+                                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                                          width: active ? 18 : 7,
+                                          height: 6,
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(999),
+                                            color: active ? const Color(0xFF38BDF8) : Colors.white24,
+                                          ),
+                                        ),
+                                      );
+                                      );
+                                    }),
+                                  ),
+                                ),
+                              // Assinatura da marca gravada a laser no rodapé fino da moldura física
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                decoration: BoxDecoration(
+                                  border: Border(top: BorderSide(color: Colors.white.withOpacity(0.06), width: 1)),
+                                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(27)),
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Colors.transparent,
+                                      Colors.white.withOpacity(0.03),
+                                      Colors.transparent,
+                                    ],
+                                  ),
+                                ),
+                                child: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.bolt_rounded, size: 11, color: Colors.white38),
+                                    SizedBox(width: 5),
+                                    Text(
+                                      'STREAM DECK HELL',
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 3.4,
+                                        color: Colors.white38,
+                                      ),
                                     ),
-                                  );
-                                },
-                              );
-                            },
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        if (!_borderlessFullMode && pageCount > 1)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 6, top: 2),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: List.generate(pageCount, (pIdx) {
-                                final active = pIdx == _currentPage;
-                                return GestureDetector(
-                                  onTap: () => _pageCtrl.animateToPage(pIdx, duration: const Duration(milliseconds: 260), curve: Curves.easeOut),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 200),
-                                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                                    width: active ? 20 : 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(999),
-                                      color: active ? const Color(0xFF38BDF8) : Colors.white24,
-                                      boxShadow: active ? [BoxShadow(color: const Color(0xFF38BDF8).withOpacity(0.8), blurRadius: 8)] : null,
-                                    ),
-                                  ),
-                                );
-                              }),
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
@@ -1823,146 +2198,6 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
       ),
     );
   }
-}
-
-class _StreamDeckHellSignatureWatermark extends StatelessWidget {
-  const _StreamDeckHellSignatureWatermark();
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final double sigWidth = (constraints.maxWidth * 0.88).clamp(240.0, 740.0);
-        return Center(
-          child: Opacity(
-            opacity: 0.36,
-            child: SizedBox(
-              width: sigWidth,
-              height: sigWidth * 0.44,
-              child: CustomPaint(
-                painter: _MetallicSignaturePainter(),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _MetallicSignaturePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    final metallicShader = const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color(0xFFFFFFFF),
-        Color(0xFFE2E8F0),
-        Color(0xFF94A3B8),
-        Color(0xFFF8FAFC),
-        Color(0xFFCBD5E1),
-      ],
-    ).createShader(Rect.fromLTWH(0, 0, w, h));
-
-    final line1Shadow = TextPainter(
-      text: TextSpan(
-        text: 'Stream Deck',
-        style: TextStyle(
-          fontFamily: 'serif',
-          fontStyle: FontStyle.italic,
-          fontWeight: FontWeight.w600,
-          fontSize: w * 0.125,
-          letterSpacing: 1.8,
-          color: Colors.black.withOpacity(0.85),
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: w);
-
-    final line1Offset = Offset(
-      (w - line1Shadow.width) / 2,
-      (h * 0.28) - (line1Shadow.height / 2),
-    );
-    line1Shadow.paint(canvas, line1Offset.translate(2, 3));
-
-    final line1Main = TextPainter(
-      text: TextSpan(
-        text: 'Stream Deck',
-        style: TextStyle(
-          fontFamily: 'serif',
-          fontStyle: FontStyle.italic,
-          fontWeight: FontWeight.w600,
-          fontSize: w * 0.125,
-          letterSpacing: 1.8,
-          foreground: Paint()..shader = metallicShader,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: w);
-    line1Main.paint(canvas, line1Offset);
-
-    final line2Shadow = TextPainter(
-      text: TextSpan(
-        text: 'HELL',
-        style: TextStyle(
-          fontFamily: 'serif',
-          fontStyle: FontStyle.italic,
-          fontWeight: FontWeight.w900,
-          fontSize: w * 0.165,
-          letterSpacing: 8.0,
-          color: Colors.black.withOpacity(0.90),
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: w);
-
-    final line2Offset = Offset(
-      (w - line2Shadow.width) / 2,
-      (h * 0.62) - (line2Shadow.height / 2),
-    );
-    line2Shadow.paint(canvas, line2Offset.translate(2.5, 3.5));
-
-    final line2Main = TextPainter(
-      text: TextSpan(
-        text: 'HELL',
-        style: TextStyle(
-          fontFamily: 'serif',
-          fontStyle: FontStyle.italic,
-          fontWeight: FontWeight.w900,
-          fontSize: w * 0.165,
-          letterSpacing: 8.0,
-          foreground: Paint()..shader = metallicShader,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: w);
-    line2Main.paint(canvas, line2Offset);
-
-    final swooshPath = Path()
-      ..moveTo(w * 0.24, h * 0.85)
-      ..quadraticBezierTo(w * 0.50, h * 0.74, w * 0.76, h * 0.82);
-
-    final swooshShadow = Paint()
-      ..color = Colors.black.withOpacity(0.75)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = (h * 0.022).clamp(1.8, 4.0)
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(swooshPath.shift(const Offset(1.5, 2.5)), swooshShadow);
-
-    final swooshPaint = Paint()
-      ..shader = metallicShader
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = (h * 0.020).clamp(1.6, 3.6)
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(swooshPath, swooshPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 
