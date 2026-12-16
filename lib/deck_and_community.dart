@@ -16,6 +16,7 @@ import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'deck_media_search.dart';
+import 'deck_pro_keycaps.dart';
 import 'app_data.dart';
 import 'live_connectors.dart';
 
@@ -1473,183 +1474,153 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                 ? lightCol.withOpacity((0.20 + 0.78 * intensity).clamp(0.0, 1.0))
                 : Colors.white.withOpacity(0.18)));
 
+    final String iconKey = (b['iconKey'] ?? 'obs').toString();
+    final brandPreset = DeckProKeycaps.getPreset(iconKey);
     final IconData iconData = isMuteBtn
         ? (widget.isMuted ? Icons.mic_off_rounded : Icons.mic_rounded)
-        : ((_logoCatalog[b['iconKey']]?['icon'] as IconData?) ?? Icons.bolt_rounded);
+        : ((_logoCatalog[iconKey]?['icon'] as IconData?) ?? Icons.bolt_rounded);
     final String? customImage = b['imagePath']?.toString();
 
-    // Translucidez 3D: _keyGlassFrost = 0.0 -> 100% cristal transparente; 1.0 -> vidro fosco acetinado
-    final double frostBlur = 1.0 + (_keyGlassFrost * 14.0);
-    final double frostTintAlpha = 0.03 + (_keyGlassFrost * 0.28);
+    final Color lcdTop = isMuteBtn
+        ? (widget.isMuted ? const Color(0xFFDC2626) : const Color(0xFF0284C7))
+        : (_useGlobalKeyColor && _globalKeyColorVal != 0xFFF8FAFC ? Color(_globalKeyColorVal) : brandPreset.bgColor);
+    final Color lcdBottom = isMuteBtn
+        ? (widget.isMuted ? const Color(0xFF7F1D1D) : const Color(0xFF1E3A8A))
+        : (brandPreset.bgColor2 ?? lcdTop.withOpacity(0.75));
 
-    // Cavidade física (Key Well) escura onde a tecla assenta
+    // Translucidez 3D: _keyGlassFrost = 0.0 -> LCD Full-Color vibrante; 1.0 -> Vidro fosco translúcido
+    final double lcdFillOpacity = (0.94 - (_keyGlassFrost * 0.65)).clamp(0.25, 0.96);
+
     return Container(
-      padding: const EdgeInsets.all(2.5),
+      padding: const EdgeInsets.all(3.0),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(21),
-        color: Colors.black.withOpacity(0.55),
-        border: Border.all(color: Colors.white.withOpacity(0.06), width: 1.0),
+        color: const Color(0xFF04060B),
+        border: Border.all(color: Colors.white.withOpacity(0.08), width: 1.0),
       ),
       child: AnimatedScale(
-        scale: isOn ? 0.965 : 1.0,
-        duration: const Duration(milliseconds: 95),
+        scale: isOn ? 0.955 : 1.0,
+        duration: const Duration(milliseconds: 90),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 110),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18.5),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: borderColor,
-              width: isDraggingHover ? 2.3 : (isOn ? 2.2 : (lightBorders && intensity > 0.1 ? 1.6 : 1.15)),
+              color: isDraggingHover
+                  ? Colors.amberAccent
+                  : (isOn
+                      ? activeGlow
+                      : (lightBorders ? lightCol.withOpacity((0.28 + 0.70 * intensity).clamp(0.0, 1.0)) : Colors.white.withOpacity(0.22))),
+              width: isDraggingHover ? 2.4 : (isOn ? 2.4 : 1.5),
             ),
             boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.65),
-                offset: const Offset(0, 4),
-                blurRadius: 6,
-              ),
+              BoxShadow(color: Colors.black.withOpacity(0.75), offset: const Offset(0, 4), blurRadius: 6),
               if (isOn)
-                BoxShadow(
-                  color: activeGlow.withOpacity(0.62),
-                  blurRadius: 18,
-                  spreadRadius: 1,
-                )
+                BoxShadow(color: activeGlow.withOpacity(0.68), blurRadius: 18, spreadRadius: 1)
               else if (lightBorders && intensity > 0.12)
-                BoxShadow(
-                  color: lightCol.withOpacity((0.36 * intensity).clamp(0.0, 0.7)),
-                  blurRadius: 14 * intensity + 4,
-                  spreadRadius: 0.4,
-                ),
+                BoxShadow(color: lightCol.withOpacity((0.40 * intensity).clamp(0.0, 0.75)), blurRadius: 14 * intensity + 4),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(17.2),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: frostBlur, sigmaY: frostBlur),
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white.withOpacity(isOn ? 0.18 : frostTintAlpha),
-                      (lightInside ? lightCol : baseAccent).withOpacity(
-                        isOn ? 0.24 : (lightInside ? (0.24 * intensity) : 0.02),
-                      ),
-                      const Color(0xFF02040A).withOpacity(0.18 + _keyGlassFrost * 0.25),
-                    ],
-                  ),
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Bisel especular superior 3D de vidro curvo
-                    Positioned(
-                      top: 0,
-                      left: 8,
-                      right: 8,
-                      child: Container(
-                        height: 2.0,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(999),
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.transparent,
-                              Colors.white.withOpacity((0.30 + 0.45 * intensity).clamp(0.0, 0.88)),
-                              Colors.transparent,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Reflexo diagonal sutil de lente LCD
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              stops: const [0.0, 0.45, 1.0],
-                              colors: [
-                                Colors.white.withOpacity(0.09),
-                                Colors.transparent,
-                                Colors.black.withOpacity(0.22),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (isOn)
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: activeGlow,
-                            boxShadow: [BoxShadow(color: activeGlow, blurRadius: 8)],
-                          ),
-                        ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: isCounterBtn
-                                ? FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      '${b['counterVal'] ?? 0}',
-                                      style: TextStyle(
-                                        fontSize: iconSize * 1.05,
-                                        fontWeight: FontWeight.w900,
-                                        color: isOn ? Colors.white : lightCol,
-                                        shadows: const [Shadow(color: Colors.black, blurRadius: 6)],
-                                      ),
-                                    ),
-                                  )
-                                : (customImage != null && customImage.isNotEmpty)
-                                    ? ClipRRect(
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: customImage.startsWith('http')
-                                            ? Image.network(customImage, width: iconSize * 1.15, height: iconSize * 1.15, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(iconData, size: iconSize, color: lightCol))
-                                            : Image.file(File(customImage), width: iconSize * 1.15, height: iconSize * 1.15, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(iconData, size: iconSize, color: lightCol)),
-                                      )
-                                    : FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Icon(
-                                          iconData,
-                                          size: iconSize,
-                                          color: isOn
-                                              ? Colors.white
-                                              : lightCol.withOpacity((0.58 + 0.42 * intensity).clamp(0.45, 1.0)),
-                                        ),
-                                      ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            isMuteBtn ? (widget.isMuted ? 'CORTADO' : 'SOM ATIVO') : (b['label'] ?? '').toString(),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: fontSize,
-                              letterSpacing: 0.25,
-                              shadows: const [Shadow(color: Colors.black, blurRadius: 6)],
-                              color: isOn ? Colors.white : Colors.white.withOpacity(0.95),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+            borderRadius: BorderRadius.circular(16.5),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    lcdTop.withOpacity(lcdFillOpacity),
+                    lcdBottom.withOpacity(lcdFillOpacity),
                   ],
                 ),
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Cúpula convexa de vidro/acrílico 3D (reflexo curvo superior igual hardware real)
+                  Positioned(
+                    top: -6,
+                    left: 4,
+                    right: 4,
+                    height: 22,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.white.withOpacity(0.36),
+                            Colors.white.withOpacity(0.04),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (isOn)
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                          boxShadow: [BoxShadow(color: activeGlow, blurRadius: 8)],
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: isCounterBtn
+                              ? FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '${b['counterVal'] ?? 0}',
+                                    style: TextStyle(
+                                      fontSize: iconSize * 1.1,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                      shadows: const [Shadow(color: Colors.black54, blurRadius: 6)],
+                                    ),
+                                  ),
+                                )
+                              : (customImage != null && customImage.isNotEmpty)
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: customImage.startsWith('http')
+                                          ? Image.network(customImage, width: iconSize * 1.18, height: iconSize * 1.18, fit: BoxFit.contain, errorBuilder: (_, __, ___) => DeckProKeycaps.buildBrandVectorGraphic(iconKey, iconSize, fallbackIcon: iconData))
+                                          : Image.file(File(customImage), width: iconSize * 1.18, height: iconSize * 1.18, fit: BoxFit.contain, errorBuilder: (_, __, ___) => DeckProKeycaps.buildBrandVectorGraphic(iconKey, iconSize, fallbackIcon: iconData)),
+                                    )
+                                  : FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: DeckProKeycaps.buildBrandVectorGraphic(iconKey, iconSize * 1.05, fallbackIcon: iconData),
+                                    ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          isMuteBtn ? (widget.isMuted ? 'CORTADO' : 'SOM ATIVO') : (b['label'] ?? '').toString(),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: fontSize,
+                            letterSpacing: 0.25,
+                            shadows: const [Shadow(color: Colors.black87, blurRadius: 6)],
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1657,6 +1628,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
       ),
     );
   }
+
 
   BoxDecoration _buildDynamicDeckBackground(double animVal) {
     if (_bgThemeMode == 'gradient_blue') {
@@ -1958,6 +1930,27 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                                   ),
                                 ),
                               // Assinatura da marca gravada a laser no rodapé fino da moldura física
+                                                           Container(
+                                height: 3.0,
+                                margin: const EdgeInsets.symmetric(horizontal: 18),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(999),
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      HSVColor.fromAHSV(1.0, (_rgbCtrl.value * 360) % 360, 0.95, 1.0).toColor(),
+                                      HSVColor.fromAHSV(1.0, (_rgbCtrl.value * 360 + 120) % 360, 0.95, 1.0).toColor(),
+                                      HSVColor.fromAHSV(1.0, (_rgbCtrl.value * 360 + 240) % 360, 0.95, 1.0).toColor(),
+                                    ],
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: HSVColor.fromAHSV(1.0, (_rgbCtrl.value * 360) % 360, 0.90, 0.85).toColor().withOpacity(0.6),
+                                      blurRadius: 8,
+                                    ),
+                                  ],
+                                ),
+                              ),
+
                               Container(
                                 width: double.infinity,
                                 padding: const EdgeInsets.symmetric(vertical: 6),
