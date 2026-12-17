@@ -145,7 +145,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
 
   Future<void> _loadDeckPrefs() async {
     final p = await SharedPreferences.getInstance();
-    final rawBtns = p.getString('hell_streamdeck_buttons_v8');
+    final rawBtns = p.getString('hell_streamdeck_buttons_v9');
     if (rawBtns != null && rawBtns.isNotEmpty) {
       try {
         final decoded = jsonDecode(rawBtns) as List;
@@ -172,7 +172,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
 
   Future<void> _saveDeckPrefs() async {
     final p = await SharedPreferences.getInstance();
-    await p.setString('hell_streamdeck_buttons_v8', jsonEncode(_buttons));
+    await p.setString('hell_streamdeck_buttons_v9', jsonEncode(_buttons));
     await p.setInt('hell_deck_cols_v8', _cols);
     await p.setInt('hell_deck_rows_v8', _rows);
     await p.setString('hell_deck_bg_v8', _bgThemeMode);
@@ -1113,33 +1113,45 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                     onChanged: (v) => setDlg(() => selectedCmd = v ?? 'scene_game'),
                   ),
                   const SizedBox(height: 10),
-                  const Text('Logos & Símbolos Reais:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                    const Text('Logos & Teclas Oficiais (Full-Color):', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
-                    children: _logoCatalog.entries.map((e) {
-                      final sel = selectedIconKey == e.key && (imagePath == null || imagePath!.isEmpty);
+                    children: DeckProKeycaps.presets.map((preset) {
+                      final sel = selectedIconKey == preset.id && (imagePath == null || imagePath!.isEmpty);
+                      final fallback = (_logoCatalog[preset.id]?['icon'] as IconData?) ?? Icons.bolt_rounded;
                       return Tooltip(
-                        message: e.value['label'] as String,
+                        message: preset.label,
                         child: InkWell(
                           onTap: () => setDlg(() {
-                            selectedIconKey = e.key;
+                            selectedIconKey = preset.id;
+                            selectedColor = preset.bgColor.value;
                             imagePath = null;
                           }),
                           child: Container(
-                            padding: const EdgeInsets.all(7),
+                            width: 38,
+                            height: 38,
+                            padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: sel ? Color(selectedColor).withOpacity(0.25) : const Color(0xFF030612),
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [preset.bgColor, preset.bgColor2 ?? preset.bgColor],
+                              ),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: sel ? Colors.white : Colors.white12),
+                              border: Border.all(
+                                color: sel ? Colors.white : Colors.white24,
+                                width: sel ? 2.2 : 1.0,
+                              ),
                             ),
-                            child: Icon(e.value['icon'] as IconData, size: 18, color: Color(selectedColor)),
+                            child: DeckProKeycaps.buildBrandVectorGraphic(preset.id, 22, fallbackIcon: fallback),
                           ),
                         ),
                       );
                     }).toList(),
                   ),
+
                   const SizedBox(height: 8),
                   Row(
                     children: [
