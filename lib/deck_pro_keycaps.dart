@@ -176,6 +176,35 @@ class _BrandVectorPainter extends CustomPainter {
         )..layout();
         tp.paint(canvas, Offset(cx - tp.width / 2, cy - tp.height / 2));
         break;
+      case 'steam':
+        canvas.drawCircle(Offset(cx, cy), w * 0.42, whiteFill);
+        final navy = Paint()..color = const Color(0xFF1B2838)..style = PaintingStyle.fill;
+        final navyStroke = Paint()..color = const Color(0xFF1B2838)..strokeWidth = (w * 0.08).clamp(2.0, 4.5)..strokeCap = StrokeCap.round;
+        canvas.drawCircle(Offset(cx + w * 0.14, cy - h * 0.12), w * 0.13, navy);
+        canvas.drawCircle(Offset(cx + w * 0.14, cy - h * 0.12), w * 0.06, whiteFill);
+        canvas.drawLine(Offset(cx - w * 0.26, cy + h * 0.06), Offset(cx - w * 0.02, cy + h * 0.16), navyStroke);
+        canvas.drawLine(Offset(cx - w * 0.02, cy + h * 0.16), Offset(cx + w * 0.14, cy - h * 0.12), navyStroke);
+        canvas.drawCircle(Offset(cx - w * 0.02, cy + h * 0.16), w * 0.09, navy);
+        break;
+
+      case 'whatsapp':
+        canvas.drawCircle(Offset(cx, cy - h * 0.02), w * 0.38, whiteStroke);
+        final tail = Path()
+          ..moveTo(cx - w * 0.24, cy + h * 0.24)
+          ..lineTo(cx - w * 0.34, cy + h * 0.36)
+          ..lineTo(cx - w * 0.10, cy + h * 0.30);
+        canvas.drawPath(tail, whiteStroke);
+        break;
+
+      case 'kick':
+        final kPath = Path()
+          ..moveTo(cx - w * 0.22, cy - h * 0.28)
+          ..lineTo(cx - w * 0.22, cy + h * 0.28)
+          ..moveTo(cx + w * 0.22, cy - h * 0.28)
+          ..lineTo(cx - w * 0.18, cy)
+          ..lineTo(cx + w * 0.22, cy + h * 0.28);
+        canvas.drawPath(kPath, whiteStroke);
+        break;
 
       default:
         final icon = fallbackIcon ?? Icons.bolt_rounded;
