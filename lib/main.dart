@@ -846,10 +846,9 @@ class _MainShellState extends State<MainShell> {
       _menuTile(Icons.music_note_outlined, 'Música', () => setState(() => _selectedIndex = 5), badge: 'PLAYER'),
       _menuTile(Icons.movie_filter_outlined, 'Fábrica de Conteúdos', () => setState(() => _selectedIndex = 6), badge: 'CLIPES 9:16'),
       _menuTile(Icons.public, 'Comunidade', () => setState(() => _selectedIndex = 7), badge: 'GLOBO & CHAT'),
-      _menuTile(Icons.extension_outlined, 'Marketplace', () => setState(() => _selectedIndex = 8), badge: 'LOJA & PACKS'),
-      _menuTile(Icons.psychology_outlined, 'Gestão IA', () => setState(() => _selectedIndex = 9), badge: 'DIRETOR & NEGÓCIO'),
-      _menuTile(Icons.info_outline, 'Informações', () => setState(() => _selectedIndex = 10), badge: 'GUIA & FAQ'),
-      _menuTile(Icons.settings_outlined, 'Configurações', () => setState(() => _selectedIndex = 11)),
+      _menuTile(Icons.psychology_outlined, 'Gestão IA', () => setState(() => _selectedIndex = 8), badge: 'DIRETOR & NEGÓCIO'),
+      _menuTile(Icons.info_outline, 'Informações', () => setState(() => _selectedIndex = 9), badge: 'GUIA & FAQ'),
+      _menuTile(Icons.settings_outlined, 'Configurações', () => setState(() => _selectedIndex = 10)),
     ];
 
     return LayoutBuilder(
@@ -1047,7 +1046,6 @@ class _MainShellState extends State<MainShell> {
       'Música',
       'Fábrica de Conteúdos',
       'Comunidade',
-      'Marketplace',
       'Gestão IA',
       'Informações',
       'Configurações',
@@ -1136,15 +1134,7 @@ class _MainShellState extends State<MainShell> {
         Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: HellOfficialMenuBanner(menuId: 'community', currentUser: widget.user)),
         Expanded(child: CommunitySocialScreen(serverUrl: 'http://127.0.0.1:8080', currentUser: widget.user)),
       ]),
-      ListView(
-        padding: const EdgeInsets.all(14),
-        children: <Widget>[
-          HellOfficialMenuBanner(menuId: 'marketplace', currentUser: widget.user),
-          HellAiBannerMarketplaceStudio(currentUser: widget.user),
-          const SizedBox(height: 16),
-          SizedBox(height: 520, child: MarketplacePublicScreen(hasFreeOwnerOrStaffAccess: isOwner)),
-        ],
-      ),
+    
       ListView(
         padding: const EdgeInsets.all(14),
         children: <Widget>[
