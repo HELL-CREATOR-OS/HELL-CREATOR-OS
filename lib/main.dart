@@ -13,6 +13,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'live_overlays_studio.dart';
 import 'app_data.dart';
 import 'studio_screens.dart';
 import 'deck_and_community.dart';
@@ -841,6 +842,7 @@ class _MainShellState extends State<MainShell> {
         final menuItems = [
       _menuTile(Icons.dashboard_customize_outlined, 'Centro de Comando', () => setState(() => _selectedIndex = 1), badge: 'LIVE & PAINEL'),
       _menuTile(Icons.grid_view_rounded, 'Stream Deck HELL', () => setState(() => _selectedIndex = 2), badge: _isSecondScreenPaired ? 'SYNC ON' : 'EMPARELHAR'),
+      _menuTile(Icons.auto_awesome_rounded, 'Overlays TikTok', () => setState(() => _selectedIndex = 9), badge: 'PÓDIO & MVP'),
       _menuTile(Icons.bolt_outlined, 'Automações', () => setState(() => _selectedIndex = 3), badge: 'PRESENTES & REGRAS'),
       _menuTile(Icons.record_voice_over_outlined, 'Chat & Voz TTS', () => setState(() => _selectedIndex = 4), badge: 'VOZES & CHAT'),
       _menuTile(Icons.music_note_outlined, 'Música', () => setState(() => _selectedIndex = 5), badge: 'PLAYER'),
@@ -1074,6 +1076,7 @@ class _MainShellState extends State<MainShell> {
       'Chat e Voz TTS',
       'Música',
       'Fábrica de Conteúdos',
+      'Overlays TikTok & OBS',
       'Informações',
       'Configurações',
     ];
@@ -1157,7 +1160,10 @@ class _MainShellState extends State<MainShell> {
         Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: HellOfficialMenuBanner(menuId: 'content_factory', currentUser: widget.user)),
         const Expanded(child: ContentFactoryScreen()),
       ]),
-      
+            LiveOverlaysStudioScreen(
+        onSendDeckCommand: (cmd, val) => _handleRemoteCommand(cmd, val),
+      ),
+
       const HellInfoHubScreen(),
       Column(children: <Widget>[
         Padding(
