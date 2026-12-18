@@ -361,7 +361,6 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
         ttsLine: '${updated.name} é o novo campeão de likes com ${updated.likes} toques!',
       );
     }
-  }
     }
        static const List<Map<String, String>> _cinematicAlertThemes = <Map<String, String>>[
     {'id': 'mvp_throne', 'name': '👑 Trono Dourado MVP & Chamas'},
