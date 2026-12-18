@@ -179,7 +179,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
       }
       if (changed) setState(() {});
     });
-  
+  }
 
   @override
   void dispose() {
