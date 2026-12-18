@@ -1160,7 +1160,7 @@ class _MainShellState extends State<MainShell> {
         Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: HellOfficialMenuBanner(menuId: 'content_factory', currentUser: widget.user)),
         const Expanded(child: ContentFactoryScreen()),
       ]),
-            LiveOverlaysStudioScreen(
+   const LiveOverlaysStudioScreen(),
         onSendDeckCommand: (cmd, val) => _handleRemoteCommand(cmd, val),
       ),
 
