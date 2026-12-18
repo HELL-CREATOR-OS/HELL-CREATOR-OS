@@ -838,17 +838,15 @@ class _MainShellState extends State<MainShell> {
       {'id': 'kick', 'name': 'Kick'},
     ];
 
-    final menuItems = [
+        final menuItems = [
       _menuTile(Icons.dashboard_customize_outlined, 'Centro de Comando', () => setState(() => _selectedIndex = 1), badge: 'LIVE & PAINEL'),
       _menuTile(Icons.grid_view_rounded, 'Stream Deck HELL', () => setState(() => _selectedIndex = 2), badge: _isSecondScreenPaired ? 'SYNC ON' : 'EMPARELHAR'),
-       _menuTile(Icons.bolt_outlined, 'Automações', () => setState(() => _selectedIndex = 3), badge: 'PRESENTES & REGRAS'),
-      _menuTile(Icons.record_voice_over_outlined, 'Chat e Voz TTS', () => setState(() => _selectedIndex = 4), badge: 'VOZES & CHAT'),
+      _menuTile(Icons.bolt_outlined, 'Automações', () => setState(() => _selectedIndex = 3), badge: 'PRESENTES & REGRAS'),
+      _menuTile(Icons.record_voice_over_outlined, 'Chat & Voz TTS', () => setState(() => _selectedIndex = 4), badge: 'VOZES & CHAT'),
       _menuTile(Icons.music_note_outlined, 'Música', () => setState(() => _selectedIndex = 5), badge: 'PLAYER'),
       _menuTile(Icons.movie_filter_outlined, 'Fábrica de Conteúdos', () => setState(() => _selectedIndex = 6), badge: 'CLIPES 9:16'),
-      _menuTile(Icons.public, 'Comunidade', () => setState(() => _selectedIndex = 7), badge: 'GLOBO & CHAT'),
-      _menuTile(Icons.psychology_outlined, 'Gestão IA', () => setState(() => _selectedIndex = 8), badge: 'DIRETOR & NEGÓCIO'),
-      _menuTile(Icons.info_outline, 'Informações', () => setState(() => _selectedIndex = 9), badge: 'GUIA & FAQ'),
-      _menuTile(Icons.settings_outlined, 'Configurações', () => setState(() => _selectedIndex = 10)),
+      _menuTile(Icons.info_outline, 'Informações', () => setState(() => _selectedIndex = 7), badge: 'GUIA & FAQ'),
+      _menuTile(Icons.settings_outlined, 'Configurações', () => setState(() => _selectedIndex = 8)),
     ];
 
     return LayoutBuilder(
@@ -919,6 +917,40 @@ class _MainShellState extends State<MainShell> {
       
         deckPanel,
         const SizedBox(height: 12),
+                    Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                gradient: const LinearGradient(colors: [Color(0xFF312E81), Color(0xFF1E1B4B)]),
+                border: Border.all(color: const Color(0xFF6366F1).withOpacity(0.55)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.headset_mic_rounded, color: Colors.white, size: 22),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Comunidade Oficial Discord', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Colors.white)),
+                        Text('Partilha packs de teclas, overlays e tira dúvidas ao vivo', style: TextStyle(fontSize: 10.5, color: Colors.white70)),
+                      ],
+                    ),
+                  ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF5865F2),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    onPressed: () => launchUrl(Uri.parse('https://discord.gg'), mode: LaunchMode.externalApplication),
+                    child: const Text('Entrar', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                  ),
+                ],
+              ),
+            ),
+
         if (cols == 1)
           ...menuItems
         else
@@ -940,9 +972,6 @@ class _MainShellState extends State<MainShell> {
     );  
   }
     
-
-
-
   Widget _buildGameModeScreen() {
     final isSingleDevice = !_isSecondScreenPaired;
     return ListView(
@@ -1040,13 +1069,11 @@ class _MainShellState extends State<MainShell> {
         final titles = [
       '',
       'Centro de Controlo',
-            'Stream Deck HELL',
+      'Stream Deck HELL',
       'Automações',
       'Chat e Voz TTS',
       'Música',
       'Fábrica de Conteúdos',
-      'Comunidade',
-      'Gestão IA',
       'Informações',
       'Configurações',
     ];
@@ -1130,21 +1157,7 @@ class _MainShellState extends State<MainShell> {
         Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: HellOfficialMenuBanner(menuId: 'content_factory', currentUser: widget.user)),
         const Expanded(child: ContentFactoryScreen()),
       ]),
-      Column(children: <Widget>[
-        Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: HellOfficialMenuBanner(menuId: 'community', currentUser: widget.user)),
-        Expanded(child: CommunitySocialScreen(serverUrl: 'http://127.0.0.1:8080', currentUser: widget.user)),
-      ]),
-    
-      ListView(
-        padding: const EdgeInsets.all(14),
-        children: <Widget>[
-          const SizedBox(height: 360, child: SmartBrainScreen()),
-          const SizedBox(height: 12),
-          const SizedBox(height: 360, child: GrowthAnalyticsScreen()),
-          const SizedBox(height: 12),
-          SizedBox(height: 380, child: CreatorBusinessScreen(isOwner: isOwner)),
-        ],
-      ),
+      
       const HellInfoHubScreen(),
       Column(children: <Widget>[
         Padding(
