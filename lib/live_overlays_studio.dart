@@ -362,9 +362,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
       );
     }
   }
-
-  static const List<Map<String, String>> _cinematicAlertThemes = <Map<String, String>>[
-    {
+    }
        static const List<Map<String, String>> _cinematicAlertThemes = <Map<String, String>>[
     {'id': 'mvp_throne', 'name': '👑 Trono Dourado MVP & Chamas'},
     {'id': 'neon_portal', 'name': '🌌 Portal Cyber Néon (Novo Seguidor)'},
