@@ -1161,9 +1161,7 @@ class _MainShellState extends State<MainShell> {
         const Expanded(child: ContentFactoryScreen()),
       ]),
    const LiveOverlaysStudioScreen(),
-        onSendDeckCommand: (cmd, val) => _handleRemoteCommand(cmd, val),
-      ),
-
+       
       const HellInfoHubScreen(),
       Column(children: <Widget>[
         Padding(
