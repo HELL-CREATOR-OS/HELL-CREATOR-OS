@@ -1193,7 +1193,6 @@ final List<String> avatarHistory = List<String>.from(
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
-        _buildPartnersShowcaseCard(),
         Row(
           children: <Widget>[
             ElevatedButton.icon(
