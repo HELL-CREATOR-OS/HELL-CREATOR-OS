@@ -839,17 +839,18 @@ class _MainShellState extends State<MainShell> {
       {'id': 'kick', 'name': 'Kick'},
     ];
 
-        final menuItems = [
+       final menuItems = [
       _menuTile(Icons.dashboard_customize_outlined, 'Centro de Comando', () => setState(() => _selectedIndex = 1), badge: 'LIVE & PAINEL'),
-      _menuTile(Icons.grid_view_rounded, 'Stream Deck HELL', () => setState(() => _selectedIndex = 2), badge: _isSecondScreenPaired ? 'SYNC ON' : 'EMPARELHAR'),
-      _menuTile(Icons.auto_awesome_rounded, 'Overlays TikTok', () => setState(() => _selectedIndex = 9), badge: 'PÓDIO & MVP'),
-      _menuTile(Icons.bolt_outlined, 'Automações', () => setState(() => _selectedIndex = 3), badge: 'PRESENTES & REGRAS'),
-      _menuTile(Icons.record_voice_over_outlined, 'Chat & Voz TTS', () => setState(() => _selectedIndex = 4), badge: 'VOZES & CHAT'),
-      _menuTile(Icons.music_note_outlined, 'Música', () => setState(() => _selectedIndex = 5), badge: 'PLAYER'),
-      _menuTile(Icons.movie_filter_outlined, 'Fábrica de Conteúdos', () => setState(() => _selectedIndex = 6), badge: 'CLIPES 9:16'),
-      _menuTile(Icons.info_outline, 'Informações', () => setState(() => _selectedIndex = 7), badge: 'GUIA & FAQ'),
-      _menuTile(Icons.settings_outlined, 'Configurações', () => setState(() => _selectedIndex = 8)),
+      _menuTile(Icons.grid_view_rounded, 'Stream Deck HELL', () => setState(() => _selectedIndex = 2), badge: 'CONTROLADOR 3D'),
+      _menuTile(Icons.auto_awesome_rounded, 'Overlays Studio', () => setState(() => _selectedIndex = 3), badge: 'OBS & TIKTOK'),
+      _menuTile(Icons.bolt_outlined, 'Automações', () => setState(() => _selectedIndex = 4), badge: 'PRESENTES & REGRAS'),
+      _menuTile(Icons.record_voice_over_outlined, 'Chat & Voz TTS', () => setState(() => _selectedIndex = 5), badge: 'VOZES & CHAT'),
+      _menuTile(Icons.music_note_outlined, 'Música', () => setState(() => _selectedIndex = 6), badge: 'PLAYER'),
+      _menuTile(Icons.movie_filter_outlined, 'Fábrica de Conteúdos', () => setState(() => _selectedIndex = 7), badge: 'CLIPES 9:16'),
+      _menuTile(Icons.hub_rounded, 'Integrações & Estúdio', () => setState(() => _selectedIndex = 8), badge: 'OBS & CONTAS'),
+      _menuTile(Icons.info_outline, 'Informações', () => setState(() => _selectedIndex = 9), badge: 'GUIA & FAQ'),
     ];
+
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1068,17 +1069,17 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final isOwner = UserAccountManager.isOwnerEmail(widget.user['email']);
-        final titles = [
-      '',
-      'Centro de Controlo',
+          final titles = [
+      'HELL CREATOR OS',
+      'Centro de Comando',
       'Stream Deck HELL',
+      'Overlays Studio',
       'Automações',
-      'Chat e Voz TTS',
+      'Chat & Voz TTS',
       'Música',
       'Fábrica de Conteúdos',
-      'Overlays TikTok & OBS',
+      'Integrações & Estúdio',
       'Informações',
-      'Configurações',
     ];
 
         final screens = [
@@ -1135,7 +1136,8 @@ class _MainShellState extends State<MainShell> {
         buildOfficialMusicScreen: () => MusicBackgroundScreen(bgPlayer: bgMusicPlayer),
       ),
 
-      const SizedBox(),
+            const SizedBox.shrink(),
+      const LiveOverlaysStudioScreen(),
       ActionsStudioTab(
         alertsList: _alertsList,
         goalsList: _goalsList,
@@ -1147,12 +1149,11 @@ class _MainShellState extends State<MainShell> {
         onSpeakVoice: (txt) => _speakRealVoice(txt),
         onStateChanged: () => setState(() {}),
       ),
-        Column(children: <Widget>[
-     Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: HellOfficialMenuBanner(menuId: 'voice_tts', currentUser: widget.user)),
-     Expanded(child: HellChatAndTtsLiveScreen(currentUser: widget.user)),
-   ]),
-
-            Column(children: <Widget>[
+      Column(children: <Widget>[
+        Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: HellOfficialMenuBanner(menuId: 'voice_tts', currentUser: widget.user)),
+        Expanded(child: HellChatAndTtsLiveScreen(currentUser: widget.user)),
+      ]),
+      Column(children: <Widget>[
         Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: HellOfficialMenuBanner(menuId: 'music', currentUser: widget.user)),
         Expanded(child: MusicBackgroundScreen(bgPlayer: bgMusicPlayer)),
       ]),
@@ -1160,23 +1161,17 @@ class _MainShellState extends State<MainShell> {
         Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: HellOfficialMenuBanner(menuId: 'content_factory', currentUser: widget.user)),
         const Expanded(child: ContentFactoryScreen()),
       ]),
-   const LiveOverlaysStudioScreen(),
-       
+      ListView(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+        children: <Widget>[
+          HellGovernanceAndDevPanel(currentUser: widget.user, onStateChanged: () => setState(() {})),
+          HellSeasonalAppIconStudio(currentUser: widget.user),
+          const SizedBox(height: 12),
+          SizedBox(height: 820, child: _buildSettingsTab()),
+        ],
+      ),
       const HellInfoHubScreen(),
-      Column(children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: Column(
-            children: <Widget>[
-              HellGovernanceAndDevPanel(currentUser: widget.user, onStateChanged: () => setState(() {})),
-              HellSeasonalAppIconStudio(currentUser: widget.user),
-            ],
-          ),
-        ),
-        Expanded(child: _buildSettingsTab()),
-      ]),
     ];
-
 
     final sponsor = SponsorBannerManager.activeSponsors.isNotEmpty
         ? SponsorBannerManager.activeSponsors[_sponsorIndex % SponsorBannerManager.activeSponsors.length]
