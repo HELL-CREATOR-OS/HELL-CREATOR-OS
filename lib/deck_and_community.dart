@@ -1027,8 +1027,23 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
         if (mounted) widget.onSendCommand('music_toggle', 'true');
       });
       previewDesc = '🚀 Cadeia de Ações executada: Cena Live + Alerta Hype + Música!';
-    } else if (cmd == 'toggle_mute') {
+          } else if (cmd == 'toggle_mute') {
       widget.onToggleMute();
+    } else if (cmd == 'open_url') {
+      final rawUrl = (b['targetUrl'] ?? '').toString().trim();
+      if (rawUrl.isNotEmpty) {
+        final uri = Uri.tryParse(rawUrl.startsWith('http') || rawUrl.contains('://') ? rawUrl : 'https://$rawUrl');
+        if (uri != null) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+          previewDesc = '🌐 Plataforma / Link aberto: $rawUrl';
+        }
+      }
+    } else if (cmd == 'trigger_overlay') {
+      previewDesc = '✨ Overlay / Alerta disparado na Live!';
+      widget.onSendCommand('test_alert', b['label'] ?? 'overlay');
+    } else if (cmd == 'pc_hotkey') {
+      previewDesc = '⌨️ Atalho de Teclado enviado ao PC (${b['targetUrl'] ?? 'F13'})';
+      widget.onSendCommand('pc_hotkey', b['targetUrl'] ?? 'F13');
     } else {
       widget.onSendCommand(cmd, val);
     }
@@ -1061,6 +1076,9 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     final ttsCtrl = TextEditingController(text: (existing['ttsText'] ?? '').toString());
     final descCtrl = TextEditingController(text: (existing['scenePreview'] ?? '').toString());
     final imgUrlCtrl = TextEditingController(text: existing['imagePath']?.toString().startsWith('http') == true ? existing['imagePath'].toString() : '');
+    final targetUrlCtrl = TextEditingController(text: (existing['targetUrl'] ?? '').toString());
+    final targetUrlCtrl = TextEditingController(text: (existing['targetUrl'] ?? '').toString());
+
     String selectedCmd = (existing['cmd'] ?? 'scene_game').toString();
     String selectedIconKey = (existing['iconKey'] ?? 'bolt').toString();
     String selectedSynthId = (existing['synthId'] ?? 'click').toString();
@@ -1071,21 +1089,24 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     String? soundPath = existing['soundPath']?.toString();
     bool isRecordingVoice = false;
 
-    const actionsList = <Map<String, String>>[
-      {'cmd': 'play_sound_only', 'name': '🔊 Tocar Som / Voz / TTS'},
-      {'cmd': 'scene_game', 'name': '🎮 Cena Principal Live'},
-      {'cmd': 'scene_cam', 'name': '📷 Câmara Ecrã Inteiro'},
-      {'cmd': 'scene_brb', 'name': '⏸️ Pausa / BRB (Luz Ativa)'},
-      {'cmd': 'toggle_mute', 'name': '🔇 Mutar / Ativar Microfone'},
-      {'cmd': 'save_clip', 'name': '🎬 Criar Clipe 9:16 Agora'},
-      {'cmd': 'counter_inc', 'name': '🏆 Contador ao Vivo (+1 na Tecla)'},
-      {'cmd': 'macro_show', 'name': '🚀 Cadeia de Ações (Macro Show)'},
-      {'cmd': 'open_episode_recorder', 'name': '🎥 Abrir Gravador de Episódios & Replay'},
+       const actionsList = <Map<String, String>>[
+      {'cmd': 'open_url', 'name': '🌐 Abrir Plataforma / Site / App (TikTok, Twitch, OBS...)'},
+      {'cmd': 'play_sound_only', 'name': '🔊 Tocar Som / Efeito / Voz TTS'},
+      {'cmd': 'scene_game', 'name': '🎬 Mudar Cena: Jogo / Principal'},
+      {'cmd': 'scene_cam', 'name': '📷 Mudar Cena: Câmara Ecrã Inteiro'},
+      {'cmd': 'scene_brb', 'name': '⏸️ Mudar Cena: Pausa / BRB'},
+      {'cmd': 'toggle_mute', 'name': '🎙️ Silenciar / Ativar Microfone'},
+      {'cmd': 'trigger_overlay', 'name': '✨ Disparar Overlay / Alerta / Patrocinador'},
+      {'cmd': 'pc_hotkey', 'name': '⌨️ Atalho de Teclado / Macro PC (OBS / Streamlabs)'},
+      {'cmd': 'save_clip', 'name': '✂️ Gravar Clipe Vertical 9:16 Agora'},
+      {'cmd': 'counter_inc', 'name': '🔢 Contador ao Vivo (+1 na Tecla)'},
+      {'cmd': 'macro_show', 'name': '⚡ Multi-Ação (Cena + Alerta + Música)'},
+      {'cmd': 'open_episode_recorder', 'name': '🎙️ Abrir Gravador de Episódios & Replay'},
       {'cmd': 'music_toggle', 'name': '🎵 Música / Rádio Play / Pause'},
       {'cmd': 'music_next', 'name': '⏭️ Próxima Música / Rádio'},
-      {'cmd': 'spin_wheel', 'name': '🎡 Girar Roleta 3D'},
-      {'cmd': 'test_alert', 'name': '🔔 Disparar Alerta na Live'},
+      {'cmd': 'spin_wheel', 'name': '🎰 Girar Roleta Interativa 3D'},
     ];
+
 
     if (!actionsList.any((a) => a['cmd'] == selectedCmd)) selectedCmd = 'play_sound_only';
     const palette = <int>[0xFFF8FAFC, 0xFF38BDF8, 0xFF1E78FF, 0xFF22C55E, 0xFFEF4444, 0xFFF59E0B, 0xFFA855F7, 0xFFEC4899];
@@ -1112,6 +1133,42 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                     items: actionsList.map((a) => DropdownMenuItem(value: a['cmd'], child: Text(a['name']!, style: const TextStyle(fontSize: 12)))).toList(),
                     onChanged: (v) => setDlg(() => selectedCmd = v ?? 'scene_game'),
                   ),
+                                    if (selectedCmd == 'open_url' || selectedCmd == 'pc_hotkey') ...[
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: targetUrlCtrl,
+                      decoration: InputDecoration(
+                        labelText: selectedCmd == 'open_url'
+                            ? 'URL da Plataforma / Canal (ex: https://tiktok.com)'
+                            : 'Tecla / Atalho PC (ex: CTRL+SHIFT+M ou F13)',
+                        isDense: true,
+                      ),
+                    ),
+                    if (selectedCmd == 'open_url') ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: const [
+                          {'label': 'TikTok', 'url': 'https://tiktok.com', 'icon': 'tiktok'},
+                          {'label': 'Twitch', 'url': 'https://twitch.tv', 'icon': 'twitch'},
+                          {'label': 'YouTube', 'url': 'https://youtube.com', 'icon': 'youtube'},
+                          {'label': 'Kick', 'url': 'https://kick.com', 'icon': 'kick'},
+                          {'label': 'Discord', 'url': 'https://discord.com', 'icon': 'discord'},
+                          {'label': 'Spotify', 'url': 'https://spotify.com', 'icon': 'spotify'},
+                          {'label': 'Instagram', 'url': 'https://instagram.com', 'icon': 'insta'},
+                        ].map((p) => ActionChip(
+                              label: Text(p['label']!, style: const TextStyle(fontSize: 10.5)),
+                              onPressed: () => setDlg(() {
+                                targetUrlCtrl.text = p['url']!;
+                                selectedIconKey = p['icon']!;
+                                if (labelCtrl.text.trim().isEmpty) labelCtrl.text = p['label']!;
+                              }),
+                            )).toList(),
+                      ),
+                    ],
+                  ],
+
                   const SizedBox(height: 10),
                                     const Text('Logos & Teclas Oficiais (Full-Color):', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
@@ -1314,6 +1371,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                   final newKey = <String, dynamic>{
                     'label': labelCtrl.text.trim().isEmpty ? 'Tecla Pro' : labelCtrl.text.trim(),
                     'cmd': selectedCmd,
+                    'targetUrl': targetUrlCtrl.text.trim(),
                     'val': 'true',
                     'counterVal': existing['counterVal'] ?? 0,
                     'iconKey': selectedIconKey,
