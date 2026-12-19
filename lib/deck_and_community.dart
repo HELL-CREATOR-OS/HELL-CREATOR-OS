@@ -1034,7 +1034,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
       if (rawUrl.isNotEmpty) {
         final uri = Uri.tryParse(rawUrl.startsWith('http') || rawUrl.contains('://') ? rawUrl : 'https://$rawUrl');
         if (uri != null) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
+          launchUrl(uri, mode: LaunchMode.externalApplication);
           previewDesc = '🌐 Plataforma / Link aberto: $rawUrl';
         }
       }
@@ -1076,7 +1076,6 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     final ttsCtrl = TextEditingController(text: (existing['ttsText'] ?? '').toString());
     final descCtrl = TextEditingController(text: (existing['scenePreview'] ?? '').toString());
     final imgUrlCtrl = TextEditingController(text: existing['imagePath']?.toString().startsWith('http') == true ? existing['imagePath'].toString() : '');
-    final targetUrlCtrl = TextEditingController(text: (existing['targetUrl'] ?? '').toString());
     final targetUrlCtrl = TextEditingController(text: (existing['targetUrl'] ?? '').toString());
 
     String selectedCmd = (existing['cmd'] ?? 'scene_game').toString();
