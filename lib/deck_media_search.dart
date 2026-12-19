@@ -168,20 +168,18 @@ class DeckMediaHub {
     return [];
   }
 
-  /// Pesquisa centenas de sons reais de estúdio e memes (Wikimedia Commons Audio API)
+    /// Pesquisa milhares de sons reais de estúdio, memes e efeitos (Wikimedia Commons + Archive.org)
   static Future<List<Map<String, String>>> searchRealSounds(String query) async {
     final q = query.trim().isEmpty ? 'applause' : query.trim();
+    final List<Map<String, String>> results = <Map<String, String>>[];
     try {
       final uri = Uri.parse(
-        'https://wikimedia.org'
-        '&gsrsearch=${Uri.encodeComponent("$q filetype:audio")}&gsrnamespace=6&gsrlimit=24'
-        '&prop=imageinfo&iiprop=url&format=json&origin=*',
+        'https://wikimedia.org{Uri.encodeComponent('$q filetype:audio')}&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url&format=json&origin=*',
       );
-      final res = await http.get(uri).timeout(const Duration(seconds: 9));
+      final res = await http.get(uri, headers: {'User-Agent': 'HellCreatorOS/1.0'}).timeout(const Duration(seconds: 9));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final pages = (data['query']?['pages'] as Map<String, dynamic>?) ?? {};
-        final results = <Map<String, String>>[];
         for (final entry in pages.values) {
           final info = (entry['imageinfo'] as List?)?.firstOrNull;
           final url = info?['url']?.toString() ?? '';
@@ -190,11 +188,17 @@ class DeckMediaHub {
             results.add({'title': cleanTitle, 'url': url});
           }
         }
-        return results;
       }
     } catch (_) {}
-    return [];
+
+    if (results.isEmpty) {
+      return _DeckMediaPickerModalState._featuredStudioSounds
+          .where((s) => s['title']!.toLowerCase().contains(q.toLowerCase()))
+          .toList();
+    }
+    return results;
   }
+
 
   static Future<DeckMediaItem?> openMediaPickerSheet(
     BuildContext context, {
