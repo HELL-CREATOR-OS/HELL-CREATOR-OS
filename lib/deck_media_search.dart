@@ -146,11 +146,11 @@ class DeckMediaHub {
     }
   }
 
-  /// Pesquisa +200.000 ícones e logótipos oficiais reais (Steam, TikTok, OBS, Twitch, etc.)
+   /// Pesquisa +200.000 ícones e logótipos oficiais reais (TikTok, Twitch, Ko-fi, PayPal, OBS, Steam...)
   static Future<List<Map<String, String>>> searchRealIcons(String query) async {
     final q = query.trim().isEmpty ? 'gaming' : query.trim();
     try {
-      final uri = Uri.parse('https://iconify.design{Uri.encodeComponent(q)}&limit=36');
+      final uri = Uri.https('api.iconify.design', '/search', {'query': q, 'limit': '48'});
       final res = await http.get(uri).timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -168,16 +168,22 @@ class DeckMediaHub {
     return [];
   }
 
-    /// Pesquisa milhares de sons reais de estúdio, memes e efeitos (Wikimedia Commons + Archive.org)
+  /// Pesquisa milhares de sons reais de estúdio, memes e efeitos (Wikimedia Commons Audio API)
   static Future<List<Map<String, String>>> searchRealSounds(String query) async {
     final q = query.trim().isEmpty ? 'applause' : query.trim();
     final List<Map<String, String>> results = <Map<String, String>>[];
     try {
-           final encoded = Uri.encodeComponent('$q filetype:audio');
-      final uri = Uri.parse(
-        'https://wikimedia.org*',
-      );
-
+      final uri = Uri.https('commons.wikimedia.org', '/w/api.php', {
+        'action': 'query',
+        'generator': 'search',
+        'gsrsearch': '$q filetype:audio',
+        'gsrnamespace': '6',
+        'gsrlimit': '25',
+        'prop': 'imageinfo',
+        'iiprop': 'url',
+        'format': 'json',
+        'origin': '*',
+      });
       final res = await http.get(uri, headers: {'User-Agent': 'HellCreatorOS/1.0'}).timeout(const Duration(seconds: 9));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -200,7 +206,6 @@ class DeckMediaHub {
     }
     return results;
   }
-
 
   static Future<DeckMediaItem?> openMediaPickerSheet(
     BuildContext context, {
@@ -276,7 +281,7 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
   Future<void> _runSearch(String query) async {
     setState(() => _loading = true);
     if (widget.initialType == 'icon') {
-      final list = await DeckMediaHub.searchRealIcons(query.isEmpty ? 'steam' : query);
+      final list = await DeckMediaHub.searchRealIcons(query.isEmpty ? 'gift' : query);
       if (mounted) setState(() { _results = list; _loading = false; });
     } else if (widget.initialType == 'sound') {
       if (query.trim().isEmpty) {
@@ -351,6 +356,28 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
                   ),
                   onSubmitted: _runSearch,
                 ),
+                                const SizedBox(height: 8),
+                SizedBox(
+                  height: 30,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: (isSound
+                            ? ['applause', 'airhorn', 'laugh', 'drum', 'laser', 'explosion', 'bell']
+                            : ['tiktok', 'kofi', 'paypal', 'gift', 'crown', 'fire', 'obs', 'twitch'])
+                        .map((tag) => Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ActionChip(
+                                label: Text(tag.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+                                onPressed: () {
+                                  _searchCtrl.text = tag;
+                                  _runSearch(tag);
+                                },
+                              ),
+                            ))
+                        .toList(),
+                  ),
+                ),
+
                 const SizedBox(height: 10),
                 if (_loading || _downloading)
                   const Expanded(child: Center(child: CircularProgressIndicator()))
