@@ -173,9 +173,11 @@ class DeckMediaHub {
     final q = query.trim().isEmpty ? 'applause' : query.trim();
     final List<Map<String, String>> results = <Map<String, String>>[];
     try {
+           final encoded = Uri.encodeComponent('$q filetype:audio');
       final uri = Uri.parse(
-        'https://wikimedia.org{Uri.encodeComponent('$q filetype:audio')}&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url&format=json&origin=*',
+        'https://wikimedia.org*',
       );
+
       final res = await http.get(uri, headers: {'User-Agent': 'HellCreatorOS/1.0'}).timeout(const Duration(seconds: 9));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
