@@ -192,11 +192,33 @@ class ElgatoKeyInspectorDialog {
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
-                        children: categories.map((cat) {
-                          final sel = cat['id'] == activeCategory;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
+                                             children: categories.map((cat) {
+                        final sel = cat['id'] == activeCategory;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: Text(cat['label'] as String, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                            selected: sel,
+                            selectedColor: const Color(0xFF1E78FF),
+                            onSelected: (_) => setDlg(() {
+                              activeCategory = cat['id'] as String;
+                              final list = cat['actions'] as List<Map<String, String>>;
+                              selectedCmd = list.first['cmd']!;
+                            }),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: selectedCmd,
+                    dropdownColor: const Color(0xFF030612),
+                    decoration: const InputDecoration(labelText: 'Ação da Tecla', isDense: true),
+                    items: currentActions.map((a) => DropdownMenuItem(value: a['cmd'], child: Text(a['name']!, style: const TextStyle(fontSize: 12)))).toList(),
+                    onChanged: (v) => setDlg(() => selectedCmd = v ?? selectedCmd),
+                  ),
+
                     // 4. PARÂMETROS DA AÇÃO (URL / ATALHO PC / SOM / TTS)
                     if (selectedCmd == 'open_url' || selectedCmd == 'pc_hotkey') ...[
                       const SizedBox(height: 8),
