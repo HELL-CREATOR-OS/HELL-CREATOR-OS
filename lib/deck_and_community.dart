@@ -19,6 +19,8 @@ import 'deck_media_search.dart';
 import 'deck_pro_keycaps.dart';
 import 'app_data.dart';
 import 'live_connectors.dart';
+import 'elgato_key_inspector.dart';
+
 
 
 class StreamDeckScreen extends StatefulWidget {
@@ -1068,340 +1070,30 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
       );
     }
   }
-  void _openProKeyEditorModal(int? editIndex) {
+   Future<void> _openProKeyEditorModal(int? editIndex) async {
     final isEditing = editIndex != null;
-    final existing = isEditing ? Map<String, dynamic>.from(_buttons[editIndex]) : <String, dynamic>{};
-
-    final labelCtrl = TextEditingController(text: (existing['label'] ?? '').toString());
-    final ttsCtrl = TextEditingController(text: (existing['ttsText'] ?? '').toString());
-    final descCtrl = TextEditingController(text: (existing['scenePreview'] ?? '').toString());
-    final imgUrlCtrl = TextEditingController(text: existing['imagePath']?.toString().startsWith('http') == true ? existing['imagePath'].toString() : '');
-    final targetUrlCtrl = TextEditingController(text: (existing['targetUrl'] ?? '').toString());
-
-    String selectedCmd = (existing['cmd'] ?? 'scene_game').toString();
-    String selectedIconKey = (existing['iconKey'] ?? 'bolt').toString();
-    String selectedSynthId = (existing['synthId'] ?? 'click').toString();
-    int selectedColor = (existing['colorVal'] as int?) ?? 0xFFF8FAFC;
-    int selectedGlowColor = (existing['glowColor'] as int?) ?? 0xFF22C55E;
-    bool isContinuous = existing['isContinuous'] == true;
-    String? imagePath = existing['imagePath']?.toString();
-    String? soundPath = existing['soundPath']?.toString();
-    bool isRecordingVoice = false;
-
-       const actionsList = <Map<String, String>>[
-      {'cmd': 'open_url', 'name': '🌐 Abrir Plataforma / Site / App (TikTok, Twitch, OBS...)'},
-      {'cmd': 'play_sound_only', 'name': '🔊 Tocar Som / Efeito / Voz TTS'},
-      {'cmd': 'scene_game', 'name': '🎬 Mudar Cena: Jogo / Principal'},
-      {'cmd': 'scene_cam', 'name': '📷 Mudar Cena: Câmara Ecrã Inteiro'},
-      {'cmd': 'scene_brb', 'name': '⏸️ Mudar Cena: Pausa / BRB'},
-      {'cmd': 'toggle_mute', 'name': '🎙️ Silenciar / Ativar Microfone'},
-      {'cmd': 'trigger_overlay', 'name': '✨ Disparar Overlay / Alerta / Patrocinador'},
-      {'cmd': 'pc_hotkey', 'name': '⌨️ Atalho de Teclado / Macro PC (OBS / Streamlabs)'},
-      {'cmd': 'save_clip', 'name': '✂️ Gravar Clipe Vertical 9:16 Agora'},
-      {'cmd': 'counter_inc', 'name': '🔢 Contador ao Vivo (+1 na Tecla)'},
-      {'cmd': 'macro_show', 'name': '⚡ Multi-Ação (Cena + Alerta + Música)'},
-      {'cmd': 'open_episode_recorder', 'name': '🎙️ Abrir Gravador de Episódios & Replay'},
-      {'cmd': 'music_toggle', 'name': '🎵 Música / Rádio Play / Pause'},
-      {'cmd': 'music_next', 'name': '⏭️ Próxima Música / Rádio'},
-      {'cmd': 'spin_wheel', 'name': '🎰 Girar Roleta Interativa 3D'},
-    ];
-
-
-    if (!actionsList.any((a) => a['cmd'] == selectedCmd)) selectedCmd = 'play_sound_only';
-    const palette = <int>[0xFFF8FAFC, 0xFF38BDF8, 0xFF1E78FF, 0xFF22C55E, 0xFFEF4444, 0xFFF59E0B, 0xFFA855F7, 0xFFEC4899];
-
-    showDialog(
+    final res = await ElgatoKeyInspectorDialog.show(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) {
-          final double keyHue = HSVColor.fromColor(Color(selectedColor)).hue;
-          return AlertDialog(
-            backgroundColor: const Color(0xFF060C1F),
-            title: Text(isEditing ? '🎛️ Personalizar Tecla' : '➕ Nova Tecla', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(controller: labelCtrl, decoration: const InputDecoration(labelText: 'Nome da Tecla', isDense: true)),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    value: selectedCmd,
-                    dropdownColor: const Color(0xFF030612),
-                    decoration: const InputDecoration(labelText: 'Ação da Tecla', isDense: true),
-                    items: actionsList.map((a) => DropdownMenuItem(value: a['cmd'], child: Text(a['name']!, style: const TextStyle(fontSize: 12)))).toList(),
-                    onChanged: (v) => setDlg(() => selectedCmd = v ?? 'scene_game'),
-                  ),
-                                    if (selectedCmd == 'open_url' || selectedCmd == 'pc_hotkey') ...[
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: targetUrlCtrl,
-                      decoration: InputDecoration(
-                        labelText: selectedCmd == 'open_url'
-                            ? 'URL da Plataforma / Canal (ex: https://tiktok.com)'
-                            : 'Tecla / Atalho PC (ex: CTRL+SHIFT+M ou F13)',
-                        isDense: true,
-                      ),
-                    ),
-                    if (selectedCmd == 'open_url') ...[
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: const [
-                          {'label': 'TikTok', 'url': 'https://tiktok.com', 'icon': 'tiktok'},
-                          {'label': 'Twitch', 'url': 'https://twitch.tv', 'icon': 'twitch'},
-                          {'label': 'YouTube', 'url': 'https://youtube.com', 'icon': 'youtube'},
-                          {'label': 'Kick', 'url': 'https://kick.com', 'icon': 'kick'},
-                          {'label': 'Discord', 'url': 'https://discord.com', 'icon': 'discord'},
-                          {'label': 'Spotify', 'url': 'https://spotify.com', 'icon': 'spotify'},
-                          {'label': 'Instagram', 'url': 'https://instagram.com', 'icon': 'insta'},
-                        ].map((p) => ActionChip(
-                              label: Text(p['label']!, style: const TextStyle(fontSize: 10.5)),
-                              onPressed: () => setDlg(() {
-                                targetUrlCtrl.text = p['url']!;
-                                selectedIconKey = p['icon']!;
-                                if (labelCtrl.text.trim().isEmpty) labelCtrl.text = p['label']!;
-                              }),
-                            )).toList(),
-                      ),
-                    ],
-                  ],
-
-                  const SizedBox(height: 10),
-                                    const Text('Logos & Teclas Oficiais (Full-Color):', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: DeckProKeycaps.presets.map((preset) {
-                      final sel = selectedIconKey == preset.id && (imagePath == null || imagePath!.isEmpty);
-                      final fallback = (_logoCatalog[preset.id]?['icon'] as IconData?) ?? Icons.bolt_rounded;
-                      return Tooltip(
-                        message: preset.label,
-                        child: InkWell(
-                          onTap: () => setDlg(() {
-                            selectedIconKey = preset.id;
-                            selectedColor = preset.bgColor.value;
-                            imagePath = null;
-                          }),
-                          child: Container(
-                            width: 38,
-                            height: 38,
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [preset.bgColor, preset.bgColor2 ?? preset.bgColor],
-                              ),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: sel ? Colors.white : Colors.white24,
-                                width: sel ? 2.2 : 1.0,
-                              ),
-                            ),
-                            child: DeckProKeycaps.buildBrandVectorGraphic(preset.id, 22, fallbackIcon: fallback),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                                                                  Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () async {
-                            final picked = await DeckMediaHub.openMediaPickerSheet(context, initialType: 'icon');
-                            if (picked != null) {
-                              setDlg(() => imagePath = picked.localPath ?? picked.remoteUrl);
-                            }
-                          },
-                          icon: const Icon(Icons.search_rounded, size: 15),
-                          label: const Text('Logos Online (200k)', style: TextStyle(fontSize: 11)),
-                        ),
-                      ),
-
-
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () async {
-                            final picked = await OnlineMediaRepository.openOnlineLibraryPicker(context, initialTab: 'gifs');
-                            if (picked != null && picked['url'] != null) setDlg(() => imagePath = picked['url']);
-                          },
-                          icon: const Icon(Icons.cloud_download_outlined, size: 15),
-                          label: const Text('Baixar Logo/GIF', style: TextStyle(fontSize: 11)),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: imgUrlCtrl,
-                    decoration: const InputDecoration(labelText: 'Ou cola URL de Logo PNG/GIF da Internet', isDense: true),
-                    onChanged: (v) {
-                      if (v.trim().startsWith('http')) imagePath = v.trim();
-                    },
-                  ),
-                  const Divider(height: 18),
-                  const Text('🔊 Efeito Sonoro Offline (+16 Sons Reais):', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          value: selectedSynthId,
-                          dropdownColor: const Color(0xFF030612),
-                          decoration: const InputDecoration(isDense: true),
-                          items: _offlineSynthCatalog.map((s) => DropdownMenuItem(value: s['id'], child: Text(s['name']!, style: const TextStyle(fontSize: 12)))).toList(),
-                          onChanged: (v) {
-                            if (v != null) {
-                              setDlg(() {
-                                selectedSynthId = v;
-                                soundPath = null;
-                              });
-                              _playDeckAudioOrTts(synthId: v);
-                            }
-                          },
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Ouvir Som',
-                        icon: const Icon(Icons.play_circle_fill_rounded, color: Colors.greenAccent, size: 28),
-                        onPressed: () => _playDeckAudioOrTts(audioPath: soundPath, synthId: selectedSynthId),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                                            ElevatedButton.icon(
-                        onPressed: () async {
-                          final picked = await DeckMediaHub.openMediaPickerSheet(
-                            context,
-                            initialType: 'sound',
-                            previewPlayer: _deckAudioPlayer,
-                          );
-                          if (picked != null) {
-                            setDlg(() => soundPath = picked.localPath ?? picked.remoteUrl);
-                          }
-                        },
-                        icon: const Icon(Icons.library_music_rounded, size: 15),
-                        label: const Text('Sons Estúdio & Memes', style: TextStyle(fontSize: 11)),
-                      ),
-
-                      ElevatedButton.icon(
-                        onPressed: () async {
-                          if (!isRecordingVoice) {
-                            if (await _deckRecorder.hasPermission()) {
-                              final dir = await getApplicationDocumentsDirectory();
-                              await _deckRecorder.start(const RecordConfig(), path: '${dir.path}/deck_voice_${DateTime.now().millisecondsSinceEpoch}.m4a');
-                              setDlg(() => isRecordingVoice = true);
-                            }
-                          } else {
-                            final saved = await _deckRecorder.stop();
-                            setDlg(() {
-                              isRecordingVoice = false;
-                              if (saved != null) soundPath = saved;
-                            });
-                          }
-                        },
-                        icon: Icon(isRecordingVoice ? Icons.stop : Icons.mic, size: 15),
-                        label: Text(isRecordingVoice ? 'Parar' : 'Gravar Voz', style: const TextStyle(fontSize: 11)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Descrição na Pré-visualização', isDense: true)),
-                  const SizedBox(height: 8),
-                  TextField(controller: ttsCtrl, decoration: const InputDecoration(labelText: '🗣️ Frase Falada pela Voz TTS (Opcional)', isDense: true)),
-                  const SizedBox(height: 10),
-                  const Text('Cor Individual desta Tecla:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    children: palette.map((c) => GestureDetector(
-                          onTap: () => setDlg(() => selectedColor = c),
-                          child: CircleAvatar(
-                            radius: 12,
-                            backgroundColor: Color(c),
-                            child: selectedColor == c ? Icon(Icons.check, size: 14, color: c == 0xFFF8FAFC ? Colors.black : Colors.white) : null,
-                          ),
-                        )).toList(),
-                  ),
-                  Slider(
-                    value: keyHue,
-                    min: 0.0,
-                    max: 360.0,
-                    activeColor: HSVColor.fromAHSV(1.0, keyHue, 0.90, 1.0).toColor(),
-                    onChanged: (h) {
-                      setDlg(() => selectedColor = HSVColor.fromAHSV(1.0, h, 0.90, 1.0).toColor().value);
-                    },
-                  ),
-                  SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Manter Luz Acesa Enquanto Ativa', style: TextStyle(fontSize: 11.5)),
-                    value: isContinuous,
-                    onChanged: (v) => setDlg(() => isContinuous = v),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              if (isEditing)
-                TextButton(
-                  onPressed: () {
-                    setState(() => _buttons.removeAt(editIndex));
-                    _saveDeckPrefs();
-                    Navigator.pop(ctx);
-                  },
-                  child: const Text('Remover', style: TextStyle(color: Colors.redAccent)),
-                ),
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-              ElevatedButton(
-                onPressed: () {
-                  final isScene = selectedCmd.startsWith('scene_');
-                  final newKey = <String, dynamic>{
-                    'label': labelCtrl.text.trim().isEmpty ? 'Tecla Pro' : labelCtrl.text.trim(),
-                    'cmd': selectedCmd,
-                    'targetUrl': targetUrlCtrl.text.trim(),
-                    'val': 'true',
-                    'counterVal': existing['counterVal'] ?? 0,
-                    'iconKey': selectedIconKey,
-                    'synthId': selectedSynthId,
-                    'colorVal': selectedColor,
-                    'glowColor': selectedGlowColor,
-                    'isContinuous': isContinuous || isScene,
-                    'sceneGroup': isScene,
-                    'imagePath': imagePath,
-                    'soundPath': soundPath,
-                    'ttsText': ttsCtrl.text.trim(),
-                    'scenePreview': descCtrl.text.trim().isEmpty ? 'Ação "${labelCtrl.text.trim()}" ativada!' : descCtrl.text.trim(),
-                  };
-                  setState(() {
-                    if (isEditing) {
-                      _buttons[editIndex] = newKey;
-                    } else {
-                      _buttons.add(newKey);
-                    }
-                    _useGlobalKeyColor = false;
-                  });
-                  _saveDeckPrefs();
-                  Navigator.pop(ctx);
-                },
-                child: const Text('Guardar'),
-              ),
-            ],
-          );
-        },
-      ),
+      existing: isEditing ? _buttons[editIndex] : null,
+      deckAudioPlayer: _deckAudioPlayer,
+      deckRecorder: _deckRecorder,
+      logoCatalog: _logoCatalog,
+      offlineSynthCatalog: _offlineSynthCatalog,
+      onPreviewAudio: _playDeckAudioOrTts,
     );
+    if (res == null || !mounted) return;
+    setState(() {
+      if (res['__delete'] == true && isEditing) {
+        _buttons.removeAt(editIndex);
+      } else if (isEditing) {
+        _buttons[editIndex] = res;
+        _useGlobalKeyColor = false;
+      } else {
+        _buttons.add(res);
+        _useGlobalKeyColor = false;
+      }
+    });
+    _saveDeckPrefs();
   }
 
   ({Color color, double intensity}) _computeProKeyLighting(int index, Color baseAccent, int effectiveCols, int effectiveRows) {
