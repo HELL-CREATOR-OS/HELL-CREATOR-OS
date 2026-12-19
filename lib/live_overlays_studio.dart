@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'live_connectors.dart';
+import 'dart:io';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 
 class LiveSupporter {
   final String name;
@@ -370,6 +373,78 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
   ];
 
   String _selectedCinematicTheme = 'mvp_throne';
+  final TextEditingController _overlaySearchCtrl = TextEditingController();
+  bool _searchingOverlays = false;
+  List<Map<String, String>> _onlineOverlayResults = <Map<String, String>>[];
+  List<Map<String, String>> _savedOfflineOverlays = <Map<String, String>>[];
+
+  Future<void> _searchOnlineOverlays(String query) async {
+    final q = query.trim().isEmpty ? 'neon frame' : query.trim();
+    setState(() => _searchingOverlays = true);
+    try {
+      final encoded = Uri.encodeComponent('$q filetype:bitmap|drawing');
+      final uri = Uri.parse(
+        'https://wikimedia.org|size&iiurlwidth=480&format=json&origin=*',
+      );
+      final res = await http.get(uri, headers: {'User-Agent': 'HellCreatorOS/1.0'}).timeout(const Duration(seconds: 8));
+      final List<Map<String, String>> found = [];
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        final pages = data['query']?['pages'] as Map<String, dynamic>?;
+        if (pages != null) {
+          for (final entry in pages.values) {
+            final info = (entry['imageinfo'] as List?)?.first;
+            final thumb = info?['thumburl']?.toString() ?? info?['url']?.toString() ?? '';
+            final title = entry['title']?.toString().replaceFirst('File:', '') ?? 'Overlay HD';
+            if (thumb.isNotEmpty) {
+              found.add({'title': title, 'url': thumb});
+            }
+          }
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _onlineOverlayResults = found;
+          _searchingOverlays = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _searchingOverlays = false);
+    }
+  }
+
+  Future<void> _downloadAndPreviewOverlay(Map<String, String> item) async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final ovDir = Directory('${dir.path}/hell_overlays_cache');
+      if (!await ovDir.exists()) await ovDir.create(recursive: true);
+      final file = File('${ovDir.path}/ov_${DateTime.now().millisecondsSinceEpoch}.png');
+      final res = await http.get(Uri.parse(item['url']!)).timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) {
+        await file.writeAsBytes(res.bodyBytes);
+        setState(() {
+          _savedOfflineOverlays.insert(0, {'title': item['title']!, 'path': file.path, 'url': item['url']!});
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('✅ Overlay "${item['title']}" baixado e pronto a usar!')),
+          );
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _clearOverlayCache() async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final ovDir = Directory('${dir.path}/hell_overlays_cache');
+      if (await ovDir.exists()) await ovDir.delete(recursive: true);
+      setState(() => _savedOfflineOverlays.clear());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🗑️ Cache de overlays limpa com sucesso!')));
+      }
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -599,6 +674,107 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
               ),
             ],
           ),
+              // 6. Biblioteca Online Pesquisável de Overlays 3D & HD
+              _buildOverlayCard(
+                id: 'online_library',
+                title: '🌐 Biblioteca Online de Overlays 3D & HD (Pesquisar & Baixar)',
+                subtitle: 'Pesquisa molduras, coroas, alertas transparentes e stickers HD',
+                preview: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _overlaySearchCtrl,
+                            decoration: const InputDecoration(hintText: 'Ex: neon frame, crown, fire, confetti...', isDense: true),
+                            onSubmitted: _searchOnlineOverlays,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          onPressed: _searchingOverlays ? null : () => _searchOnlineOverlays(_overlaySearchCtrl.text),
+                          icon: const Icon(Icons.search_rounded, size: 16),
+                          label: const Text('Pesquisar', style: TextStyle(fontSize: 11.5)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: ['Neon Frame', 'Gold Crown', 'Fire Flame', 'Confetti', 'Cyberpunk', 'Heart'].map((tag) => ActionChip(
+                            label: Text(tag, style: const TextStyle(fontSize: 10.5)),
+                            onPressed: () {
+                              _overlaySearchCtrl.text = tag;
+                              _searchOnlineOverlays(tag);
+                            },
+                          )).toList(),
+                    ),
+                    if (_searchingOverlays)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_onlineOverlayResults.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 130,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _onlineOverlayResults.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          itemBuilder: (_, i) {
+                            final item = _onlineOverlayResults[i];
+                            return Container(
+                              width: 115,
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF060C1F),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.35)),
+                              ),
+                              child: Column(
+                                children: [
+                                  Expanded(
+                                    child: Image.network(item['url']!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image)),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(item['title']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9.5)),
+                                  const SizedBox(height: 4),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    height: 24,
+                                    child: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(padding: EdgeInsets.zero),
+                                      onPressed: () => _downloadAndPreviewOverlay(item),
+                                      child: const Text('Baixar', style: TextStyle(fontSize: 10)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                    if (_savedOfflineOverlays.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('📦 Baixados no Dispositivo (${_savedOfflineOverlays.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF22C55E))),
+                          TextButton.icon(
+                            onPressed: _clearOverlayCache,
+                            icon: const Icon(Icons.delete_outline, size: 14, color: Colors.redAccent),
+                            label: const Text('Limpar Cache', style: TextStyle(fontSize: 10.5, color: Colors.redAccent)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
 
           // Sobreposição Cinematográfica em Ecrã Cheio (MVP / Novo Seguidor / Patrocinador)
           if (_activeBannerType != null)
