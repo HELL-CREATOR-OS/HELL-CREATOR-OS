@@ -23,9 +23,6 @@ import 'music_and_social.dart';
 import 'actions_studio.dart';
 import 'live_connectors.dart';
 import 'user_profile_screen.dart';
-import 'visual_banners_studio.dart';
-
-
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1149,27 +1146,15 @@ class _MainShellState extends State<MainShell> {
         onSpeakVoice: (txt) => _speakRealVoice(txt),
         onStateChanged: () => setState(() {}),
       ),
-      Column(children: <Widget>[
-        Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: HellOfficialMenuBanner(menuId: 'voice_tts', currentUser: widget.user)),
+            Column(children: <Widget>[
         Expanded(child: HellChatAndTtsLiveScreen(currentUser: widget.user)),
       ]),
       Column(children: <Widget>[
-        Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: HellOfficialMenuBanner(menuId: 'music', currentUser: widget.user)),
         Expanded(child: MusicBackgroundScreen(bgPlayer: bgMusicPlayer)),
       ]),
-      Column(children: <Widget>[
-        Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 0), child: HellOfficialMenuBanner(menuId: 'content_factory', currentUser: widget.user)),
-        const Expanded(child: ContentFactoryScreen()),
-      ]),
-      ListView(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-        children: <Widget>[
-          HellGovernanceAndDevPanel(currentUser: widget.user, onStateChanged: () => setState(() {})),
-          HellSeasonalAppIconStudio(currentUser: widget.user),
-          const SizedBox(height: 12),
-          SizedBox(height: 820, child: _buildSettingsTab()),
-        ],
-      ),
+      const ContentFactoryScreen(),
+      _buildSettingsTab(),
+
       const HellInfoHubScreen(),
     ];
 
