@@ -2469,7 +2469,7 @@ class HellInfoHubScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Column(
         children: [
           Container(
@@ -2487,16 +2487,58 @@ class HellInfoHubScreen extends StatelessWidget {
               ),
               labelColor: Colors.white,
               unselectedLabelColor: Colors.white60,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5),
+              labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11),
               tabs: const [
-                Tab(text: '📖 Guia Rápido & OBS'),
-                Tab(text: '🛡️ Termos & Privacidade'),
+                Tab(text: '🔥 Quem Somos'),
+                Tab(text: '📖 Guia OBS'),
+                Tab(text: '🛡️ Privacidade'),
               ],
             ),
           ),
           Expanded(
             child: TabBarView(
               children: [
+                ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: _neonBox(),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.bolt_rounded, color: Color(0xFF38BDF8), size: 24),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'MANIFESTO OFICIAL · FAMÍLIA HELL CREATORS',
+                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF38BDF8)),
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: 14),
+                          Text(
+                            'Surgimos para atender toda a gente — desde o criador mais equipado ao menos equipado, do streamer já experiente a quem está a dar os primeiros passos hoje.',
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white, height: 1.45),
+                          ),
+                          SizedBox(height: 12),
+                          Text(
+                            'Acreditamos que todos merecem ferramentas profissionais para fazer uma live de alta qualidade sem barreiras, sem planos pagos obrigatórios e sem contratempos.',
+                            style: TextStyle(fontSize: 12.5, color: Colors.white70, height: 1.45),
+                          ),
+                          SizedBox(height: 12),
+                          Text(
+                            'Queremos construir uma comunidade verdadeira onde ninguém se sinta mais ou menos que ninguém — aqui somos todos iguais. Não és tratado como apenas mais um número: fazes parte do nosso projeto e da nossa família HELL CREATORS.\n\nObrigado por estares connosco e por seres mais um HELL!',
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF38BDF8), height: 1.45),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
                 ListView(
                   padding: const EdgeInsets.all(14),
                   children: [
@@ -2508,11 +2550,11 @@ class HellInfoHubScreen extends StatelessWidget {
                         children: [
                           Text('COMO LIGAR AO OBS, TIKTOK LIVE STUDIO & STREAMLABS', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF38BDF8))),
                           SizedBox(height: 12),
-                          Text('1. Liga as tuas Plataformas: Ativa TikTok, Twitch, YouTube ou Kick no topo do Centro de Comando para receberes presentes, likes e chat em tempo real.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
+                          Text('1. Liga as tuas Plataformas: Ativa TikTok, Twitch, YouTube ou Kick no topo do Centro de Comando para receberes chat e eventos em tempo real.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
                           SizedBox(height: 8),
-                          Text('2. Copia o Link Browser Source: Entra em Overlays Studio, copia o link local (http://IP:8080/overlay) e cola-o como Fonte de Navegador (Browser Source) transparente no OBS Studio, TikTok LIVE Studio ou Streamlabs.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
+                          Text('2. Copia o Link Browser Source: Entra em Overlays Studio, copia o link local (http://IP:8765/overlay) e cola-o como Fonte de Navegador transparente no OBS Studio, TikTok LIVE Studio ou Streamlabs.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
                           SizedBox(height: 8),
-                          Text('3. Controla Tudo pelo Stream Deck HELL: Configura teclas estilo Elgato para abrir plataformas, disparar sons, voz TTS, cenas ou patrocinadores com 1 toque.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
+                          Text('3. Clipes & Stream Deck: Usa o Stream Deck HELL para disparar sons, voz TTS, patrocinadores ou gravar clipes (-30s antes do clique até parar).', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
                         ],
                       ),
                     ),
@@ -2529,11 +2571,11 @@ class HellInfoHubScreen extends StatelessWidget {
                         children: [
                           Text('TERMOS DE USO, PRIVACIDADE (RGPD) & RESPONSABILIDADE', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF10B981))),
                           SizedBox(height: 12),
-                          Text('• Acesso Gratuito: O HELL CREATOR OS é um cérebro de apoio e controlo de transmissões em tempo real, gratuito para criadores de conteúdo.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
+                          Text('• Acesso Gratuito & Ilimitado: O HELL CREATOR OS é gratuito para toda a comunidade.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
                           SizedBox(height: 8),
-                          Text('• Proteção de Dados & Armazenamento Local: Todos os perfis, teclas, sons baixados e links pessoais ficam guardados exclusivamente no dispositivo do utilizador. Não vendemos nem partilhamos dados pessoais com terceiros.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
+                          Text('• Armazenamento 100% Local: Todos os perfis, teclas, gravações e links ficam guardados apenas no teu aparelho.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
                           SizedBox(height: 8),
-                          Text('• Apoios & Doações Externas (Ko-fi, PayPal, MB WAY, Revolut, PIX): O HELL CREATOR OS não processa transações financeiras nem cobra comissões. A exibição pública de qualquer link ou contacto de apoio na transmissão é opcional (Privado por defeito) e da exclusiva responsabilidade do criador.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
+                          Text('• Apoios Externos (Ko-fi, PayPal, MB WAY, Revolut, PIX): O HELL CREATOR OS não processa transações nem cobra comissões. A exibição pública na live é opcional (Privado por defeito) e da exclusiva responsabilidade do criador.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
                         ],
                       ),
                     ),
