@@ -1099,7 +1099,6 @@ final List<String> avatarHistory = List<String>.from(
                     ),
                   
                     ),
-                  ],
                 ),
               ),
             ),
