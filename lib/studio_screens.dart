@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1084,14 +1085,12 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
                   ),
                   onPressed: _openAddRemoveWindowsDialog,
                   icon: const Icon(Icons.add_box_rounded, size: 15, color: Color(0xFF38BDF8)),
-                  label: const Text('+ Janelas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+                     label: const Text('+ Janelas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
+           ),
+       ],
+     ),
+   ],
+ ),
 
   void _openChatCustomizationDialog() {
     final bgColors = [
