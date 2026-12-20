@@ -592,12 +592,10 @@ class _ChatTtsRepositoryScreenState extends State<ChatTtsRepositoryScreen> {
                 subtitle: Text(v['desc'], style: const TextStyle(fontSize: 11.5, color: Colors.white70)),
                 trailing: IconButton(
                   icon: const Icon(Icons.play_circle_fill_rounded, color: Colors.greenAccent, size: 28),
-                  onPressed: () => _selectAndTestVoice(v),
+                                  onPressed: () => _selectAndTestVoice(v),
                 ),
               ),
             )),
-          ),
-        ),
       ],
     );
   }
