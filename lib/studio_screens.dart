@@ -1068,32 +1068,6 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
           ),
           const SizedBox(height: 7),
           // Linha 2: Estado Ao Vivo + Adicionar Janelas + Silenciar Tudo
-          Row(
-            children: [
-              InkWell(
-                onTap: _openEngineIpDialog,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedBuilder(
-                      animation: _pulseAnimCtrl,
-                      builder: (_, __) => Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: (serverOnline ? Colors.greenAccent : Colors.amberAccent).withOpacity(0.45 + (_pulseAnimCtrl.value * 0.55)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'AUDIÊNCIA: $realTotalViewers · ${serverOnline ? "SYNC" : "IP"}',
-                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF38BDF8)),
-                    ),
-                  ],
-                ),
-              ),
               const Spacer(),
               if (_expandedInlineWidget != null)
                 TextButton.icon(
@@ -1112,18 +1086,6 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
                   icon: const Icon(Icons.add_box_rounded, size: 15, color: Color(0xFF38BDF8)),
                   label: const Text('+ Janelas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
                 ),
-              const SizedBox(width: 6),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _panicMuted ? Colors.redAccent : const Color(0xFFB91C1C),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-                ),
-                onPressed: _togglePanicMute,
-                icon: Icon(_panicMuted ? Icons.volume_off_rounded : Icons.notifications_off_rounded, size: 15),
-                label: Text(_panicMuted ? 'SILENCIADO' : 'SILENCIAR', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900)),
-              ),
             ],
           ),
         ],
@@ -2310,152 +2272,178 @@ class ContentFactoryScreen extends StatefulWidget {
 
 class _ContentFactoryScreenState extends State<ContentFactoryScreen> {
   String _selectedAspect = '9:16';
-  String _selectedFilter = 'HDR Cyber';
-  double _playheadPos = 0.35;
-  double _trimStart = 0.10;
-  double _trimEnd = 0.90;
-  bool _autoCaptions = true;
-  Timer? _expiryTicker;
-  final TextEditingController _overlayTextCtrl = TextEditingController(text: 'CLUTCH ÉPICO AO VIVO! 🔥');
-
-  final List<Map<String, dynamic>> _capturedClips = <Map<String, dynamic>>[
-    {'id': 'c1', 'title': 'Clipe Auto #1 · Pico de Chat', 'duration': '00:28', 'expiresAt': DateTime.now().add(const Duration(hours: 23, minutes: 42)), 'savedForever': false},
-    {'id': 'c2', 'title': 'Clipe Manual #2 · Vitória Final', 'duration': '00:45', 'expiresAt': DateTime.now().add(const Duration(hours: 18, minutes: 15)), 'savedForever': false},
-  ];
+  final TextEditingController _overlayTextCtrl = TextEditingController(text: 'MELHOR MOMENTO DA LIVE 🔥');
+  Timer? _syncTimer;
 
   @override
   void initState() {
     super.initState();
-    _purgeExpiredClips();
-    _expiryTicker = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() => _purgeExpiredClips());
+    _syncTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
     });
-  }
-
-  void _purgeExpiredClips() {
-    final now = DateTime.now();
-    _capturedClips.removeWhere((c) => c['savedForever'] != true && (c['expiresAt'] as DateTime).isBefore(now));
-  }
-
-  String _remaining24hLabel(Map<String, dynamic> clip) {
-    if (clip['savedForever'] == true) return 'Guardado na Galeria ✓';
-    final diff = (clip['expiresAt'] as DateTime).difference(DateTime.now());
-    if (diff.isNegative) return 'Expirado';
-    return 'Expira em ${diff.inHours}h ${(diff.inMinutes % 60)}m';
   }
 
   @override
   void dispose() {
-    _expiryTicker?.cancel();
+    _syncTimer?.cancel();
     _overlayTextCtrl.dispose();
     super.dispose();
   }
 
+  void _toggleClipRecording() {
+    final isRec = LocalObsServer.clipState['isRecording'] == true;
+    setState(() {
+      if (!isRec) {
+        LocalObsServer.clipState['isRecording'] = true;
+        LocalObsServer.clipState['startedAt'] = DateTime.now().millisecondsSinceEpoch;
+      } else {
+        final startMs = (LocalObsServer.clipState['startedAt'] as int?) ?? DateTime.now().millisecondsSinceEpoch;
+        final durSec = 30 + ((DateTime.now().millisecondsSinceEpoch - startMs) ~/ 1000);
+        LocalObsServer.clipState['isRecording'] = false;
+        LocalObsServer.clipState['startedAt'] = 0;
+        LocalObsServer.recordedClips.insert(0, {
+          'id': 'clip_${DateTime.now().millisecondsSinceEpoch}',
+          'title': _overlayTextCtrl.text.trim().isEmpty
+              ? 'Clipe Live (-30s + ${durSec - 30}s)'
+              : '${_overlayTextCtrl.text.trim()} (-30s + ${durSec - 30}s)',
+          'duration': '${(durSec ~/ 60).toString().padLeft(2, '0')}:${(durSec % 60).toString().padLeft(2, '0')}',
+          'aspect': _selectedAspect,
+          'source': 'OBS / Streamlabs / TikTok Studio',
+        });
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isRec = LocalObsServer.clipState['isRecording'] == true;
+    final startMs = (LocalObsServer.clipState['startedAt'] as int?) ?? 0;
+    final elapsedSec = isRec && startMs > 0 ? 30 + ((DateTime.now().millisecondsSinceEpoch - startMs) ~/ 1000) : 30;
+    final clips = LocalObsServer.recordedClips;
+
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: _neonBox(),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('🎬 ESTÚDIO DE EDIÇÃO · CAPCUT PRO', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF38BDF8))),
-                  Chip(label: Text('Proporção $_selectedAspect', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900)), backgroundColor: const Color(0xFF1E78FF)),
+                  const Text('🎬 GRAVADOR DE CLIPES · -30s ATÉ PARAR', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF38BDF8))),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isRec ? Colors.redAccent.withOpacity(0.25) : const Color(0xFF1E78FF).withOpacity(0.25),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: isRec ? Colors.redAccent : const Color(0xFF38BDF8)),
+                    ),
+                    child: Text(isRec ? '🔴 A GRAVAR (${elapsedSec}s)' : 'PRÉ-BUFFER 30s PRONTO', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white)),
+                  ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Container(
-                height: 150,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFF0F296E), Color(0xFF04091A), Color(0xFF4C1D95)]),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF38BDF8), width: 1.5),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.play_circle_filled_rounded, size: 44, color: Colors.white),
-                    const SizedBox(height: 6),
-                    Text(_overlayTextCtrl.text, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.amberAccent)),
-                    if (_autoCaptions) const Text('[Legendas IA PT-PT Ativas]', style: TextStyle(fontSize: 10.5, color: Color(0xFF7DD3FC))),
-                  ],
-                ),
+              const SizedBox(height: 10),
+              const Text(
+                'Captura automaticamente os 30 segundos anteriores ao toque e continua a gravar no OBS Studio, Streamlabs ou TikTok LIVE Studio até tocares novamente para parar.',
+                style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.35),
               ),
-              Slider(value: _playheadPos, activeColor: Colors.white, onChanged: (v) => setState(() => _playheadPos = v)),
-              RangeSlider(
-                values: RangeValues(_trimStart, _trimEnd),
-                activeColor: const Color(0xFFF43F5E),
-                onChanged: (r) => setState(() {
-                  _trimStart = r.start;
-                  _trimEnd = r.end;
-                }),
+              const SizedBox(height: 12),
+              Row(
+                children: ['9:16', '16:9', '1:1'].map((fmt) {
+                  final sel = _selectedAspect == fmt;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(fmt == '9:16' ? '9:16 TikTok/Reels' : (fmt == '16:9' ? '16:9 YouTube' : '1:1 Feed'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      selected: sel,
+                      selectedColor: const Color(0xFF1E78FF),
+                      onSelected: (_) => setState(() => _selectedAspect = fmt),
+                    ),
+                  );
+                }).toList(),
               ),
-              Wrap(
-                spacing: 6,
-                children: <String>['9:16', '16:9', '1:1']
-                    .map((ratio) => ChoiceChip(
-                          label: Text(ratio),
-                          selected: _selectedAspect == ratio,
-                          onSelected: (_) => setState(() => _selectedAspect = ratio),
-                        ))
-                    .toList(),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               TextField(
                 controller: _overlayTextCtrl,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'Texto / Título no Vídeo', isDense: true, border: OutlineInputBorder()),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                decoration: const InputDecoration(
+                  labelText: 'Título / Legenda do Clipe',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text('Legendas Automáticas IA', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                value: _autoCaptions,
-                onChanged: (v) => setState(() => _autoCaptions = v),
-              ),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E78FF)),
-                onPressed: () {
-                  setState(() {
-                    _capturedClips.insert(0, {
-                      'id': 'c_${DateTime.now().millisecondsSinceEpoch}',
-                      'title': 'Clipe Novo · ${_overlayTextCtrl.text}',
-                      'duration': '00:30',
-                      'expiresAt': DateTime.now().add(const Duration(hours: 24)),
-                      'savedForever': false,
-                    });
-                  });
-                },
-                icon: const Icon(Icons.fiber_manual_record, color: Colors.redAccent, size: 16),
-                label: const Text('Capturar Momento (Expira 24h)'),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isRec ? Colors.redAccent : const Color(0xFF1E78FF),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  onPressed: _toggleClipRecording,
+                  icon: Icon(isRec ? Icons.stop_circle_rounded : Icons.fiber_manual_record_rounded),
+                  label: Text(
+                    isRec ? 'PARAR E GUARDAR CLIPE (${elapsedSec}s)' : 'CLIPAR AGORA (-30s ANTES + CONTÍNUO)',
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                  ),
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        HellCockpitWindow(
-          title: 'CLIPES CAPTADOS (EXPIRAÇÃO 24H)',
-          icon: Icons.auto_delete_outlined,
-          accent: const Color(0xFFF43F5E),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: _neonBox(),
           child: Column(
-            children: _capturedClips.map((clip) {
-              final saved = clip['savedForever'] == true;
-              return ListTile(
-                dense: true,
-                title: Text(clip['title'].toString()),
-                subtitle: Text('${clip['duration']} · ${_remaining24hLabel(clip)}'),
-                trailing: TextButton(
-                  onPressed: () => setState(() => clip['savedForever'] = true),
-                  child: Text(saved ? 'Guardado ✓' : 'Manter'),
-                ),
-              );
-            }).toList(),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('📂 CLIPES GRAVADOS NESTA SESSÃO (${clips.length})', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF38BDF8))),
+              const SizedBox(height: 10),
+              if (clips.isEmpty)
+                const Text(
+                  'Nenhum clipe gravado ainda nesta sessão. Usa a tecla "Gravar Clipe" no Stream Deck HELL ou o botão acima durante a live.',
+                  style: TextStyle(fontSize: 11.5, color: Colors.white54, height: 1.4),
+                )
+              else
+                ...clips.map((c) => Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF04091A),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.movie_creation_rounded, color: Color(0xFF38BDF8)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(c['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                                Text('Duração: ${c['duration']} · ${c['source']}', style: const TextStyle(fontSize: 10.5, color: Colors.white60)),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Copiar Detalhes / Partilhar',
+                            icon: const Icon(Icons.share_rounded, color: Colors.greenAccent, size: 20),
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(text: '${c['title']} (${c['duration']}) · Gravado com HELL CREATOR OS'));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('✅ Detalhes do clipe copiados para partilhar no TikTok / Shorts / Reels!')),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    )),
+            ],
           ),
         ),
       ],
