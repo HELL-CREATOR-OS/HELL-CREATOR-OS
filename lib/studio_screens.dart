@@ -2463,329 +2463,78 @@ class _ContentFactoryScreenState extends State<ContentFactoryScreen> {
   }
 }
 
-class SmartBrainScreen extends StatefulWidget {
-  const SmartBrainScreen({super.key});
-
-  @override
-  State<SmartBrainScreen> createState() => _SmartBrainScreenState();
-}
-
-class _SmartBrainScreenState extends State<SmartBrainScreen> {
-  final TextEditingController _promptCtrl = TextEditingController();
-  final List<Map<String, String>> _insights = <Map<String, String>>[
-    {'tag': 'MELHOR HORÁRIO DETETADO', 'msg': 'Entre as 21h15 e as 23h45 a tua retenção sobe +41% em Portugal e Brasil.'},
-    {'tag': 'AÇÃO RECOMENDADA AGORA', 'msg': 'Lança uma votação rápida (1a / 1b / 1c) nos primeiros 8 minutos para duplicar os comentários.'},
-  ];
-
-  @override
-  void dispose() {
-    _promptCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        HellCockpitWindow(
-          title: 'GESTÃO IA EM TEMPO REAL · ESTRATÉGIA & RESULTADOS',
-          icon: Icons.psychology_rounded,
-          accent: const Color(0xFF8B5CF6),
-          badge: 'ANÁLISE ATIVA',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ..._insights.map((item) => Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: const Color(0xFF04091A), borderRadius: BorderRadius.circular(12)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(item['tag'] ?? '', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
-                        Text(item['msg'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.white)),
-                      ],
-                    ),
-                  )),
-              Row(
-                children: [
-                  Expanded(child: TextField(controller: _promptCtrl, decoration: const InputDecoration(hintText: 'Pedir estratégia IA...', isDense: true))),
-                  IconButton(
-                    icon: const Icon(Icons.send_rounded, color: Color(0xFF38BDF8)),
-                    onPressed: () {
-                      final q = _promptCtrl.text.trim();
-                      if (q.isEmpty) return;
-                      setState(() {
-                        _insights.insert(0, {'tag': 'ESTRATÉGIA IA', 'msg': 'Para "$q": usa meta visível + votação 1a/1b/1c + clipes 9:16.'});
-                        _promptCtrl.clear();
-                      });
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class GrowthAnalyticsScreen extends StatelessWidget {
-  const GrowthAnalyticsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _neonBox(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('📈 Evolução de Audiência', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF38BDF8))),
-          const SizedBox(height: 16),
-          Expanded(
-            child: LineChart(
-              LineChartData(
-                gridData: const FlGridData(show: false),
-                titlesData: const FlTitlesData(show: false),
-                lineBarsData: [
-                  LineChartBarData(
-                    isCurved: true,
-                    color: const Color(0xFF38BDF8),
-                    barWidth: 3.5,
-                    spots: const <FlSpot>[FlSpot(1, 120), FlSpot(2, 240), FlSpot(3, 420), FlSpot(4, 645)],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class CreatorBusinessScreen extends StatefulWidget {
-  final bool isOwner;
-  const CreatorBusinessScreen({super.key, this.isOwner = false});
-
-  @override
-  State<CreatorBusinessScreen> createState() => _CreatorBusinessScreenState();
-}
-
-class _CreatorBusinessScreenState extends State<CreatorBusinessScreen> {
-  final List<Map<String, dynamic>> _transactions = <Map<String, dynamic>>[
-    {'desc': 'Presentes & Apoios Diretos', 'amount': 145.50, 'type': 'Receita'},
-    {'desc': 'Parceria Patrocinador Gaming', 'amount': 250.00, 'type': 'Receita'},
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: _neonBox(),
-      child: ListView(
-        children: [
-          const Text('💰 Finanças do Criador', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF38BDF8))),
-          ..._transactions.map((t) => ListTile(
-                dense: true,
-                title: Text(t['desc']),
-                trailing: Text('+${(t['amount'] as num).toStringAsFixed(2)} €', style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold)),
-              )),
-        ],
-      ),
-    );
-  }
-}
-
-class HellInfoHubScreen extends StatefulWidget {
+class HellInfoHubScreen extends StatelessWidget {
   const HellInfoHubScreen({super.key});
 
   @override
-  State<HellInfoHubScreen> createState() => _HellInfoHubScreenState();
-}
-
-class _HellInfoHubScreenState extends State<HellInfoHubScreen> {
-  final TextEditingController _botNameCtrl = TextEditingController();
-  final TextEditingController _wakePhraseCtrl = TextEditingController();
-  final TextEditingController _chatCtrl = TextEditingController();
-  final List<Map<String, String>> _aiConversation = <Map<String, String>>[
-    {'role': 'ai', 'text': 'Olá! Sou o teu Amigo HELL IA. Personaliza o meu nome, skin e cor de robô (com o H no peito esquerdo), ativa o botão flutuante ou chama-me por voz!'},
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _botNameCtrl.text = HellVirtualFriendController.botName.value;
-    _wakePhraseCtrl.text = HellVirtualFriendController.wakePhrase.value;
-  }
-
-  @override
-  void dispose() {
-    _botNameCtrl.dispose();
-    _wakePhraseCtrl.dispose();
-    _chatCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final skins = <Map<String, String>>[
-      {'id': 'cyber_guardian', 'name': 'Cyber Guardian'},
-      {'id': 'aero_orb', 'name': 'Aero Orb'},
-      {'id': 'mecha_titan', 'name': 'Mecha Titan'},
-      {'id': 'classic_bot', 'name': 'Bot Clássico'},
-    ];
-    final colors = <Color>[const Color(0xFF38BDF8), const Color(0xFF10B981), const Color(0xFFA855F7), const Color(0xFFF59E0B), const Color(0xFFF43F5E)];
-
     return DefaultTabController(
-      length: 3,
+      length: 2,
       child: Column(
         children: [
-          const TabBar(
-            indicatorColor: Color(0xFF38BDF8),
-            labelColor: Color(0xFF38BDF8),
-            tabs: [Tab(text: '🤖 Amigo HELL IA'), Tab(text: '🎨 Skin & Voz IA'), Tab(text: '📄 Documentos Oficiais')],
+          Container(
+            margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: const Color(0xFF08122E),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45)),
+            ),
+            child: TabBar(
+              indicator: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF1E78FF), Color(0xFF38BDF8)]),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white60,
+              labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5),
+              tabs: const [
+                Tab(text: '📖 Guia Rápido & OBS'),
+                Tab(text: '🛡️ Termos & Privacidade'),
+              ],
+            ),
           ),
           Expanded(
             child: TabBarView(
               children: [
                 ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: _neonBox(),
-                      child: Column(
-                        children: [
-                          HellFriendRobotAvatar(
-                            skinId: HellVirtualFriendController.skinId.value,
-                            primaryColor: HellVirtualFriendController.primaryColor.value,
-                            eyeColor: HellVirtualFriendController.eyeColor.value,
-                            size: 84,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(HellVirtualFriendController.botName.value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF38BDF8))),
-                          const SizedBox(height: 8),
-                          ..._aiConversation.map((m) => ListTile(dense: true, title: Text(m['text'] ?? '', style: const TextStyle(fontSize: 12.5)))),
-                          Row(
-                            children: [
-                              Expanded(child: TextField(controller: _chatCtrl, decoration: const InputDecoration(hintText: 'Pede piada, rádio, tempo ou alarme...', isDense: true))),
-                              IconButton(
-                                icon: const Icon(Icons.send_rounded, color: Color(0xFF38BDF8)),
-                                onPressed: () async {
-                                  final q = _chatCtrl.text.trim();
-                                  if (q.isEmpty) return;
-                                  _chatCtrl.clear();
-                                  final ans = await HellVirtualFriendController.processPrompt(q);
-                                  setState(() {
-                                    _aiConversation.add({'role': 'user', 'text': q});
-                                    _aiConversation.add({'role': 'ai', 'text': ans});
-                                  });
-                                },
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(14),
                   children: [
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: _neonBox(),
-                      child: Column(
+                      child: const Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextField(
-                            controller: _botNameCtrl,
-                            decoration: const InputDecoration(labelText: 'Nome do Amigo IA', isDense: true),
-                            onChanged: (v) async {
-                              HellVirtualFriendController.botName.value = v.trim().isEmpty ? 'Amigo HELL IA' : v.trim();
-                              await HellVirtualFriendController.savePrefs();
-                              setState(() {});
-                            },
-                          ),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: _wakePhraseCtrl,
-                            decoration: const InputDecoration(labelText: 'Frase de Ativação por Voz', isDense: true),
-                            onChanged: (v) async {
-                              HellVirtualFriendController.wakePhrase.value = v.trim().isEmpty ? 'Olá Amigo HELL' : v.trim();
-                              await HellVirtualFriendController.savePrefs();
-                              setState(() {});
-                            },
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            children: skins
-                                .map((s) => ChoiceChip(
-                                      label: Text(s['name']!),
-                                      selected: HellVirtualFriendController.skinId.value == s['id'],
-                                      onSelected: (_) async {
-                                        HellVirtualFriendController.skinId.value = s['id']!;
-                                        await HellVirtualFriendController.savePrefs();
-                                        setState(() {});
-                                      },
-                                    ))
-                                .toList(),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 10,
-                            children: colors
-                                .map((c) => GestureDetector(
-                                      onTap: () async {
-                                        HellVirtualFriendController.primaryColor.value = c;
-                                        HellVirtualFriendController.eyeColor.value = c;
-                                        await HellVirtualFriendController.savePrefs();
-                                        setState(() {});
-                                      },
-                                      child: CircleAvatar(radius: 14, backgroundColor: c),
-                                    ))
-                                .toList(),
-                          ),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Botão Flutuante num canto da tela'),
-                            value: HellVirtualFriendController.floatingBubbleEnabled.value,
-                            onChanged: (v) async {
-                              HellVirtualFriendController.floatingBubbleEnabled.value = v;
-                              await HellVirtualFriendController.savePrefs();
-                              setState(() {});
-                            },
-                          ),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Ativação por Voz (Frase / Nome)'),
-                            value: HellVirtualFriendController.voiceWakeEnabled.value,
-                            onChanged: (v) async {
-                              HellVirtualFriendController.voiceWakeEnabled.value = v;
-                              await HellVirtualFriendController.savePrefs();
-                              setState(() {});
-                            },
-                          ),
+                          Text('COMO LIGAR AO OBS, TIKTOK LIVE STUDIO & STREAMLABS', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF38BDF8))),
+                          SizedBox(height: 12),
+                          Text('1. Liga as tuas Plataformas: Ativa TikTok, Twitch, YouTube ou Kick no topo do Centro de Comando para receberes presentes, likes e chat em tempo real.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
+                          SizedBox(height: 8),
+                          Text('2. Copia o Link Browser Source: Entra em Overlays Studio, copia o link local (http://IP:8080/overlay) e cola-o como Fonte de Navegador (Browser Source) transparente no OBS Studio, TikTok LIVE Studio ou Streamlabs.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
+                          SizedBox(height: 8),
+                          Text('3. Controla Tudo pelo Stream Deck HELL: Configura teclas estilo Elgato para abrir plataformas, disparar sons, voz TTS, cenas ou patrocinadores com 1 toque.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
                         ],
                       ),
                     ),
                   ],
                 ),
                 ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(14),
                   children: [
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: _neonBox(),
-                      child: const Text(
-                        'HELL CREATOR OS — DOCUMENTO OFICIAL & TERMOS\n\n'
-                        'O sistema operativo HELL CREATOR OS (apresentado na app como HELL CREATOR) garante acesso gratuito às ferramentas base de transmissão. Assinantes VIP têm acesso ao estúdio comercial (com retenção de 30% pela plataforma nas vendas digitais) e loja pessoal de merchandising.',
-                        style: TextStyle(fontSize: 12.5, color: Colors.white70, height: 1.5),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('TERMOS DE USO, PRIVACIDADE (RGPD) & RESPONSABILIDADE', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF10B981))),
+                          SizedBox(height: 12),
+                          Text('• Acesso Gratuito: O HELL CREATOR OS é um cérebro de apoio e controlo de transmissões em tempo real, gratuito para criadores de conteúdo.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
+                          SizedBox(height: 8),
+                          Text('• Proteção de Dados & Armazenamento Local: Todos os perfis, teclas, sons baixados e links pessoais ficam guardados exclusivamente no dispositivo do utilizador. Não vendemos nem partilhamos dados pessoais com terceiros.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
+                          SizedBox(height: 8),
+                          Text('• Apoios & Doações Externas (Ko-fi, PayPal, MB WAY, Revolut, PIX): O HELL CREATOR OS não processa transações financeiras nem cobra comissões. A exibição pública de qualquer link ou contacto de apoio na transmissão é opcional (Privado por defeito) e da exclusiva responsabilidade do criador.', style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4)),
+                        ],
                       ),
                     ),
                   ],
@@ -2798,4 +2547,3 @@ class _HellInfoHubScreenState extends State<HellInfoHubScreen> {
     );
   }
 }
-
