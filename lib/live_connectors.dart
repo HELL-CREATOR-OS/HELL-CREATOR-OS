@@ -15,7 +15,7 @@ class LocalObsServer {
   static Map<String, dynamic> latestAlert = <String, dynamic>{};
   static Map<String, dynamic> latestGoal = <String, dynamic>{'title': 'Meta da Live', 'current': 0, 'target': 1000};
   static Map<String, dynamic> latestTimer = <String, dynamic>{'seconds': 1800, 'running': false};
-    static Map<String, dynamic> overlayState = <String, dynamic>{
+  static Map<String, dynamic> overlayState = <String, dynamic>{
     'podium': [
       {'name': '1.º Lugar', 'coins': 0},
       {'name': '2.º Lugar', 'coins': 0},
@@ -103,7 +103,7 @@ class LocalObsServer {
     latestAlert = {'id': DateTime.now().millisecondsSinceEpoch, 'user': user, 'message': message, 'media': mediaUrl};
   }
 
-    static String _buildTransparentOverlayHtml(String widgetType) {
+  static String _buildTransparentOverlayHtml(String widgetType) {
     return '''
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
@@ -148,7 +148,6 @@ class LocalObsServer {
     <div id="alert-user"></div>
     <div id="alert-msg"></div>
   </div>
-
   <div id="goal-box" class="card-3d" style="display:${(widgetType == 'all' || widgetType == 'meta') ? 'block' : 'none'}">
     <div style="display:flex;justify-content:space-between;font-weight:900;font-size:13px;">
       <span id="goal-title">META DA LIVE</span>
@@ -157,18 +156,15 @@ class LocalObsServer {
     <div class="bar-bg"><div id="goal-fill" class="bar-fill"></div></div>
     <div id="goal-nums" style="font-size:11px;color:#94A3B8;margin-top:5px;">0 / 1000</div>
   </div>
-
   <div id="podium-box" class="card-3d" style="display:${(widgetType == 'all' || widgetType == 'podio') ? 'block' : 'none'}">
     <div style="font-weight:900;font-size:13px;color:#FBBF24;margin-bottom:6px;">🏆 TOP APOIANTES AO VIVO</div>
     <div id="podium-list"></div>
   </div>
-
   <div id="sponsor-box" class="card-3d" style="display:${(widgetType == 'all' || widgetType == 'patrocinadores') ? 'block' : 'none'}">
     <div style="font-size:10px;font-weight:900;color:#C084FC;letter-spacing:1px;">PARCEIRO OFICIAL</div>
     <div id="sp-brand" style="font-size:18px;font-weight:900;margin-top:2px;">HELL CREATOR OS</div>
     <div id="sp-code" style="font-size:12px;color:#38BDF8;font-weight:800;margin-top:2px;">CÓDIGO: LIVE</div>
   </div>
-
 <script>
   let lastId = 0;
   async function syncState() {
@@ -210,6 +206,7 @@ class LocalObsServer {
 </script></body></html>
 ''';
   }
+}
 
 class LivePlatformConnector {
   WebSocket? _ws;
@@ -360,7 +357,6 @@ class HellNeuralVoiceEngine {
     } catch (_) {}
   }
 }
-
 
 class ChatTtsRepositoryScreen extends StatefulWidget {
   final bool ttsEnabled;
@@ -628,4 +624,3 @@ class _ChatTtsRepositoryScreenState extends State<ChatTtsRepositoryScreen> {
     );
   }
 }
-
