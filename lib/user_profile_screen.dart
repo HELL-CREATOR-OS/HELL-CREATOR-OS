@@ -9,8 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'account_security.dart';
-import 'visual_banners_studio.dart';
-
 
 class CloudFirestoreSync {
   static String get _projectId => ['hell-creator', '-os-1914'].join();
@@ -1099,30 +1097,7 @@ final List<String> avatarHistory = List<String>.from(
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    HellAvatarFramesStudio(
-                      currentUser: _u,
-                      onApplyFrameToProfile: (type, media) {
-                        setM(() {
-                          frameStyle = type;
-                          customFrameMedia = media;
-                        });
-                      },
-                      onApplyAvatarToProfile: (media) {
-                        setM(() {
-                          if (media.startsWith('http')) {
-                            url = media;
-                            path = '';
-                          } else {
-                            path = media;
-                            url = '';
-                          }
-                          preset = '';
-                          s = 1.0;
-                          dx = 0;
-                          dy = 0;
-                        });
-                      },
+                  
                     ),
                   ],
                 ),
@@ -1886,6 +1861,12 @@ final List<String> avatarHistory = List<String>.from(
         backgroundColor: const Color(0xFF0B1636),
         title: const Text('Centro de Conta & Perfil', style: TextStyle(fontSize: 16)),
         actions: <Widget>[
+                    IconButton(
+            tooltip: 'Configurações da Conta & App',
+            icon: const Icon(Icons.settings_rounded, color: Color(0xFF38BDF8)),
+            onPressed: () => _tabs.animateTo(3),
+          ),
+
           IconButton(
             tooltip: 'Terminar Sessão (Logout)',
             icon: const Icon(Icons.logout_rounded, color: Colors.redAccent),
