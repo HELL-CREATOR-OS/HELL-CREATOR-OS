@@ -24,6 +24,13 @@ class LocalObsServer {
     'jar': {'coins': 0, 'items': 0},
     'sponsor': {'brand': 'HELL CREATOR OS', 'code': 'LIVE', 'active': true},
   };
+          static Map<String, dynamic> clipState = <String, dynamic>{
+    'isRecording': false,
+    'preBufferSeconds': 30,
+    'startedAt': 0,
+    'platformTarget': 'OBS / Streamlabs / TikTok Studio',
+  };
+  static List<Map<String, dynamic>> recordedClips = List<Map<String, dynamic>>.empty(growable: true);
   static Map<String, dynamic> latestDeckCmd = <String, dynamic>{'id': 0, 'cmd': '', 'val': null};
   static void Function(String cmd, dynamic val)? onRemoteDeckCommand;
   static void Function()? onQrDeviceConnected;
@@ -79,6 +86,8 @@ class LocalObsServer {
             'chat': liveChatFeed,
             'health': liveHealth,
             'overlay': overlayState,
+            'clip': clipState,
+            'clips': recordedClips,
           }));
         } else if (req.uri.path == '/api/deck-cmd') {
           final cmd = req.uri.queryParameters['cmd'] ?? '';
@@ -587,37 +596,6 @@ class _ChatTtsRepositoryScreenState extends State<ChatTtsRepositoryScreen> {
                 ),
               ),
             )),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: const Color(0xFF142A66), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFA855F7))),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('🎙️ Clonar a Minha Voz (2 Minutos) · ${_hasClonedVoiceReady ? "Pronta ✓" : "IA Própria"}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF38BDF8))),
-              const SizedBox(height: 8),
-              if (_isCountingDown)
-                Center(child: Text('$_countdownVal', style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))))
-              else if (_isRecordingClone)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${seg['tag']} (${_cloneSec}s / 120s)', style: const TextStyle(fontSize: 11, color: Colors.amberAccent, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    Text(seg['text']!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.45)),
-                  ],
-                ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFA855F7)),
-                  onPressed: _startCloneWorkflow,
-                  icon: Icon((_isRecordingClone || _isCountingDown) ? Icons.stop : Icons.mic),
-                  label: Text((_isRecordingClone || _isCountingDown) ? 'Parar Gravação' : 'Iniciar Clonagem (2 Min)'),
-                ),
-              ),
-            ],
           ),
         ),
       ],
