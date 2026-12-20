@@ -15,6 +15,15 @@ class LocalObsServer {
   static Map<String, dynamic> latestAlert = <String, dynamic>{};
   static Map<String, dynamic> latestGoal = <String, dynamic>{'title': 'Meta da Live', 'current': 0, 'target': 1000};
   static Map<String, dynamic> latestTimer = <String, dynamic>{'seconds': 1800, 'running': false};
+    static Map<String, dynamic> overlayState = <String, dynamic>{
+    'podium': [
+      {'name': '1.º Lugar', 'coins': 0},
+      {'name': '2.º Lugar', 'coins': 0},
+      {'name': '3.º Lugar', 'coins': 0},
+    ],
+    'jar': {'coins': 0, 'items': 0},
+    'sponsor': {'brand': 'HELL CREATOR OS', 'code': 'LIVE', 'active': true},
+  };
   static Map<String, dynamic> latestDeckCmd = <String, dynamic>{'id': 0, 'cmd': '', 'val': null};
   static void Function(String cmd, dynamic val)? onRemoteDeckCommand;
   static void Function()? onQrDeviceConnected;
@@ -69,6 +78,7 @@ class LocalObsServer {
             'viewers': platformViewers,
             'chat': liveChatFeed,
             'health': liveHealth,
+            'overlay': overlayState,
           }));
         } else if (req.uri.path == '/api/deck-cmd') {
           final cmd = req.uri.queryParameters['cmd'] ?? '';
@@ -93,37 +103,113 @@ class LocalObsServer {
     latestAlert = {'id': DateTime.now().millisecondsSinceEpoch, 'user': user, 'message': message, 'media': mediaUrl};
   }
 
-  static String _buildTransparentOverlayHtml(String widgetType) {
+    static String _buildTransparentOverlayHtml(String widgetType) {
     return '''
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <style>
-  body { margin: 0; background: transparent; overflow: hidden; font-family: Arial, sans-serif; color: white; }
-  #alert-box { position: fixed; top: 10%; left: 50%; transform: translateX(-50%); text-align: center; display: none; background: rgba(5,11,30,0.90); border: 2px solid #38BDF8; border-radius: 18px; padding: 18px 28px; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: transparent; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; color: #fff; perspective: 1100px; }
+  .card-3d {
+    background: linear-gradient(135deg, rgba(6,14,38,0.92), rgba(14,29,71,0.88));
+    border: 2px solid rgba(56,189,248,0.75);
+    border-radius: 20px;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.65), inset 0 0 18px rgba(56,189,248,0.25);
+    transform-style: preserve-3d;
+    animation: float3d 5s ease-in-out infinite;
+    padding: 16px 22px;
+  }
+  @keyframes float3d {
+    0%, 100% { transform: rotateY(-4deg) rotateX(2deg) translateY(0px); }
+    50% { transform: rotateY(4deg) rotateX(-2deg) translateY(-6px); }
+  }
+  @keyframes popIn3d {
+    0% { opacity: 0; transform: translate(-50%, -30px) scale(0.75) rotateX(25deg); }
+    100% { opacity: 1; transform: translate(-50%, 0px) scale(1) rotateX(0deg); }
+  }
+  #alert-box {
+    position: fixed; top: 8%; left: 50%; transform: translateX(-50%);
+    text-align: center; display: none; min-width: 340px; z-index: 999;
+    border-color: #F59E0B; animation: popIn3d 0.45s cubic-bezier(.2,1.3,.4,1) forwards;
+  }
+  #alert-box img { border-radius: 16px; margin-bottom: 8px; filter: drop-shadow(0 6px 14px rgba(245,158,11,0.6)); }
+  #alert-user { font-size: 24px; font-weight: 900; color: #38BDF8; text-transform: uppercase; letter-spacing: 1px; }
+  #alert-msg { font-size: 16px; color: #E2E8F0; margin-top: 4px; }
+  #goal-box { position: fixed; top: 24px; left: 24px; width: 340px; }
+  .bar-bg { width: 100%; height: 14px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #1E78FF, #38BDF8, #22C55E); transition: width 0.5s ease; }
+  #sponsor-box { position: fixed; bottom: 24px; right: 24px; border-color: #A855F7; }
+  #podium-box { position: fixed; top: 24px; right: 24px; width: 290px; }
+  .p-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.1); font-weight: 800; font-size: 14px; }
 </style></head>
 <body>
-  <div id="alert-box"><img id="alert-img" src="" width="96" height="96"/><h2 id="alert-user"></h2><p id="alert-msg"></p></div>
+  <div id="alert-box" class="card-3d">
+    <img id="alert-img" src="" width="92" height="92" onerror="this.style.display='none'"/>
+    <div id="alert-user"></div>
+    <div id="alert-msg"></div>
+  </div>
+
+  <div id="goal-box" class="card-3d" style="display:${(widgetType == 'all' || widgetType == 'meta') ? 'block' : 'none'}">
+    <div style="display:flex;justify-content:space-between;font-weight:900;font-size:13px;">
+      <span id="goal-title">META DA LIVE</span>
+      <span id="goal-pct" style="color:#38BDF8;">0%</span>
+    </div>
+    <div class="bar-bg"><div id="goal-fill" class="bar-fill"></div></div>
+    <div id="goal-nums" style="font-size:11px;color:#94A3B8;margin-top:5px;">0 / 1000</div>
+  </div>
+
+  <div id="podium-box" class="card-3d" style="display:${(widgetType == 'all' || widgetType == 'podio') ? 'block' : 'none'}">
+    <div style="font-weight:900;font-size:13px;color:#FBBF24;margin-bottom:6px;">🏆 TOP APOIANTES AO VIVO</div>
+    <div id="podium-list"></div>
+  </div>
+
+  <div id="sponsor-box" class="card-3d" style="display:${(widgetType == 'all' || widgetType == 'patrocinadores') ? 'block' : 'none'}">
+    <div style="font-size:10px;font-weight:900;color:#C084FC;letter-spacing:1px;">PARCEIRO OFICIAL</div>
+    <div id="sp-brand" style="font-size:18px;font-weight:900;margin-top:2px;">HELL CREATOR OS</div>
+    <div id="sp-code" style="font-size:12px;color:#38BDF8;font-weight:800;margin-top:2px;">CÓDIGO: LIVE</div>
+  </div>
+
 <script>
   let lastId = 0;
-  setInterval(async () => {
+  async function syncState() {
     try {
       const r = await fetch('/api/state');
       const d = await r.json();
       if (d.alert && d.alert.id && d.alert.id !== lastId) {
         lastId = d.alert.id;
-        document.getElementById('alert-img').src = d.alert.media || '';
-        document.getElementById('alert-user').innerText = d.alert.user || '';
+        const img = document.getElementById('alert-img');
+        if (d.alert.media) { img.src = d.alert.media; img.style.display = 'inline-block'; } else { img.style.display = 'none'; }
+        document.getElementById('alert-user').innerText = d.alert.user || 'NOVO ALERTA';
         document.getElementById('alert-msg').innerText = d.alert.message || '';
         const box = document.getElementById('alert-box');
         box.style.display = 'block';
-        setTimeout(() => box.style.display = 'none', 5000);
+        setTimeout(() => box.style.display = 'none', 5500);
+      }
+      if (d.goal) {
+        const cur = Number(d.goal.current || 0);
+        const tgt = Math.max(1, Number(d.goal.target || 1000));
+        const pct = Math.min(100, Math.round((cur / tgt) * 100));
+        document.getElementById('goal-title').innerText = (d.goal.title || 'META DA LIVE').toUpperCase();
+        document.getElementById('goal-pct').innerText = pct + '%';
+        document.getElementById('goal-fill').style.width = pct + '%';
+        document.getElementById('goal-nums').innerText = cur + ' / ' + tgt;
+      }
+      if (d.overlay && d.overlay.podium) {
+        document.getElementById('podium-list').innerHTML = d.overlay.podium.map((p, idx) =>
+          '<div class="p-row"><span>#' + (idx+1) + ' ' + p.name + '</span><span style="color:#38BDF8;">' + p.coins + ' 🪙</span></div>'
+        ).join('');
+      }
+      if (d.overlay && d.overlay.sponsor) {
+        document.getElementById('sp-brand').innerText = d.overlay.sponsor.brand || 'HELL CREATOR OS';
+        document.getElementById('sp-code').innerText = 'CÓDIGO: ' + (d.overlay.sponsor.code || 'LIVE');
       }
     } catch(e) {}
-  }, 1000);
+  }
+  setInterval(syncState, 500);
+  syncState();
 </script></body></html>
 ''';
   }
-}
 
 class LivePlatformConnector {
   WebSocket? _ws;
