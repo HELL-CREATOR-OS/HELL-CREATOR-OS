@@ -1097,12 +1097,12 @@ final List<String> avatarHistory = List<String>.from(
                         ),
                       ],
                     ),
-                  
-                    ),
-                ),
-              ),
-            ),
-            actions: <Widget>[
+                         ],
+           ),
+         ),
+       ),
+       actions: <Widget>[
+
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
               ElevatedButton(
                 onPressed: () async {
