@@ -1723,10 +1723,10 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
             spacing: 6,
             runSpacing: 6,
             children: [
-              _sceneBtn('Live', 'live', Colors.greenAccent),
-              _sceneBtn('A Começar', 'starting', const Color(0xFF38BDF8)),
-              _sceneBtn('Pausa / BRB', 'brb', Colors.amberAccent),
-              _sceneBtn('Câmara', 'cam_frame', Colors.purpleAccent),
+                     _sceneBtn('Live', 'live', Colors.greenAccent),
+                     _sceneBtn('A Começar', 'starting', const Color(0xFF38BDF8)),
+                     _sceneBtn('Pausa / BRB', 'brb', Colors.amberAccent),
+                     _sceneBtn('Câmara', 'cam_frame', Colors.purpleAccent),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
                 onPressed: () {
