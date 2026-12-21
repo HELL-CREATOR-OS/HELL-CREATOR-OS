@@ -1015,10 +1015,99 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _buildSettingsTab() {
+   Widget _buildSettingsTab() {
+    final obsUrl = 'http://${LocalObsServer.localIp}:${LocalObsServer.port}/overlay';
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: _neonCard(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.sensors_rounded, color: Color(0xFF38BDF8), size: 22),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text('PONTE OBS STUDIO · TIKTOK STUDIO · STREAMLABS', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Cola este endereço como Fonte de Navegador (Browser Source) transparente no teu PC para receberes todos os overlays, alertas e roleta em tempo real:',
+                style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.35),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF04091A),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.5)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SelectableText(obsUrl, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Colors.greenAccent)),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: obsUrl));
+                        _showSnack('✅ Link Browser Source copiado!');
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 15),
+                      label: const Text('Copiar', style: TextStyle(fontSize: 11.5)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: _neonCard(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.cast_connected_rounded, color: Color(0xFFA855F7), size: 22),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text('SINCRONIZAR 2.º EQUIPAMENTO (TELEMÓVEL / TABLET)', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFFA855F7))),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Usa este código no segundo telemóvel ou tablet para controlar o Stream Deck HELL e os clipes à distância em tempo real:',
+                style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.35),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  SelectableText(_syncCode, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 2, color: Colors.white)),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFA855F7)),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: _syncCode));
+                      _showSnack('✅ Código de sincronização copiado!');
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 15),
+                    label: const Text('Copiar Código', style: TextStyle(fontSize: 11.5)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: _neonCard(),
@@ -1248,13 +1337,7 @@ class _MainShellState extends State<MainShell> {
           ),
         ],
               ),
-                   body: Stack(
-        children: <Widget>[
-          screens[_selectedIndex],
-          FloatingMusicEdgeHandle(onOpenMusicScreen: () => setState(() => _selectedIndex = 5)),
-        
-        ],
-      ),
+                            body: screens[_selectedIndex],
 
               bottomNavigationBar: Column(
                 mainAxisSize: MainAxisSize.min,
