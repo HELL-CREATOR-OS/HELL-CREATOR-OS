@@ -1068,7 +1068,9 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
             }),
           ),
           const SizedBox(height: 7),
-          // Linha 2: Estado Ao Vivo + Adicionar Janelas + Silenciar Tudo
+                  // Linha 2: Botão Limpo de Janelas
+          Row(
+            children: [
               const Spacer(),
               if (_expandedInlineWidget != null)
                 TextButton.icon(
@@ -1085,12 +1087,14 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
                   ),
                   onPressed: _openAddRemoveWindowsDialog,
                   icon: const Icon(Icons.add_box_rounded, size: 15, color: Color(0xFF38BDF8)),
-                     label: const Text('+ Janelas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
-           ),
-       ],
-     ),
-   ],
- ),
+                  label: const Text('+ Janelas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   void _openChatCustomizationDialog() {
     final bgColors = [
