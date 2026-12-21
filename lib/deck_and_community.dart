@@ -63,6 +63,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
 
   bool _borderlessFullMode = false;
   bool _previewPopupEnabled = true;
+  bool _showSideChat = false;
 
   // Predefinições Clean & Premium OLED 4K QHD+
   String _bgThemeMode = 'oled_black'; // 'oled_black', 'gradient_blue', 'gradient_purple', 'rgb_wave'
@@ -137,7 +138,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
         {'label': 'CÂMARA FULL', 'cmd': 'scene_cam', 'val': 'cam', 'iconKey': 'scene', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': true, 'sceneGroup': true, 'synthId': 'whoosh', 'scenePreview': '📷 Câmara em Ecrã Inteiro destacada.'},
         {'label': 'PAUSA / BRB', 'cmd': 'scene_brb', 'val': 'brb', 'iconKey': 'pause', 'colorVal': 0xFFF59E0B, 'glowColor': 0xFF22C55E, 'isContinuous': true, 'sceneGroup': true, 'synthId': 'click', 'scenePreview': '⏸️ Ecrã de Pausa (Volto Já) ativo.'},
         {'label': 'PLAY / PAUSE', 'cmd': 'music_toggle', 'val': '', 'iconKey': 'spotify', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'click', 'scenePreview': '🎵 Música / Rádio alternada.'},
-        {'label': 'CRIAR CLIPE', 'cmd': 'save_clip', 'val': '', 'iconKey': 'clip', 'colorVal': 0xFFF43F5E, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'clip', 'scenePreview': '🎬 Últimos 30s guardados em formato Vertical 9:16!'},
+        {'label': 'CRIAR CLIPE', 'cmd': 'save_clip', 'val': '', 'iconKey': 'clip', 'colorVal': 0xFFF43F5E, 'glowColor': 0xFF22C55E, 'isContinuous': true, 'sceneGroup': false, 'synthId': 'clip', 'scenePreview': '🎬 Últimos 30s guardados em formato Vertical 9:16!'},
         {'label': 'APLAUSOS', 'cmd': 'sound_clap', 'val': '', 'iconKey': 'clap', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'clap', 'scenePreview': '👏 Aplausos reais disparados na live!'},
         {'label': 'BUZINA MLG', 'cmd': 'sound_horn', 'val': '', 'iconKey': 'horn', 'colorVal': 0xFFF97316, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'horn', 'scenePreview': '📯 Buzina Air Horn disparada na live!'},
         {'label': 'GIRAR ROLETA', 'cmd': 'spin_wheel', 'val': '', 'iconKey': 'wheel', 'colorVal': 0xFFF8FAFC, 'glowColor': 0xFF22C55E, 'isContinuous': false, 'sceneGroup': false, 'synthId': 'wheel', 'scenePreview': '🎡 Roleta 3D interativa a girar!'},
@@ -1046,6 +1047,29 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     } else if (cmd == 'pc_hotkey') {
       previewDesc = '⌨️ Atalho de Teclado enviado ao PC (${b['targetUrl'] ?? 'F13'})';
       widget.onSendCommand('pc_hotkey', b['targetUrl'] ?? 'F13');
+          } else if (cmd == 'save_clip') {
+      final isRec = LocalObsServer.clipState['isRecording'] == true;
+      if (!isRec) {
+        LocalObsServer.clipState['isRecording'] = true;
+        LocalObsServer.clipState['startedAt'] = DateTime.now().millisecondsSinceEpoch;
+        previewDesc = '🔴 Clipe iniciado! (-30s anteriores + gravação contínua até tocares novamente)';
+        widget.onSendCommand('clip_start', '30');
+      } else {
+        final startMs = (LocalObsServer.clipState['startedAt'] as int?) ?? DateTime.now().millisecondsSinceEpoch;
+        final durSec = 30 + ((DateTime.now().millisecondsSinceEpoch - startMs) ~/ 1000);
+        LocalObsServer.clipState['isRecording'] = false;
+        LocalObsServer.clipState['startedAt'] = 0;
+        LocalObsServer.recordedClips.insert(0, {
+          'id': 'clip_${DateTime.now().millisecondsSinceEpoch}',
+          'title': 'Clipe Stream Deck (-30s + ${durSec - 30}s)',
+          'duration': '${(durSec ~/ 60).toString().padLeft(2, '0')}:${(durSec % 60).toString().padLeft(2, '0')}',
+          'aspect': '9:16',
+          'source': 'OBS / Streamlabs / TikTok Studio',
+        });
+        previewDesc = '✅ Clipe guardado (${durSec}s) na Fábrica de Conteúdos!';
+        widget.onSendCommand('clip_stop', durSec.toString());
+      }
+
     } else {
       widget.onSendCommand(cmd, val);
     }
