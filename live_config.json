@@ -1,1 +1,18 @@
+{
+  "latestVersion": "1.0.1",
+  "releaseNotes": "Ligação direta real ao TikTok Webcast, Twitch, YouTube e Kick + proteção anti-hibernação em 2.º plano.",
+  "downloadUrl": "https://github.com",
+  "tiktok": {
+    "wsHosts": [
+      "wss://https://tiktokv.com",
+      "wss://https://tiktokv.com",
+      "wss://https://tiktok.com"
+    ],
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+  },
+  "legalAndFaq": {
+    "updatedAt": "2026-12-21",
+    "privacyNotice": "Todos os dados, contas, gravações e configurações permanecem armazenados localmente no aparelho do criador (RGPD). O HELL CREATOR OS não processa pagamentos nem armazena credenciais externas."
+  }
+}
 
