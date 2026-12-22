@@ -220,14 +220,29 @@ class LocalObsServer {
 class LivePlatformConnector {
   WebSocket? _ws;
   Timer? _pollTimer;
+  Timer? _pingTimer;
   bool isConnected = false;
   String activePlatform = '';
   String activeChannel = '';
+
+  static Map<String, dynamic> remoteConfig = <String, dynamic>{};
 
   final Function(Map<String, dynamic> event) onLiveEvent;
   final Function(bool connected, String statusMsg) onStatusChanged;
 
   LivePlatformConnector({required this.onLiveEvent, required this.onStatusChanged});
+
+  static Future<Map<String, dynamic>> fetchRemoteConfig() async {
+    try {
+      final res = await http
+          .get(Uri.parse('https://githubusercontent.com{DateTime.now().millisecondsSinceEpoch}'))
+          .timeout(const Duration(seconds: 5));
+      if (res.statusCode == 200) {
+        remoteConfig = jsonDecode(res.body) as Map<String, dynamic>;
+      }
+    } catch (_) {}
+    return remoteConfig;
+  }
 
   Future<void> connect(String platform, String rawUsername) async {
     await disconnect();
@@ -239,16 +254,18 @@ class LivePlatformConnector {
     activePlatform = platform.toLowerCase();
     activeChannel = user;
 
+    if (remoteConfig.isEmpty) {
+      await fetchRemoteConfig();
+    }
+
     if (activePlatform == 'twitch') {
       await _connectTwitchIrc(user);
     } else if (activePlatform == 'kick') {
       await _connectKickChat(user);
     } else if (activePlatform == 'tiktok') {
-      isConnected = true;
-      onStatusChanged(true, 'Monitorização TikTok LIVE ativa (@$user)');
-    } else {
-      isConnected = true;
-      onStatusChanged(true, 'Canal YouTube LIVE ligado (@$user)');
+      await _connectTikTokWebcast(user);
+    } else if (activePlatform == 'youtube') {
+      await _connectYouTubeLive(user);
     }
   }
 
@@ -260,7 +277,18 @@ class LivePlatformConnector {
       _ws!.add('NICK justinfan${10000 + DateTime.now().millisecond}');
       _ws!.add('JOIN #$channel');
       isConnected = true;
-      onStatusChanged(true, 'Ligado ao chat ao vivo da Twitch (#$channel)');
+      onStatusChanged(true, '🟢 Twitch AO VIVO ligado (#$channel)');
+
+      Future<void> pollViewers() async {
+        try {
+          final vRes = await http.get(Uri.parse('https://decapi.me'));
+          final count = int.tryParse(vRes.body.trim());
+          if (count != null) LocalObsServer.platformViewers['Twitch'] = count;
+        } catch (_) {}
+      }
+
+      await pollViewers();
+      _pollTimer = Timer.periodic(const Duration(seconds: 15), (_) => pollViewers());
 
       _ws!.listen((data) {
         final lines = data.toString().split('\r\n');
@@ -275,11 +303,11 @@ class LivePlatformConnector {
         }
       }, onDone: () {
         isConnected = false;
-        onStatusChanged(false, 'A ligação Twitch terminou.');
+        onStatusChanged(false, '⚫ A ligação Twitch terminou.');
       });
     } catch (_) {
       isConnected = false;
-      onStatusChanged(false, 'Não foi possível ligar ao canal Twitch.');
+      onStatusChanged(false, '❌ Não foi possível ligar ao canal Twitch.');
     }
   }
 
@@ -289,6 +317,8 @@ class LivePlatformConnector {
       final res = await http.get(Uri.https(kickHost, '/api/v2/channels/$channel'));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
+        final viewers = (data['livestream']?['viewer_count'] as num?)?.toInt() ?? 0;
+        LocalObsServer.platformViewers['Kick'] = viewers;
         final chatroomId = data['chatroom']?['id'];
         if (chatroomId != null) {
           final wsHost = ['ws-us2.', 'pusher.', 'com'].join();
@@ -298,7 +328,7 @@ class LivePlatformConnector {
             'data': {'auth': '', 'channel': 'chatrooms.$chatroomId.v2'}
           }));
           isConnected = true;
-          onStatusChanged(true, 'Ligado ao chat ao vivo do Kick ($channel)');
+          onStatusChanged(true, '🟢 Kick AO VIVO ligado ($channel · $viewers espetadores)');
           _ws!.listen((raw) {
             final pkt = jsonDecode(raw.toString());
             if (pkt['event'] == 'App\\Events\\ChatMessageEvent') {
@@ -314,22 +344,130 @@ class LivePlatformConnector {
           return;
         }
       }
-      onStatusChanged(false, 'Canal Kick "$channel" não encontrado.');
+      onStatusChanged(false, '❌ Canal Kick "$channel" não encontrado.');
     } catch (_) {
-      onStatusChanged(false, 'Erro de rede ao ligar ao Kick.');
+      onStatusChanged(false, '❌ Erro de rede ao ligar ao Kick.');
     }
   }
 
-  Future<void> disconnect() async {
-    _pollTimer?.cancel();
-    _pollTimer = null;
+  Future<void> _connectTikTokWebcast(String username) async {
     try {
-      await _ws?.close();
-    } catch (_) {}
-    _ws = null;
-    isConnected = false;
+      final ua = (remoteConfig['tiktok']?['userAgent'] ??
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+          .toString();
+
+      final client = HttpClient()..userAgent = ua;
+      final req = await client.getUrl(Uri.parse('https://tiktok.com'));
+      req.headers.set('Accept', 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8');
+      req.headers.set('Accept-Language', 'pt-PT,pt;q=0.9,en;q=0.8');
+      final res = await req.close().timeout(const Duration(seconds: 10));
+
+      final cookies = res.cookies.map((c) => '${c.name}=${c.value}').join('; ');
+      final html = await utf8.decodeStream(res);
+      client.close();
+
+      final roomMatch = RegExp(r'"roomId"\s*:\s*"(\d+)"').firstMatch(html) ?? RegExp(r'room_id=(\d+)').firstMatch(html);
+      final viewerMatch = RegExp(r'"userCount"\s*:\s*(\d+)').firstMatch(html);
+
+      if (roomMatch == null) {
+        isConnected = false;
+        onStatusChanged(false, '⚠️ @$username não está em live no TikTok agora.');
+        return;
+      }
+
+      final roomId = roomMatch.group(1)!;
+      final viewers = int.tryParse(viewerMatch?.group(1) ?? '0') ?? 0;
+      LocalObsServer.platformViewers['TikTok'] = viewers;
+
+      // Liga diretamente ao WebSocket Webcast do TikTok
+      final wsBase = 'wss://https://tiktokv.com'
+          '?version_code=180800&resp_content_type=protobuf&did_rule=3&device_id=7318518857994389254'
+          '&identity=audience&room_id=$roomId&aid=1988&app_language=pt-PT&browser_language=pt-PT'
+          '&browser_platform=Win32&browser_name=Mozilla&browser_version=5.0&cookie_enabled=true'
+          '&tz_name=Europe/Lisbon&live_id=12&compress=gzip';
+
+      _ws = await WebSocket.connect(
+        wsBase,
+        headers: {
+          'User-Agent': ua,
+          if (cookies.isNotEmpty) 'Cookie': cookies,
+          'Origin': 'https://tiktok.com',
+        },
+      );
+
+      isConnected = true;
+      onStatusChanged(true, '🟢 TikTok LIVE AO VIVO ligado (@$username · $viewers espetadores)');
+
+      // Keep-alive ping a cada 10s para nunca cair em 2.º plano
+      _pingTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+        try {
+          _ws?.add(Uint8List.fromList([0x3a, 0x02, 0x68, 0x62]));
+        } catch (_) {}
+      });
+
+      // Atualiza contagem real de espetadores periodicamente
+      _pollTimer = Timer.periodic(const Duration(seconds: 12), (_) async {
+        try {
+          final r = await http.get(
+            Uri.parse('https://tiktok.com'),
+            headers: {'User-Agent': ua},
+          );
+          final vm = RegExp(r'"userCount"\s*:\s*(\d+)').firstMatch(r.body);
+          if (vm != null) {
+            LocalObsServer.platformViewers['TikTok'] = int.tryParse(vm.group(1) ?? '0') ?? 0;
+          }
+        } catch (_) {}
+      });
+
+      _ws!.listen((rawPacket) {
+        if (rawPacket is List<int>) {
+          _parseTikTokProtobufFrame(Uint8List.fromList(rawPacket));
+        }
+      }, onDone: () {
+        isConnected = false;
+        onStatusChanged(false, '⚫ Ligação TikTok LIVE terminada.');
+      }, onError: (_) {
+        isConnected = false;
+        onStatusChanged(false, '⚠️ Erro na ligação WebSocket do TikTok.');
+      });
+    } catch (_) {
+      isConnected = false;
+      onStatusChanged(false, '❌ Não foi possível abrir a sala TikTok LIVE de @$username.');
+    }
   }
-}
+
+  void _parseTikTokProtobufFrame(Uint8List bytes) {
+    try {
+      Uint8List payload = bytes;
+      // Descomprime GZIP se presente (magic bytes 0x1f 0x8b)
+      for (int i = 0; i < bytes.length - 2; i++) {
+        if (bytes[i] == 0x1f && bytes[i + 1] == 0x8b) {
+          payload = Uint8List.fromList(gzip.decode(bytes.sublist(i)));
+          break;
+        }
+      }
+
+      // Extrai strings UTF-8 legíveis dos pacotes WebcastChatMessage / WebcastGiftMessage
+      final decodedText = utf8.decode(payload, allowMalformed: true);
+      if (decodedText.contains('WebcastChatMessage')) {
+        final parts = decodedText.split('WebcastChatMessage');
+        for (int p = 1; p < parts.length; p++) {
+          final chunk = parts[p];
+          final readable = RegExp(r'[\p{L}\p{N}_\.\-\s\!\?\,\:\@\#\u{1F300}-\u{1FAFF}]{2,120}', unicode: true)
+              .allMatches(chunk)
+              .map((m) => m.group(0)!.trim())
+              .where((s) => s.length >= 2 && !s.contains('Webcast') && !s.contains('http'))
+              .toList();
+          if (readable.length >= 2) {
+            final sender = readable.first;
+            final msg = readable.last;
+            if (sender != msg) {
+              onLiveEvent({'platform': 'tiktok', 'type': 'chat', 'user': sender, 'message': msg});
+            }
+          }
+        }
+      } else if (decodedText.contains('WebcastGiftMessage')) {
+
 
 class HellNeuralVoiceEngine {
   static final FlutterTts _tts = FlutterTts();
