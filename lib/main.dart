@@ -313,7 +313,9 @@ class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
   String _appLang = 'pt';
   late IO.Socket socket;
-  late LivePlatformConnector _liveConnector;
+   final Map<String, LivePlatformConnector> _platformConnectors = <String, LivePlatformConnector>{};
+  static const String _currentAppVersion = '1.0.1';
+
 
   final FlutterTts flutterTts = FlutterTts();
   final AudioPlayer sfxAudioPlayer = AudioPlayer();
@@ -377,6 +379,7 @@ class _MainShellState extends State<MainShell> {
     });
 
     _initConnectors();
+    _checkRemoteAppUpdates();
     _sponsorTimer = Timer.periodic(const Duration(seconds: 7), (_) {
       if (mounted && SponsorBannerManager.activeSponsors.isNotEmpty) {
         setState(() => _sponsorIndex = (_sponsorIndex + 1) % SponsorBannerManager.activeSponsors.length);
@@ -388,6 +391,77 @@ class _MainShellState extends State<MainShell> {
   void dispose() {
     _sponsorTimer?.cancel();
     super.dispose();
+  }
+  Future<void> _checkRemoteAppUpdates() async {
+    final cfg = await LivePlatformConnector.fetchRemoteConfig();
+    if (!mounted || cfg.isEmpty) return;
+    final latest = (cfg['latestVersion'] ?? _currentAppVersion).toString().trim();
+    final notes = (cfg['releaseNotes'] ?? '').toString();
+    final url = (cfg['downloadUrl'] ?? 'https://github.com').toString();
+    if (latest.isNotEmpty && latest != _currentAppVersion) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: const Color(0xFF0A1433),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF38BDF8))),
+          title: Text('🚀 Nova Atualização (v$latest)', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+          content: Text('Está disponível uma nova versão do HELL CREATOR OS.\n\n$notes', style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Mais Tarde')),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+              },
+              child: const Text('Atualizar Agora'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  LivePlatformConnector _getConnector(String platId) {
+    return _platformConnectors.putIfAbsent(
+      platId,
+      () => LivePlatformConnector(
+        onStatusChanged: (connected, statusMsg) {
+          if (!mounted) return;
+          setState(() => _activePlatforms[platId] = connected);
+          _showSnack(statusMsg);
+        },
+        onLiveEvent: (event) {
+          if (!mounted) return;
+          final plat = (event['platform'] ?? platId).toString();
+          final type = (event['type'] ?? 'chat').toString();
+          final user = (event['user'] ?? 'Espectador').toString();
+          final msg = (event['message'] ?? '').toString();
+          final giftName = (event['giftName'] ?? '').toString();
+          final isGift = type == 'gift';
+
+          final chatMsg = HellLiveChatMessage(
+            id: 'dir_${DateTime.now().microsecondsSinceEpoch}',
+            platform: plat,
+            sender: user,
+            text: msg,
+            badge: isGift ? 'GIFT' : (type == 'follow' ? 'FOLLOW' : ''),
+            isGiftOrDonation: isGift,
+            giftInfo: giftName,
+            timestamp: DateTime.now(),
+          );
+          if (!_isMuted) {
+            _globalChatTts.ingestIncomingMessage(chatMsg);
+          }
+          setState(() {
+            _chatFeed.insert(0, {'platform': plat, 'user': user, 'msg': msg, 'type': type});
+            if (_chatFeed.length > 80) _chatFeed.removeLast();
+          });
+          if (isGift) {
+            LocalObsServer.pushAlert(user, '$giftName $msg'.trim(), '');
+          }
+        },
+      ),
+    );
   }
 
   Future<void> _loadSettings() async {
@@ -492,35 +566,6 @@ class _MainShellState extends State<MainShell> {
       }
     });
 
-    _liveConnector = LivePlatformConnector(
-      onStatusChanged: (connected, statusMsg) {
-        if (!mounted) return;
-        setState(() => _activePlatforms[_selectedPlatform] = connected);
-        _showSnack(statusMsg);
-      },
-      onLiveEvent: (event) {
-        if (!mounted) return;
-        final plat = (event['platform'] ?? _selectedPlatform).toString();
-        final user = (event['user'] ?? 'Espectador').toString();
-        final msg = (event['message'] ?? '').toString();
-
-        final chatMsg = HellLiveChatMessage(
-          id: 'dir_${DateTime.now().microsecondsSinceEpoch}',
-          platform: plat,
-          sender: user,
-          text: msg,
-          timestamp: DateTime.now(),
-        );
-        if (!_isMuted) {
-          _globalChatTts.ingestIncomingMessage(chatMsg);
-        }
-        setState(() {
-          _chatFeed.insert(0, {'platform': plat, 'user': user, 'msg': msg, 'type': 'chat'});
-          if (_chatFeed.length > 80) _chatFeed.removeLast();
-        });
-      },
-    );
-
     LocalObsServer.onRemoteDeckCommand = (cmd, val) async {
       if (cmd == 'toggle_mute') await _toggleMuteState();
       if (cmd == 'music_toggle') await MusicDeckController.togglePlayPause();
@@ -606,10 +651,10 @@ class _MainShellState extends State<MainShell> {
       _activePlatforms[platformId] = isActuallyLive;
     });
     if (isActuallyLive && !wasLive) {
-      await _liveConnector.connect(platformId, handle);
+    await _getConnector(platformId).connect(platformId, handle);
       _showSnack('🟢 $platformId (@$handle) entrou AO VIVO! App ativada automaticamente.');
     } else if (!isActuallyLive && wasLive) {
-      _liveConnector.disconnect();
+    await _getConnector(platformId).disconnect();
       _showSnack('⚫ $platformId (@$handle) terminou a live.');
     } else if (!silent && !isActuallyLive) {
       _showSnack('Radar ativo para $platformId (@$handle) — ficará ONLINE assim que iniciares live.');
@@ -692,7 +737,7 @@ class _MainShellState extends State<MainShell> {
                     _radarMonitoredPlatforms.remove(platformId);
                     _activePlatforms[platformId] = false;
                   });
-                  _liveConnector.disconnect();
+                 _getConnector(platformId).disconnect();
                   Navigator.pop(ctx);
                   _showSnack('Radar de $platformName desligado.');
                 },
@@ -1193,13 +1238,11 @@ class _MainShellState extends State<MainShell> {
           setState(() => _activePlatforms[platId] = isNowOn);
           final handle = (_platformHandles[platId] ?? '').trim();
           if (isNowOn && handle.isNotEmpty) {
-            socket.emit('connect_platform', {'platform': platId, 'username': handle});
-            if (platId == 'twitch' || platId == 'kick') {
-              await _liveConnector.connect(platId, handle);
-            }
-          } else if (!isNowOn) {
-            await _liveConnector.disconnect();
-          }
+  await _getConnector(platId).connect(platId, handle);
+} else if (!isNowOn) {
+  await _getConnector(platId).disconnect();
+}
+
         },
         onValidateSyncCode: (code) {
           if (code.isNotEmpty) {
