@@ -439,7 +439,6 @@ class LivePlatformConnector {
   void _parseTikTokProtobufFrame(Uint8List bytes) {
     try {
       Uint8List payload = bytes;
-      // Descomprime GZIP se presente (magic bytes 0x1f 0x8b)
       for (int i = 0; i < bytes.length - 2; i++) {
         if (bytes[i] == 0x1f && bytes[i + 1] == 0x8b) {
           payload = Uint8List.fromList(gzip.decode(bytes.sublist(i)));
@@ -447,7 +446,6 @@ class LivePlatformConnector {
         }
       }
 
-      // Extrai strings UTF-8 legíveis dos pacotes WebcastChatMessage / WebcastGiftMessage
       final decodedText = utf8.decode(payload, allowMalformed: true);
       if (decodedText.contains('WebcastChatMessage')) {
         final parts = decodedText.split('WebcastChatMessage');
@@ -467,6 +465,93 @@ class LivePlatformConnector {
           }
         }
       } else if (decodedText.contains('WebcastGiftMessage')) {
+        final readable = RegExp(r'[\p{L}\p{N}_\.\-\s]{2,60}', unicode: true)
+            .allMatches(decodedText)
+            .map((m) => m.group(0)!.trim())
+            .where((s) => s.length >= 2 && !s.contains('Webcast'))
+            .toList();
+        final sender = readable.isNotEmpty ? readable.first : 'Apoiante TikTok';
+        onLiveEvent({'platform': 'tiktok', 'type': 'gift', 'user': sender, 'giftName': 'Presente TikTok', 'message': 'enviou um presente!'});
+      } else if (decodedText.contains('WebcastSocialMessage')) {
+        onLiveEvent({'platform': 'tiktok', 'type': 'follow', 'user': 'Novo Seguidor', 'message': 'seguiu o canal!'});
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _connectYouTubeLive(String channelHandle) async {
+    try {
+      final res = await http.get(
+        Uri.parse('https://youtube.com'),
+        headers: {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'},
+      ).timeout(const Duration(seconds: 8));
+
+      final html = res.body;
+      final contMatch = RegExp(r'"continuation":"([^"]+)"').firstMatch(html);
+      final keyMatch = RegExp(r'"INNERTUBE_API_KEY":"([^"]+)"').firstMatch(html);
+      final viewMatch = RegExp(r'"viewCount":"(\d+)"').firstMatch(html);
+
+      if (contMatch != null && keyMatch != null) {
+        String continuation = contMatch.group(1)!;
+        final apiKey = keyMatch.group(1)!;
+        LocalObsServer.platformViewers['YouTube'] = int.tryParse(viewMatch?.group(1) ?? '0') ?? 0;
+        isConnected = true;
+        onStatusChanged(true, '🟢 YouTube LIVE ligado (@$channelHandle)');
+
+        _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
+          try {
+            final chatRes = await http.post(
+              Uri.parse('https://youtube.com'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'context': {
+                  'client': {'clientName': 'WEB', 'clientVersion': '2.20240501.00.00'}
+                },
+                'continuation': continuation,
+              }),
+            );
+            if (chatRes.statusCode == 200) {
+              final data = jsonDecode(chatRes.body);
+              final liveChatCont = data['continuationContents']?['liveChatContinuation'];
+              final actions = (liveChatCont?['actions'] as List?) ?? [];
+              for (final act in actions) {
+                final item = act['addChatItemAction']?['item']?['liveChatTextMessageRenderer'];
+                if (item != null) {
+                  final author = item['authorName']?['simpleText'] ?? 'Espectador';
+                  final runs = (item['message']?['runs'] as List?) ?? [];
+                  final text = runs.map((r) => r['text'] ?? '').join();
+                  if (text.isNotEmpty) {
+                    onLiveEvent({'platform': 'youtube', 'type': 'chat', 'user': author, 'message': text});
+                  }
+                }
+              }
+              final nextCont = liveChatCont?['continuations']?[0]?['invalidationContinuationData']?['continuation'] ??
+                  liveChatCont?['continuations']?[0]?['timedContinuationData']?['continuation'];
+              if (nextCont != null) continuation = nextCont.toString();
+            }
+          } catch (_) {}
+        });
+      } else {
+        isConnected = false;
+        onStatusChanged(false, '⚠️ @$channelHandle não está em transmissão ao vivo no YouTube agora.');
+      }
+    } catch (_) {
+      isConnected = false;
+      onStatusChanged(false, '❌ Erro ao ligar ao chat ao vivo do YouTube.');
+    }
+  }
+
+  Future<void> disconnect() async {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    _pingTimer?.cancel();
+    _pingTimer = null;
+    try {
+      await _ws?.close();
+    } catch (_) {}
+    _ws = null;
+    isConnected = false;
+  }
+}
 
 
 class HellNeuralVoiceEngine {
