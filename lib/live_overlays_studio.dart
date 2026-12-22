@@ -6,9 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'live_connectors.dart';
-import 'dart:io';
-import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 
 class LiveSupporter {
   final String name;
@@ -62,11 +59,17 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
   late AnimationController _animCtrl;
   final FlutterTts _tts = FlutterTts();
 
+  bool _isVerticalStage = true; // true = 9:16 TikTok Studio, false = 16:9 OBS/Streamlabs
+  final Map<String, Offset> _widgetPositions = <String, Offset>{
+    'podium_coins': const Offset(0.06, 0.06),
+    'multi_goal': const Offset(0.06, 0.28),
+    'gift_jar': const Offset(0.58, 0.48),
+    'sponsor_rotator': const Offset(0.06, 0.82),
+  };
+
   final Map<String, bool> _enabledOverlays = <String, bool>{
     'podium_coins': true,
     'gift_jar': true,
-    'mvp_alert': true,
-    'new_follower': true,
     'multi_goal': true,
     'tug_of_war': true,
     'sponsor_rotator': true,
@@ -77,14 +80,11 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
     LiveSupporter(name: 'Maitii', coins: 1850, likes: 9800, accent: const Color(0xFFF59E0B)),
     LiveSupporter(name: 'AnaVIP', coins: 1340, likes: 8700, accent: const Color(0xFF38BDF8)),
     LiveSupporter(name: 'EndGame', coins: 860, likes: 7600, accent: const Color(0xFFEC4899)),
-    LiveSupporter(name: 'BrunoLive', coins: 540, likes: 6100, accent: const Color(0xFF22C55E)),
-    LiveSupporter(name: 'CarolPro', coins: 410, likes: 4900, accent: const Color(0xFFA855F7)),
   ];
 
-  // Patrocinadores / Publicidades Reais configurados pelo próprio criador
   List<Map<String, String>> _creatorSponsors = <Map<String, String>>[
-    {'brand': 'CÓDIGO CRIADOR', 'text': 'Usa o código HELL na loja oficial para 10% OFF!', 'color': '0xFF38BDF8'},
-    {'brand': 'DISCORD OFICIAL', 'text': 'Junta-te ao nosso servidor para jogar connosco ao vivo!', 'color': '0xFF6366F1'},
+    {'brand': 'CÓDIGO CRIADOR', 'text': 'Usa o código HELL na loja oficial!', 'color': '0xFF38BDF8'},
+    {'brand': 'DISCORD OFICIAL', 'text': 'Junta-te ao nosso servidor ao vivo!', 'color': '0xFF6366F1'},
   ];
   int _activeSponsorIndex = 0;
   Timer? _sponsorTimer;
@@ -92,7 +92,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
   final List<JarBallParticle> _jarBalls = <JarBallParticle>[];
   Timer? _physicsTimer;
 
-  String? _activeBannerType; // 'mvp_coins', 'mvp_likes', 'follower', 'sponsor'
+  String? _activeBannerType;
   String _activeBannerUser = '';
   String _activeBannerDetail = '';
   Timer? _bannerTimer;
@@ -100,7 +100,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
   int _goalLevel = 1;
   int _goalCurrent = 34;
   int _goalTarget = 50;
-  String _goalTitle = 'Meta de Novos Seguidores';
+  final String _goalTitle = 'Meta de Novos Seguidores';
 
   double _tugRatio = 0.54;
   final String _teamLeftName = 'EQUIPA AZUL';
@@ -146,16 +146,16 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
   }
 
   void _seedInitialJarBalls() {
-    final colors = [const Color(0xFFF59E0B), const Color(0xFF38BDF8), const Color(0xFFEC4899), const Color(0xFF22C55E), const Color(0xFFA855F7)];
-    final letters = ['M', 'A', 'E', 'B', 'C'];
+    final colors = [const Color(0xFFF59E0B), const Color(0xFF38BDF8), const Color(0xFFEC4899), const Color(0xFF22C55E)];
+    final letters = ['M', 'A', 'E', 'B'];
     final rng = Random(7);
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < 12; i++) {
       _jarBalls.add(
         JarBallParticle(
           x: 0.24 + rng.nextDouble() * 0.52,
           y: 0.55 + rng.nextDouble() * 0.34,
           vy: 0,
-          radius: 9.5,
+          radius: 8.5,
           color: colors[i % colors.length],
           initial: letters[i % letters.length],
         ),
@@ -193,8 +193,9 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
     _tts.stop();
     super.dispose();
   }
+
   void _triggerCelebrationBanner({
-    required String type, // 'mvp_coins', 'mvp_likes', 'follower', 'sponsor'
+    required String type,
     required String user,
     required String detail,
     String? ttsLine,
@@ -230,7 +231,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
     final brandCtrl = TextEditingController();
     final textCtrl = TextEditingController();
     int selectedCol = 0xFF38BDF8;
-    const colors = [0xFF38BDF8, 0xFF22C55E, 0xFFF59E0B, 0xFFEC4899, 0xFF6366F1, 0xFFEF4444];
+    const colors = [0xFF38BDF8, 0xFF22C55E, 0xFFF59E0B, 0xFFEC4899, 0xFF6366F1];
 
     showDialog(
       context: context,
@@ -241,20 +242,22 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: brandCtrl, decoration: const InputDecoration(labelText: 'Nome da Marca / Código (ex: CÓDIGO HELL)', isDense: true)),
+              TextField(controller: brandCtrl, decoration: const InputDecoration(labelText: 'Nome da Marca / Código', isDense: true)),
               const SizedBox(height: 8),
-              TextField(controller: textCtrl, decoration: const InputDecoration(labelText: 'Mensagem no Overlay (ex: 10% OFF na loja!)', isDense: true)),
+              TextField(controller: textCtrl, decoration: const InputDecoration(labelText: 'Mensagem no Overlay', isDense: true)),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
-                children: colors.map((c) => GestureDetector(
-                      onTap: () => setDlg(() => selectedCol = c),
-                      child: CircleAvatar(
-                        radius: 13,
-                        backgroundColor: Color(c),
-                        child: selectedCol == c ? const Icon(Icons.check, size: 15, color: Colors.white) : null,
-                      ),
-                    )).toList(),
+                children: colors
+                    .map((c) => GestureDetector(
+                          onTap: () => setDlg(() => selectedCol = c),
+                          child: CircleAvatar(
+                            radius: 13,
+                            backgroundColor: Color(c),
+                            child: selectedCol == c ? const Icon(Icons.check, size: 15, color: Colors.white) : null,
+                          ),
+                        ))
+                    .toList(),
               ),
             ],
           ),
@@ -284,7 +287,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
   }
 
   void _simulateNewFollower() {
-    final names = ['LucasGamer', 'SofiaStream', 'TiagoPro', 'MarianaVIP', 'KikoLive', 'BeatrizPT'];
+    final names = ['LucasGamer', 'SofiaStream', 'TiagoPro', 'MarianaVIP'];
     final user = names[Random().nextInt(names.length)];
     setState(() {
       _goalCurrent++;
@@ -292,7 +295,6 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
         _goalLevel++;
         _goalCurrent = 0;
         _goalTarget = (_goalTarget * 1.5).round();
-        widget.onSendDeckCommand?.call('test_alert', 'goal_level_up');
       }
     });
     _triggerCelebrationBanner(
@@ -314,34 +316,25 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
       _supporters.sort((a, b) => b.coins.compareTo(a.coins));
       _tugRatio = (_tugRatio + 0.08).clamp(0.10, 0.90);
 
-      if (_jarBalls.length >= 34) _jarBalls.removeAt(0);
+      if (_jarBalls.length >= 24) _jarBalls.removeAt(0);
       _jarBalls.add(
         JarBallParticle(
           x: 0.25 + rng.nextDouble() * 0.50,
           y: 0.08,
           vy: 0.01,
-          radius: 10.5,
+          radius: 9.5,
           color: updated.accent,
           initial: updated.name[0].toUpperCase(),
         ),
       );
     });
 
-    if (_supporters.first.name == updated.name) {
-      _triggerCelebrationBanner(
-        type: 'mvp_coins',
-        user: updated.name,
-        detail: '👑 NOVO MVP REI DOS PRESENTES · ${updated.coins} COINS!',
-        ttsLine: '${updated.name} assumiu o trono como Rei dos Presentes com ${updated.coins} moedas!',
-      );
-    } else {
-      _triggerCelebrationBanner(
-        type: 'mvp_coins',
-        user: updated.name,
-        detail: '💎 ENVIOU +$addedCoins COINS NA LIVE!',
-        ttsLine: 'Obrigado pelos $addedCoins coins, ${updated.name}!',
-      );
-    }
+    _triggerCelebrationBanner(
+      type: 'mvp_coins',
+      user: updated.name,
+      detail: '👑 +$addedCoins COINS NA LIVE · TOTAL ${updated.coins}!',
+      ttsLine: 'Obrigado pelos $addedCoins coins, ${updated.name}!',
+    );
   }
 
   void _simulateLikesTapTap() {
@@ -355,95 +348,12 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
       _tugRatio = (_tugRatio - 0.07).clamp(0.10, 0.90);
     });
 
-    final topLiker = [..._supporters]..sort((a, b) => b.likes.compareTo(a.likes));
-    if (topLiker.first.name == updated.name) {
-      _triggerCelebrationBanner(
-        type: 'mvp_likes',
-        user: updated.name,
-        detail: '💖 NOVO MVP REI DOS LIKES · ${updated.likes} TAP-TAPS!',
-        ttsLine: '${updated.name} é o novo campeão de likes com ${updated.likes} toques!',
-      );
-    }
-    }
-       static const List<Map<String, String>> _cinematicAlertThemes = <Map<String, String>>[
-    {'id': 'mvp_throne', 'name': '👑 Trono Dourado MVP & Chamas'},
-    {'id': 'neon_portal', 'name': '🌌 Portal Cyber Néon (Novo Seguidor)'},
-    {'id': 'gold_coins', 'name': '🪙 Explosão de Moedas & Ouro 3D'},
-    {'id': 'heart_storm', 'name': '💖 Chuva de Corações & Hype'},
-  ];
-
-  String _selectedCinematicTheme = 'mvp_throne';
-  final TextEditingController _overlaySearchCtrl = TextEditingController();
-  bool _searchingOverlays = false;
-  List<Map<String, String>> _onlineOverlayResults = <Map<String, String>>[];
-  List<Map<String, String>> _savedOfflineOverlays = <Map<String, String>>[];
-
-  Future<void> _searchOnlineOverlays(String query) async {
-    final q = query.trim().isEmpty ? 'neon frame' : query.trim();
-    setState(() => _searchingOverlays = true);
-    try {
-      final encoded = Uri.encodeComponent('$q filetype:bitmap|drawing');
-      final uri = Uri.parse(
-        'https://wikimedia.org|size&iiurlwidth=480&format=json&origin=*',
-      );
-      final res = await http.get(uri, headers: {'User-Agent': 'HellCreatorOS/1.0'}).timeout(const Duration(seconds: 8));
-      final List<Map<String, String>> found = [];
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        final pages = data['query']?['pages'] as Map<String, dynamic>?;
-        if (pages != null) {
-          for (final entry in pages.values) {
-            final info = (entry['imageinfo'] as List?)?.first;
-            final thumb = info?['thumburl']?.toString() ?? info?['url']?.toString() ?? '';
-            final title = entry['title']?.toString().replaceFirst('File:', '') ?? 'Overlay HD';
-            if (thumb.isNotEmpty) {
-              found.add({'title': title, 'url': thumb});
-            }
-          }
-        }
-      }
-      if (mounted) {
-        setState(() {
-          _onlineOverlayResults = found;
-          _searchingOverlays = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _searchingOverlays = false);
-    }
-  }
-
-  Future<void> _downloadAndPreviewOverlay(Map<String, String> item) async {
-    try {
-      final dir = await getApplicationDocumentsDirectory();
-      final ovDir = Directory('${dir.path}/hell_overlays_cache');
-      if (!await ovDir.exists()) await ovDir.create(recursive: true);
-      final file = File('${ovDir.path}/ov_${DateTime.now().millisecondsSinceEpoch}.png');
-      final res = await http.get(Uri.parse(item['url']!)).timeout(const Duration(seconds: 10));
-      if (res.statusCode == 200) {
-        await file.writeAsBytes(res.bodyBytes);
-        setState(() {
-          _savedOfflineOverlays.insert(0, {'title': item['title']!, 'path': file.path, 'url': item['url']!});
-        });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('✅ Overlay "${item['title']}" baixado e pronto a usar!')),
-          );
-        }
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _clearOverlayCache() async {
-    try {
-      final dir = await getApplicationDocumentsDirectory();
-      final ovDir = Directory('${dir.path}/hell_overlays_cache');
-      if (await ovDir.exists()) await ovDir.delete(recursive: true);
-      setState(() => _savedOfflineOverlays.clear());
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🗑️ Cache de overlays limpa com sucesso!')));
-      }
-    } catch (_) {}
+    _triggerCelebrationBanner(
+      type: 'mvp_likes',
+      user: updated.name,
+      detail: '💖 +$addedLikes TAP-TAPS · TOTAL ${updated.likes}!',
+      ttsLine: 'Obrigado pelos likes, ${updated.name}!',
+    );
   }
 
   @override
@@ -458,14 +368,14 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
       backgroundColor: const Color(0xFF02040A),
       appBar: AppBar(
         backgroundColor: const Color(0xFF060C1F),
-        title: const Text('✨ Sobreposições & Eventos TikTok Live', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+        title: const Text('✨ Estúdio Visual de Overlays 3D', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
         actions: [
           IconButton(
             tooltip: 'Copiar Link OBS / TikTok LIVE Studio',
-            icon: const Icon(Icons.link_rounded, color: Color(0xFF38BDF8)),
+            icon: const Icon(Icons.copy_all_rounded, color: Color(0xFF38BDF8)),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: obsUrl));
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Link copiado: $obsUrl')));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('✅ Link copiado: $obsUrl')));
             },
           ),
         ],
@@ -475,6 +385,155 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
           ListView(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 90),
             children: [
+              // PALCO VISUAL INTERATIVO (16:9 HORIZONTAL & 9:16 VERTICAL)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF060C1F),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.55)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Expanded(
+                          child: Text('🎬 PALCO DE CENA (ARRASTA OS OVERLAYS)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+                        ),
+                        SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment<bool>(value: true, label: Text('9:16 TikTok', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800))),
+                            ButtonSegment<bool>(value: false, label: Text('16:9 OBS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800))),
+                          ],
+                          selected: {_isVerticalStage},
+                          onSelectionChanged: (s) => setState(() => _isVerticalStage = s.first),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: AspectRatio(
+                        aspectRatio: _isVerticalStage ? 9 / 14 : 16 / 9,
+                        child: LayoutBuilder(
+                          builder: (ctx, box) {
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF030712),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: const Color(0xFF38BDF8), width: 1.5),
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [Color(0xFF060E24), Color(0xFF02040A)],
+                                ),
+                              ),
+                              child: Stack(
+                                children: [
+                                  const Positioned(
+                                    right: 8,
+                                    bottom: 6,
+                                    child: Text('FUNDO TRANSPARENTE (ALPHA)', style: TextStyle(fontSize: 8.5, color: Colors.white24, fontWeight: FontWeight.w800)),
+                                  ),
+                                  if (_enabledOverlays['podium_coins'] == true)
+                                    _buildDraggableStageItem(
+                                      keyId: 'podium_coins',
+                                      maxW: box.maxWidth,
+                                      maxH: box.maxHeight,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF0A1433).withOpacity(0.9),
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(color: Colors.amberAccent),
+                                        ),
+                                        child: Text('🏆 #1 ${topCoins[0].name} (${topCoins[0].coins}🪙)', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Colors.amberAccent)),
+                                      ),
+                                    ),
+                                  if (_enabledOverlays['multi_goal'] == true)
+                                    _buildDraggableStageItem(
+                                      keyId: 'multi_goal',
+                                      maxW: box.maxWidth,
+                                      maxH: box.maxHeight,
+                                      child: Container(
+                                        width: 165,
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF0A1433).withOpacity(0.9),
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(color: const Color(0xFF22C55E)),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text('🎯 $_goalCurrent/$_goalTarget', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.white)),
+                                            const SizedBox(height: 4),
+                                            LinearProgressIndicator(value: (_goalCurrent / _goalTarget).clamp(0.0, 1.0), minHeight: 6, color: const Color(0xFF22C55E), backgroundColor: Colors.white12),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  if (_enabledOverlays['gift_jar'] == true)
+                                    _buildDraggableStageItem(
+                                      keyId: 'gift_jar',
+                                      maxW: box.maxWidth,
+                                      maxH: box.maxHeight,
+                                      child: Container(
+                                        width: 78,
+                                        height: 88,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF0A1433).withOpacity(0.85),
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(color: const Color(0xFF38BDF8)),
+                                        ),
+                                        child: CustomPaint(painter: _GiftJarPainter(balls: _jarBalls)),
+                                      ),
+                                    ),
+                                  if (_enabledOverlays['sponsor_rotator'] == true && currentSponsor != null)
+                                    _buildDraggableStageItem(
+                                      keyId: 'sponsor_rotator',
+                                      maxW: box.maxWidth,
+                                      maxH: box.maxHeight,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF0A1433).withOpacity(0.92),
+                                          borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(color: const Color(0xFFA855F7)),
+                                        ),
+                                        child: Text('📢 ${currentSponsor['brand']}: ${currentSponsor['text']}', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SelectableText(obsUrl, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Colors.greenAccent)),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: obsUrl));
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('✅ Link Browser Source copiado: $obsUrl')));
+                          },
+                          icon: const Icon(Icons.copy_rounded, size: 15),
+                          label: const Text('Copiar Link Live', style: TextStyle(fontSize: 11)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
               // Painel de Teste Instantâneo ao Vivo
               Container(
                 padding: const EdgeInsets.all(12),
@@ -486,7 +545,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('⚡ DISPARAR & TESTAR EVENTOS AO VIVO:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+                    const Text('⚡ TESTAR EVENTOS NO PALCO AO VIVO:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -509,80 +568,35 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      value: _selectedCinematicTheme,
-                      dropdownColor: const Color(0xFF030612),
-                      decoration: const InputDecoration(labelText: '🎬 Tema Cinematográfico de Alerta', isDense: true),
-                      items: _cinematicAlertThemes.map((t) => DropdownMenuItem(value: t['id'], child: Text(t['name']!, style: const TextStyle(fontSize: 12)))).toList(),
-                      onChanged: (v) {
-                        if (v != null) setState(() => _selectedCinematicTheme = v);
-                      },
-                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
-              // 1. Rotador de Patrocinadores & Publicidades Reais do Criador
+              // 1. Rotador de Patrocinadores
               _buildOverlayCard(
                 id: 'sponsor_rotator',
-                title: '📢 Patrocinadores & Publicidades Reais (Rotação Live)',
+                title: '📢 Patrocinadores & Publicidades Reais',
                 subtitle: '$obsUrl?v=patrocinadores',
-                preview: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                preview: Row(
                   children: [
-                    if (currentSponsor != null)
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          gradient: LinearGradient(
-                            colors: [
-                              Color(int.tryParse(currentSponsor['color'] ?? '0xFF38BDF8') ?? 0xFF38BDF8).withOpacity(0.32),
-                              const Color(0xFF060C1F),
-                            ],
-                          ),
-                          border: Border.all(color: Color(int.tryParse(currentSponsor['color'] ?? '0xFF38BDF8') ?? 0xFF38BDF8)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.campaign_rounded, color: Colors.amberAccent, size: 22),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(currentSponsor['brand'] ?? '', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Colors.amberAccent)),
-                                  Text(currentSponsor['text'] ?? '', style: const TextStyle(fontSize: 11.5, color: Colors.white)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        ElevatedButton.icon(
-                          onPressed: _openAddSponsorDialog,
-                          icon: const Icon(Icons.add, size: 15),
-                          label: const Text('Adicionar Marca / Código', style: TextStyle(fontSize: 11)),
-                        ),
-                        const SizedBox(width: 8),
-                        if (currentSponsor != null)
-                          TextButton.icon(
-                            onPressed: () => _triggerCelebrationBanner(
-                              type: 'sponsor',
-                              user: currentSponsor['brand'] ?? 'PATROCÍNIO',
-                              detail: currentSponsor['text'] ?? '',
-                              ttsLine: currentSponsor['text'],
-                            ),
-                            icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                            label: const Text('Passar na Live Agora', style: TextStyle(fontSize: 11)),
-                          ),
-                      ],
+                    ElevatedButton.icon(
+                      onPressed: _openAddSponsorDialog,
+                      icon: const Icon(Icons.add, size: 15),
+                      label: const Text('Adicionar Marca / Código', style: TextStyle(fontSize: 11)),
                     ),
+                    const SizedBox(width: 8),
+                    if (currentSponsor != null)
+                      TextButton.icon(
+                        onPressed: () => _triggerCelebrationBanner(
+                          type: 'sponsor',
+                          user: currentSponsor['brand'] ?? 'PATROCÍNIO',
+                          detail: currentSponsor['text'] ?? '',
+                          ttsLine: currentSponsor['text'],
+                        ),
+                        icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                        label: const Text('Passar na Live', style: TextStyle(fontSize: 11)),
+                      ),
                   ],
                 ),
               ),
@@ -602,13 +616,13 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
                 ),
               ),
 
-              // 3. Jarro de Presentes com Física Real
+              // 3. Jarro de Presentes
               _buildOverlayCard(
                 id: 'gift_jar',
                 title: '🏺 Jarro de Presentes (Física Real)',
                 subtitle: '$obsUrl?v=jarro',
                 preview: SizedBox(
-                  height: 120,
+                  height: 110,
                   child: CustomPaint(
                     painter: _GiftJarPainter(balls: _jarBalls),
                     child: const SizedBox.expand(),
@@ -645,7 +659,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
                 ),
               ),
 
-              // 5. Cabo de Guerra (Batalha de Equipas)
+              // 5. Cabo de Guerra
               _buildOverlayCard(
                 id: 'tug_of_war',
                 title: '⚔️ Cabo de Guerra (Batalha ao Vivo)',
@@ -674,109 +688,6 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
               ),
             ],
           ),
-              // 6. Biblioteca Online Pesquisável de Overlays 3D & HD
-              _buildOverlayCard(
-                id: 'online_library',
-                title: '🌐 Biblioteca Online de Overlays 3D & HD (Pesquisar & Baixar)',
-                subtitle: 'Pesquisa molduras, coroas, alertas transparentes e stickers HD',
-                preview: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _overlaySearchCtrl,
-                            decoration: const InputDecoration(hintText: 'Ex: neon frame, crown, fire, confetti...', isDense: true),
-                            onSubmitted: _searchOnlineOverlays,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton.icon(
-                          onPressed: _searchingOverlays ? null : () => _searchOnlineOverlays(_overlaySearchCtrl.text),
-                          icon: const Icon(Icons.search_rounded, size: 16),
-                          label: const Text('Pesquisar', style: TextStyle(fontSize: 11.5)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: ['Neon Frame', 'Gold Crown', 'Fire Flame', 'Confetti', 'Cyberpunk', 'Heart'].map((tag) => ActionChip(
-                            label: Text(tag, style: const TextStyle(fontSize: 10.5)),
-                            onPressed: () {
-                              _overlaySearchCtrl.text = tag;
-                              _searchOnlineOverlays(tag);
-                            },
-                          )).toList(),
-                    ),
-                    if (_searchingOverlays)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 16),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else if (_onlineOverlayResults.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        height: 130,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _onlineOverlayResults.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 8),
-                          itemBuilder: (_, i) {
-                            final item = _onlineOverlayResults[i];
-                            return Container(
-                              width: 115,
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF060C1F),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.35)),
-                              ),
-                              child: Column(
-                                children: [
-                                  Expanded(
-                                    child: Image.network(item['url']!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image)),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(item['title']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9.5)),
-                                  const SizedBox(height: 4),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    height: 24,
-                                    child: ElevatedButton(
-                                      style: ElevatedButton.styleFrom(padding: EdgeInsets.zero),
-                                      onPressed: () => _downloadAndPreviewOverlay(item),
-                                      child: const Text('Baixar', style: TextStyle(fontSize: 10)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                    if (_savedOfflineOverlays.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('📦 Baixados no Dispositivo (${_savedOfflineOverlays.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF22C55E))),
-                          TextButton.icon(
-                            onPressed: _clearOverlayCache,
-                            icon: const Icon(Icons.delete_outline, size: 14, color: Colors.redAccent),
-                            label: const Text('Limpar Cache', style: TextStyle(fontSize: 10.5, color: Colors.redAccent)),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-
-          // Sobreposição Cinematográfica em Ecrã Cheio (MVP / Novo Seguidor / Patrocinador)
           if (_activeBannerType != null)
             Positioned.fill(
               child: IgnorePointer(
@@ -788,44 +699,17 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: _activeBannerType == 'mvp_coins'
-                            ? Colors.amberAccent
-                            : (_activeBannerType == 'mvp_likes' ? Colors.pinkAccent : const Color(0xFF38BDF8)),
-                        width: 2.2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (_activeBannerType == 'mvp_coins' ? Colors.amberAccent : const Color(0xFF38BDF8)).withOpacity(0.6),
-                          blurRadius: 28,
-                        ),
-                      ],
+                      border: Border.all(color: Colors.amberAccent, width: 2.2),
                       color: const Color(0xFF060C1F),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          _activeBannerType == 'mvp_coins'
-                              ? Icons.workspace_premium_rounded
-                              : (_activeBannerType == 'mvp_likes'
-                                  ? Icons.favorite_rounded
-                                  : (_activeBannerType == 'sponsor' ? Icons.campaign_rounded : Icons.auto_awesome_rounded)),
-                          size: 64,
-                          color: _activeBannerType == 'mvp_coins' ? Colors.amberAccent : const Color(0xFF38BDF8),
-                        ),
+                        const Icon(Icons.workspace_premium_rounded, size: 64, color: Colors.amberAccent),
                         const SizedBox(height: 10),
-                        Text(
-                          _activeBannerUser.toUpperCase(),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 1.2),
-                        ),
+                        Text(_activeBannerUser.toUpperCase(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
                         const SizedBox(height: 6),
-                        Text(
-                          _activeBannerDetail,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.amberAccent),
-                        ),
+                        Text(_activeBannerDetail, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.amberAccent)),
                       ],
                     ),
                   ),
@@ -833,6 +717,29 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDraggableStageItem({
+    required String keyId,
+    required double maxW,
+    required double maxH,
+    required Widget child,
+  }) {
+    final pos = _widgetPositions[keyId] ?? const Offset(0.1, 0.1);
+    return Positioned(
+      left: (pos.dx * maxW).clamp(4.0, (maxW - 120).clamp(4.0, maxW)),
+      top: (pos.dy * maxH).clamp(4.0, (maxH - 40).clamp(4.0, maxH)),
+      child: GestureDetector(
+        onPanUpdate: (details) {
+          setState(() {
+            final nx = (pos.dx + details.delta.dx / maxW).clamp(0.02, 0.72);
+            final ny = (pos.dy + details.delta.dy / maxH).clamp(0.02, 0.85);
+            _widgetPositions[keyId] = Offset(nx, ny);
+          });
+        },
+        child: child,
       ),
     );
   }
@@ -911,7 +818,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
               TextButton.icon(
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: subtitle));
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('URL do Overlay copiado!')));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✅ URL do Overlay copiado!')));
                 },
                 icon: const Icon(Icons.copy, size: 13),
                 label: const Text('Copiar Link', style: TextStyle(fontSize: 11)),
@@ -936,11 +843,16 @@ class _GiftJarPainter extends CustomPainter {
 
     canvas.drawRRect(
       jarRect,
-      Paint()..color = Colors.white.withOpacity(0.05)..style = PaintingStyle.fill,
+      Paint()
+        ..color = Colors.white.withOpacity(0.05)
+        ..style = PaintingStyle.fill,
     );
     canvas.drawRRect(
       jarRect,
-      Paint()..color = const Color(0xFF38BDF8).withOpacity(0.45)..style = PaintingStyle.stroke..strokeWidth = 1.6,
+      Paint()
+        ..color = const Color(0xFF38BDF8).withOpacity(0.45)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
     );
 
     for (final b in balls) {
@@ -957,4 +869,3 @@ class _GiftJarPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _GiftJarPainter oldDelegate) => true;
 }
-
