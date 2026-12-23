@@ -1,27 +1,28 @@
-import 'chat_tts_live_engine.dart';
-import 'dart:convert';
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter/services.dart';
-import 'package:socket_io_client/socket_io_client.dart' as IO;
-import 'package:flutter_tts/flutter_tts.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:record/record.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'live_overlays_studio.dart';
-import 'app_data.dart';
-import 'studio_screens.dart';
-import 'deck_and_community.dart';
-import 'platform_logos.dart';
+
 import 'account_security.dart';
-import 'music_and_social.dart';
 import 'actions_studio.dart';
+import 'app_data.dart';
+import 'chat_tts_live_engine.dart';
+import 'deck_and_community.dart';
 import 'live_connectors.dart';
+import 'live_overlays_studio.dart';
+import 'music_and_social.dart';
+import 'platform_logos.dart';
+import 'studio_screens.dart';
 import 'user_profile_screen.dart';
 
 void main() {
@@ -41,7 +42,7 @@ class _HellCreatorOsAppState extends State<HellCreatorOsApp> {
   String _themeMode = 'azul';
   void _changeTheme(String mode) => setState(() => _themeMode = mode);
 
-   ThemeData _buildTheme() {
+  ThemeData _buildTheme() {
     final elevatedBtnStyle = ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xFF0284C7),
@@ -75,20 +76,20 @@ class _HellCreatorOsAppState extends State<HellCreatorOsApp> {
       );
     } else if (_themeMode == 'escuro') {
       return ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF07090E),
-        cardColor: const Color(0xFF10131C),
+        scaffoldBackgroundColor: const Color(0xFF05070C),
+        cardColor: const Color(0xFF0C101A),
         primaryColor: const Color(0xFF3563E9),
-        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF07090E), elevation: 0),
+        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF05070C), elevation: 0),
         elevatedButtonTheme: elevatedBtnStyle,
         outlinedButtonTheme: outlinedBtnStyle,
         textButtonTheme: textBtnStyle,
       );
     }
     return ThemeData.dark().copyWith(
-      scaffoldBackgroundColor: const Color(0xFF050B1E),
-      cardColor: const Color(0xFF0B1636),
+      scaffoldBackgroundColor: const Color(0xFF040918),
+      cardColor: const Color(0xFF0A1430),
       primaryColor: const Color(0xFF1E78FF),
-      appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF050B1E), elevation: 0),
+      appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF040918), elevation: 0),
       colorScheme: const ColorScheme.dark(primary: Color(0xFF1E78FF), secondary: Color(0xFF38BDF8)),
       elevatedButtonTheme: elevatedBtnStyle,
       outlinedButtonTheme: outlinedBtnStyle,
@@ -96,13 +97,11 @@ class _HellCreatorOsAppState extends State<HellCreatorOsApp> {
     );
   }
 
-
   @override
   Widget build(BuildContext context) {
-        return MaterialApp(
-
+    return MaterialApp(
       title: 'HELL CREATOR',
-            locale: const Locale('pt', 'PT'),
+      locale: const Locale('pt', 'PT'),
       supportedLocales: const [
         Locale('pt', 'PT'),
         Locale('en', 'US'),
@@ -120,7 +119,6 @@ class _HellCreatorOsAppState extends State<HellCreatorOsApp> {
   }
 }
 
-
 class SplashScreen extends StatefulWidget {
   final String currentTheme;
   final Function(String) onThemeChanged;
@@ -136,9 +134,9 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   @override
   void initState() {
     super.initState();
-    _logoController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..forward();
-    _pulseController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat(reverse: true);
-    Timer(const Duration(milliseconds: 2200), _goNext);
+    _logoController = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
+    _pulseController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))..repeat(reverse: true);
+    Timer(const Duration(milliseconds: 1800), _goNext);
   }
 
   Future<void> _goNext() async {
@@ -201,17 +199,17 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                   child: ClipOval(
                     child: Image.asset(
                       'icon.png',
-                      width: 116,
-                      height: 116,
+                      width: 112,
+                      height: 112,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.local_fire_department, size: 88, color: Color(0xFF38BDF8)),
+                      errorBuilder: (_, __, ___) => const Icon(Icons.bolt_rounded, size: 84, color: Color(0xFF38BDF8)),
                     ),
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
                 const Text('HELL', style: TextStyle(fontSize: 38, fontWeight: FontWeight.w900, letterSpacing: 6, color: Colors.white, height: 1.0)),
                 const SizedBox(height: 4),
-                const Text('CREATOR OS', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 4, color: Color(0xFF38BDF8))),
+                const Text('CREATOR OS', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 4, color: Color(0xFF38BDF8))),
               ],
             ),
           ),
@@ -220,9 +218,6 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     );
   }
 }
-
-
-
 
 class AuthGateScreen extends StatefulWidget {
   final Map<String, dynamic>? initialUser;
@@ -289,6 +284,7 @@ class _AuthGateScreenState extends State<AuthGateScreen> {
     );
   }
 }
+
 class MainShell extends StatefulWidget {
   final Map<String, dynamic> user;
   final Function(Map<String, dynamic>) onUserUpdated;
@@ -311,11 +307,9 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
-  String _appLang = 'pt';
   late IO.Socket socket;
-   final Map<String, LivePlatformConnector> _platformConnectors = <String, LivePlatformConnector>{};
-  static const String _currentAppVersion = '1.0.1';
-
+  final Map<String, LivePlatformConnector> _platformConnectors = <String, LivePlatformConnector>{};
+  static const String _currentAppVersion = '1.0.2';
 
   final FlutterTts flutterTts = FlutterTts();
   final AudioPlayer sfxAudioPlayer = AudioPlayer();
@@ -323,45 +317,39 @@ class _MainShellState extends State<MainShell> {
   final AudioRecorder _voiceRecorder = AudioRecorder();
   final HellChatTtsController _globalChatTts = HellChatTtsController();
   String _engineHost = '127.0.0.1';
-  int _enginePort = 3000;
+  final int _enginePort = 3000;
 
   final TextEditingController _channelCtrl = TextEditingController();
-  final TextEditingController _streamKeyCtrl = TextEditingController();
-  final Map<String, bool> _activePlatforms = {
+  final Map<String, bool> _activePlatforms = <String, bool>{
     'tiktok': false,
     'twitch': false,
     'youtube': false,
     'kick': false,
   };
-  String _selectedPlatform = 'tiktok';
   String _selectedEncoder = 'Direto no Telemóvel / Tablet';
   bool _isMuted = false;
-
-  bool _ttsEnabled = true;
-  double _speechRate = 0.50;
-  double _voicePitch = 0.85;
-  double _voiceVolume = 1.0;
 
   bool _allGiftsEnabled = true;
   late String _syncCode;
   bool _isSecondScreenPaired = false;
-  int _sponsorIndex = 0;
-  Timer? _sponsorTimer;
 
-  final List<Map<String, dynamic>> _alertsList = [
+  final List<Map<String, dynamic>> _alertsList = <Map<String, dynamic>>[
     {'id': 'a1', 'trigger': 'follow', 'name': 'Novo Seguidor', 'enabled': true, 'ttsThank': true, 'customVoicePath': null, 'media': DefaultMediaLibrary.builtInGifsAndPngs[0]['url']!, 'sound': ''},
     {'id': 'a2', 'trigger': 'like500', 'name': 'Meta de Gostos da Live', 'enabled': true, 'ttsThank': true, 'customVoicePath': null, 'media': DefaultMediaLibrary.builtInGifsAndPngs[1]['url']!, 'sound': ''},
     {'id': 'a3', 'trigger': 'sub', 'name': 'Novo Subscritor', 'enabled': true, 'ttsThank': true, 'customVoicePath': null, 'media': DefaultMediaLibrary.builtInGifsAndPngs[2]['url']!, 'sound': ''},
     {'id': 'a4', 'trigger': 'share', 'name': 'Partilha da Live', 'enabled': true, 'ttsThank': true, 'customVoicePath': null, 'media': DefaultMediaLibrary.builtInGifsAndPngs[3]['url']!, 'sound': ''},
   ];
 
-  final List<Map<String, dynamic>> _goalsList = [
+  final List<Map<String, dynamic>> _goalsList = <Map<String, dynamic>>[
     {'id': 'm1', 'title': 'Meta de Gostos da Live', 'target': 5000, 'current': 1250, 'overlayType': 'tiktok_heart'},
     {'id': 'm2', 'title': 'Novos Seguidores Hoje', 'target': 100, 'current': 42, 'overlayType': 'tikfinity_neon'},
   ];
 
-  final List<Map<String, String>> _chatFeed = [];
-  List<Map<String, String>> _sounds = [];
+  final List<Map<String, String>> _chatFeed = <Map<String, String>>[];
+  List<Map<String, String>> _sounds = <Map<String, String>>[];
+  final Map<String, String> _platformHandles = <String, String>{};
+  final Set<String> _radarMonitoredPlatforms = <String>{};
+  Timer? _liveRadarTimer;
 
   @override
   void initState() {
@@ -370,28 +358,24 @@ class _MainShellState extends State<MainShell> {
     _sounds = List<Map<String, String>>.from(DefaultMediaLibrary.builtInSounds);
     MusicDeckController.sharedPlayer = bgMusicPlayer;
     _loadSettings();
-        _globalChatTts.init();
+    _globalChatTts.init();
     SharedPreferences.getInstance().then((p) {
       final savedHost = p.getString('hell_engine_host');
       if (savedHost != null && savedHost.isNotEmpty && mounted) {
         setState(() => _engineHost = savedHost);
       }
     });
-
     _initConnectors();
     _checkRemoteAppUpdates();
-    _sponsorTimer = Timer.periodic(const Duration(seconds: 7), (_) {
-      if (mounted && SponsorBannerManager.activeSponsors.isNotEmpty) {
-        setState(() => _sponsorIndex = (_sponsorIndex + 1) % SponsorBannerManager.activeSponsors.length);
-      }
-    });
   }
 
   @override
   void dispose() {
-    _sponsorTimer?.cancel();
+    _liveRadarTimer?.cancel();
+    _channelCtrl.dispose();
     super.dispose();
   }
+
   Future<void> _checkRemoteAppUpdates() async {
     final cfg = await LivePlatformConnector.fetchRemoteConfig();
     if (!mounted || cfg.isEmpty) return;
@@ -468,40 +452,19 @@ class _MainShellState extends State<MainShell> {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
       _channelCtrl.text = prefs.getString('channel_user') ?? '';
-      _appLang = prefs.getString('app_lang') ?? 'pt';
-      _ttsEnabled = prefs.getBool('tts_enabled') ?? true;
-      _speechRate = prefs.getDouble('tts_rate') ?? 0.50;
-      _voicePitch = prefs.getDouble('tts_pitch') ?? 0.85;
-      _voiceVolume = prefs.getDouble('tts_volume') ?? 1.0;
     });
   }
 
-  Future<void> _saveSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('channel_user', _channelCtrl.text.trim());
-    await prefs.setString('app_lang', _appLang);
-    await prefs.setBool('tts_enabled', _ttsEnabled);
-    await prefs.setDouble('tts_rate', _speechRate);
-    await prefs.setDouble('tts_pitch', _voicePitch);
-    await prefs.setDouble('tts_volume', _voiceVolume);
-  }
-
-   Future<void> _speakRealVoice(String text) async {
+  Future<void> _speakRealVoice(String text) async {
     if (_isMuted || text.trim().isEmpty) return;
     await HellChatTtsController.speakGlobal(text);
   }
 
-
-
-    void _initConnectors() {
+  void _initConnectors() {
     final serverUri = Uri(scheme: 'http', host: _engineHost, port: _enginePort).toString();
     socket = IO.io(
       serverUri,
-      IO.OptionBuilder()
-          .setTransports(['websocket'])
-          .enableAutoConnect()
-          .enableReconnection()
-          .build(),
+      IO.OptionBuilder().setTransports(['websocket']).enableAutoConnect().enableReconnection().build(),
     );
 
     socket.onConnect((_) {
@@ -521,49 +484,25 @@ class _MainShellState extends State<MainShell> {
       final user = (data['user'] ?? 'Espectador').toString();
       final msg = (data['message'] ?? '').toString();
       final giftName = (data['giftName'] ?? '').toString();
-
       final isGift = type == 'gift' || plat == 'donation';
-      final badge = isGift ? 'GIFT' : (type == 'sub' ? 'SUB' : (type == 'follow' ? 'FOLLOW' : ''));
 
       final chatMsg = HellLiveChatMessage(
         id: 'srv_${DateTime.now().microsecondsSinceEpoch}',
         platform: plat,
         sender: user,
         text: msg,
-        badge: badge,
+        badge: isGift ? 'GIFT' : (type == 'sub' ? 'SUB' : (type == 'follow' ? 'FOLLOW' : '')),
         isGiftOrDonation: isGift,
         giftInfo: giftName.isNotEmpty ? giftName : (plat == 'donation' ? 'Doação' : ''),
         timestamp: DateTime.now(),
       );
 
-      if (!_isMuted) {
-        _globalChatTts.ingestIncomingMessage(chatMsg);
-      }
-
+      if (!_isMuted) _globalChatTts.ingestIncomingMessage(chatMsg);
       setState(() {
         _chatFeed.insert(0, {'platform': plat, 'user': user, 'msg': msg, 'type': type});
         if (_chatFeed.length > 80) _chatFeed.removeLast();
       });
-
-      if (isGift) {
-        LocalObsServer.pushAlert(user, '$giftName $msg'.trim(), '');
-      }
-    });
-
-    socket.on('likes_total', (total) {
-      if (total is num) {
-        LocalObsServer.platformViewers['TikTok'] = total.toInt();
-        if (mounted) setState(() {});
-      }
-    });
-
-    socket.on('status', (st) {
-      if (!mounted || st is! Map) return;
-      final plat = (st['platform'] ?? '').toString();
-      final connected = st['connected'] == true;
-      if (plat.isNotEmpty) {
-        setState(() => _activePlatforms[plat] = connected);
-      }
+      if (isGift) LocalObsServer.pushAlert(user, '$giftName $msg'.trim(), '');
     });
 
     LocalObsServer.onRemoteDeckCommand = (cmd, val) async {
@@ -582,7 +521,7 @@ class _MainShellState extends State<MainShell> {
       await sfxAudioPlayer.stop();
       await bgMusicPlayer.pause();
       await flutterTts.stop();
-      _showSnack('Todos os sons e alertas foram silenciados.');
+      _showSnack('Sons e alertas silenciados.');
     } else {
       _showSnack('Sons e alertas ativos.');
     }
@@ -592,9 +531,6 @@ class _MainShellState extends State<MainShell> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
   }
-  final Map<String, String> _platformHandles = <String, String>{};
-  final Set<String> _radarMonitoredPlatforms = <String>{};
-  Timer? _liveRadarTimer;
 
   void _ensureLiveRadarRunning() {
     _liveRadarTimer ??= Timer.periodic(const Duration(seconds: 18), (_) async {
@@ -606,7 +542,6 @@ class _MainShellState extends State<MainShell> {
       }
     });
   }
-
   Future<bool> _checkRealLiveEndpoint(String platformId, String rawHandle) async {
     final clean = rawHandle.replaceAll('@', '').trim();
     if (clean.isEmpty) return false;
@@ -647,23 +582,16 @@ class _MainShellState extends State<MainShell> {
     final isActuallyLive = await _checkRealLiveEndpoint(platformId, handle);
     if (!mounted) return;
     final wasLive = _activePlatforms[platformId] == true;
-    setState(() {
-      _activePlatforms[platformId] = isActuallyLive;
-    });
+    setState(() => _activePlatforms[platformId] = isActuallyLive);
     if (isActuallyLive && !wasLive) {
-    await _getConnector(platformId).connect(platformId, handle);
-      _showSnack('🟢 $platformId (@$handle) entrou AO VIVO! App ativada automaticamente.');
+      await _getConnector(platformId).connect(platformId, handle);
+      _showSnack('🟢 $platformId (@$handle) entrou AO VIVO!');
     } else if (!isActuallyLive && wasLive) {
-    await _getConnector(platformId).disconnect();
+      await _getConnector(platformId).disconnect();
       _showSnack('⚫ $platformId (@$handle) terminou a live.');
     } else if (!silent && !isActuallyLive) {
-      _showSnack('Radar ativo para $platformId (@$handle) — ficará ONLINE assim que iniciares live.');
+      _showSnack('Radar ativo para $platformId (@$handle) — ficará ONLINE ao iniciar live.');
     }
-  }
-
-  void _handlePlatformTap(String platformId, String platformName) {
-    setState(() => _selectedPlatform = platformId);
-    _openPlatformSetupDialog(platformId, platformName);
   }
 
   void _openPlatformSetupDialog(String platformId, String platformName) async {
@@ -681,55 +609,49 @@ class _MainShellState extends State<MainShell> {
           backgroundColor: Theme.of(context).cardColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFF38BDF8), width: 1.5)),
           title: Row(
-            children: <Widget>[
-              PlatformBrandLogo(platform: platformId, size: 28),
-              const SizedBox(width: 12),
+            children: [
+              PlatformBrandLogo(platform: platformId, size: 26),
+              const SizedBox(width: 10),
               Expanded(child: Text('Conta $platformName', style: const TextStyle(fontWeight: FontWeight.bold))),
             ],
           ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                TextField(
-                  controller: individualCtrl,
-                  decoration: InputDecoration(
-                    labelText: 'Utilizador / Canal Exclusivo ($platformName)',
-                    prefixIcon: const Icon(Icons.alternate_email),
-                    border: const OutlineInputBorder(),
-                  ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: individualCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Utilizador / Canal ($platformName)',
+                  prefixIcon: const Icon(Icons.alternate_email),
+                  border: const OutlineInputBorder(),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  _activePlatforms[platformId] == true
-                      ? 'Estado atual: 🟢 AO VIVO DETETADO'
-                      : _radarMonitoredPlatforms.contains(platformId)
-                          ? 'Estado atual: 🟡 Radar Ativo (Aguardando início da live...)'
-                          : 'Estado atual: ⚫ Offline (Guarda a conta para ativar o Radar Automático)',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: _activePlatforms[platformId] == true ? Colors.greenAccent : Colors.amberAccent,
-                  ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _activePlatforms[platformId] == true
+                    ? 'Estado: 🟢 AO VIVO DETETADO'
+                    : _radarMonitoredPlatforms.contains(platformId)
+                        ? 'Estado: 🟡 Radar Ativo (Aguardando live...)'
+                        : 'Estado: ⚫ Offline',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _activePlatforms[platformId] == true ? Colors.greenAccent : Colors.amberAccent),
+              ),
+              if (!isTiktok) ...[
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  value: _selectedEncoder,
+                  dropdownColor: const Color(0xFF0B1636),
+                  decoration: const InputDecoration(labelText: 'Software de Transmissão', isDense: true, border: OutlineInputBorder()),
+                  items: const <DropdownMenuItem<String>>[
+                    DropdownMenuItem(value: 'Direto no Telemóvel / Tablet', child: Text('App Oficial / Telemóvel / Tablet')),
+                    DropdownMenuItem(value: 'OBS Studio / PC', child: Text('OBS Studio / Streamlabs / PC')),
+                  ],
+                  onChanged: (v) => setDialogState(() => _selectedEncoder = v ?? 'Direto no Telemóvel / Tablet'),
                 ),
-                if (!isTiktok) ...<Widget>[
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    value: _selectedEncoder,
-                    dropdownColor: const Color(0xFF0B1636),
-                    decoration: const InputDecoration(labelText: 'Software de Transmissão', isDense: true, border: OutlineInputBorder()),
-                    items: const <DropdownMenuItem<String>>[
-                      DropdownMenuItem(value: 'Direto no Telemóvel / Tablet', child: Text('App Oficial / Telemóvel / Tablet')),
-                      DropdownMenuItem(value: 'OBS Studio / PC', child: Text('OBS Studio / Streamlabs / PC')),
-                    ],
-                    onChanged: (v) => setDialogState(() => _selectedEncoder = v ?? 'Direto no Telemóvel / Tablet'),
-                  ),
-                ],
               ],
-            ),
+            ],
           ),
-          actions: <Widget>[
+          actions: [
             if (_radarMonitoredPlatforms.contains(platformId) || _activePlatforms[platformId] == true)
               TextButton(
                 onPressed: () {
@@ -737,15 +659,13 @@ class _MainShellState extends State<MainShell> {
                     _radarMonitoredPlatforms.remove(platformId);
                     _activePlatforms[platformId] = false;
                   });
-                 _getConnector(platformId).disconnect();
+                  _getConnector(platformId).disconnect();
                   Navigator.pop(ctx);
-                  _showSnack('Radar de $platformName desligado.');
                 },
-                child: const Text('Desligar Radar', style: TextStyle(color: Colors.redAccent)),
+                child: const Text('Desligar', style: TextStyle(color: Colors.redAccent)),
               ),
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar')),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E78FF)),
               onPressed: () async {
                 final user = individualCtrl.text.trim();
                 _platformHandles[platformId] = user;
@@ -763,7 +683,7 @@ class _MainShellState extends State<MainShell> {
                   if (ctx.mounted) Navigator.pop(ctx);
                 }
               },
-              child: const Text('Guardar & Ativar Radar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: const Text('Guardar & Ativar'),
             ),
           ],
         ),
@@ -771,27 +691,16 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-
-   BoxDecoration _neonCard() => BoxDecoration(
+  BoxDecoration _neonCard() => BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF13275E), Color(0xFF0A1433), Color(0xFF050B1E)],
-          stops: [0.0, 0.55, 1.0],
+          colors: [Color(0xFF112354), Color(0xFF08112B), Color(0xFF040918)],
         ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45), width: 1.3),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.4), width: 1.2),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.65),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: const Color(0xFF1E78FF).withOpacity(0.18),
-            blurRadius: 16,
-            spreadRadius: 0.5,
-          ),
+          BoxShadow(color: Colors.black.withOpacity(0.55), blurRadius: 12, offset: const Offset(0, 5)),
         ],
       );
 
@@ -799,81 +708,43 @@ class _MainShellState extends State<MainShell> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 11),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         decoration: _neonCard(),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(15),
-          child: Stack(
-            children: [
-              Positioned(
-                top: 0,
-                left: 14,
-                right: 14,
-                child: Container(
-                  height: 1.5,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Colors.transparent, Colors.white.withOpacity(0.55), Colors.transparent],
-                    ),
-                  ),
-                ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFF38BDF8).withOpacity(0.14),
+                border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45)),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: const Color(0xFF38BDF8).withOpacity(0.12),
-                        border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.4)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF38BDF8).withOpacity(0.35),
-                            blurRadius: 10,
-                          ),
-                        ],
-                      ),
-                      child: Icon(icon, color: const Color(0xFF38BDF8), size: 20),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, letterSpacing: 0.3),
-                      ),
-                    ),
-                    if (badge != null)
-                      Container(
-                        margin: const EdgeInsets.only(right: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(colors: [Color(0xFF1E78FF), Color(0xFF0284C7)]),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.white24, width: 0.8),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF38BDF8).withOpacity(0.4),
-                              blurRadius: 8,
-                            ),
-                          ],
-                        ),
-                        child: Text(badge, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
-                      ),
-                    const Icon(Icons.chevron_right_rounded, color: Colors.white70),
-                  ],
+              child: Icon(icon, color: const Color(0xFF38BDF8), size: 21),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: 0.2)),
+            ),
+            if (badge != null)
+              Container(
+                margin: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E78FF).withOpacity(0.28),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.5)),
                 ),
+                child: Text(badge, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
               ),
-            ],
-          ),
+            const Icon(Icons.chevron_right_rounded, color: Colors.white60),
+          ],
         ),
       ),
     );
   }
 
-  
-         Widget _buildHomeTab() {
+  Widget _buildHomeTab() {
     final platforms = [
       {'id': 'tiktok', 'name': 'TikTok'},
       {'id': 'twitch', 'name': 'Twitch'},
@@ -881,89 +752,61 @@ class _MainShellState extends State<MainShell> {
       {'id': 'kick', 'name': 'Kick'},
     ];
 
-       final menuItems = [
-      _menuTile(Icons.dashboard_customize_outlined, 'Centro de Comando', () => setState(() => _selectedIndex = 1), badge: 'LIVE & PAINEL'),
-      _menuTile(Icons.grid_view_rounded, 'Stream Deck HELL', () => setState(() => _selectedIndex = 2), badge: 'CONTROLADOR 3D'),
+    final menuItems = [
+      _menuTile(Icons.dashboard_customize_rounded, 'Centro de Comando', () => setState(() => _selectedIndex = 1), badge: 'LIVE & CHAT'),
+      _menuTile(Icons.grid_view_rounded, 'Stream Deck HELL', () => setState(() => _selectedIndex = 2), badge: 'CONTROLADOR'),
       _menuTile(Icons.auto_awesome_rounded, 'Overlays Studio', () => setState(() => _selectedIndex = 3), badge: 'OBS & TIKTOK'),
-      _menuTile(Icons.bolt_outlined, 'Automações', () => setState(() => _selectedIndex = 4), badge: 'PRESENTES & REGRAS'),
-      _menuTile(Icons.record_voice_over_outlined, 'Chat & Voz TTS', () => setState(() => _selectedIndex = 5), badge: 'VOZES & CHAT'),
-      _menuTile(Icons.music_note_outlined, 'Música', () => setState(() => _selectedIndex = 6), badge: 'PLAYER'),
-      _menuTile(Icons.movie_filter_outlined, 'Fábrica de Conteúdos', () => setState(() => _selectedIndex = 7), badge: 'CLIPES 9:16'),
-      _menuTile(Icons.hub_rounded, 'Ligações & Espelhamento', () => setState(() => _selectedIndex = 8), badge: 'OBS & CONTAS'),
-      _menuTile(Icons.info_outline, 'Informações', () => setState(() => _selectedIndex = 9), badge: 'GUIA & FAQ'),
+      _menuTile(Icons.bolt_rounded, 'Automações & Apoios', () => setState(() => _selectedIndex = 4), badge: 'PRESENTES & TTS'),
+      _menuTile(Icons.music_note_rounded, 'Música DMCA-Free', () => setState(() => _selectedIndex = 5), badge: 'STREAM SAFE'),
     ];
-
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 650;
         final cols = constraints.maxWidth >= 1050 ? 3 : (isWide ? 2 : 1);
 
-      final deckCard = Container(
-      padding: EdgeInsets.fromLTRB(isWide ? 18 : 12, 12, isWide ? 18 : 12, isWide ? 14 : 12),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF132B68), Color(0xFF0B193D), Color(0xFF04091A)],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.55), width: 1.5),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.65), blurRadius: 18, offset: const Offset(0, 8)),
-          BoxShadow(color: const Color(0xFF1E78FF).withOpacity(0.22), blurRadius: 22, spreadRadius: 1),
-        ],
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF050D24),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.black, width: 2),
-          boxShadow: [BoxShadow(color: const Color(0xFF38BDF8).withOpacity(0.14), blurRadius: 8)],
-        ),
-               child: LayoutBuilder(
-          builder: (ctx, box) {
-            final double tileW = (box.maxWidth - 30) / 4;
-            final double targetH = (tileW * 1.12).clamp(96.0, 148.0);
-            final double ratio = (tileW / targetH).clamp(0.78, 1.25);
-            return GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 4,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: ratio,
-              children: platforms.map((p) {
-                final id = p['id']!;
-                final name = p['name']!;
-                final isOnline = _activePlatforms[id] == true;
-                return PlatformGlassTile(
-                  platform: id,
-                  label: name,
-                  isActive: isOnline,
-                  onTap: () => _handlePlatformTap(id, name),
-                  onLongPress: () => _openPlatformSetupDialog(id, name),
-                );
-              }).toList(),
-            );
-          },
-        ),
-      ),
-    );
+        final deckCard = Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF060E24),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45), width: 1.3),
+          ),
+          child: LayoutBuilder(
+            builder: (ctx, box) {
+              final double tileW = (box.maxWidth - 30) / 4;
+              final double targetH = (tileW * 1.10).clamp(92.0, 140.0);
+              final double ratio = (tileW / targetH).clamp(0.78, 1.25);
+              return GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: 4,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: ratio,
+                children: platforms.map((p) {
+                  final id = p['id']!;
+                  final name = p['name']!;
+                  return PlatformGlassTile(
+                    platform: id,
+                    label: name,
+                    isActive: _activePlatforms[id] == true,
+                    onTap: () => _openPlatformSetupDialog(id, name),
+                    onLongPress: () => _openPlatformSetupDialog(id, name),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        );
 
-    final deckPanel = isWide
-        ? SizedBox(width: double.infinity, child: deckCard)
-        : Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 680), child: deckCard));
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(isWide ? 24 : 14, 12, isWide ? 24 : 14, 24),
-      children: [
-      
-        deckPanel,
-        const SizedBox(height: 12),
-                    Container(
-              margin: const EdgeInsets.only(bottom: 12),
+        return ListView(
+          padding: EdgeInsets.fromLTRB(isWide ? 24 : 14, 12, isWide ? 24 : 14, 24),
+          children: [
+            deckCard,
+            const SizedBox(height: 12),
+            Container(
+              margin: const EdgeInsets.only(bottom: 14),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
@@ -972,14 +815,14 @@ class _MainShellState extends State<MainShell> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.headset_mic_rounded, color: Colors.white, size: 22),
+                  const Icon(Icons.forum_rounded, color: Colors.white, size: 21),
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Comunidade Oficial Discord', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Colors.white)),
-                        Text('Partilha packs de teclas, overlays e tira dúvidas ao vivo', style: TextStyle(fontSize: 10.5, color: Colors.white70)),
+                        Text('Suporte, packs de teclas e novidades HELL CREATOR', style: TextStyle(fontSize: 10.5, color: Colors.white70)),
                       ],
                     ),
                   ),
@@ -987,195 +830,52 @@ class _MainShellState extends State<MainShell> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF5865F2),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     ),
-                    onPressed: () => launchUrl(Uri.parse('https://discord.gg'), mode: LaunchMode.externalApplication),
+                    onPressed: () {
+                      final inviteUrl = (LivePlatformConnector.remoteConfig['discordInviteUrl'] ?? 'https://discord.gg').toString().trim();
+                      launchUrl(Uri.parse(inviteUrl), mode: LaunchMode.externalApplication);
+                    },
                     child: const Text('Entrar', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
                   ),
                 ],
               ),
             ),
-
-        if (cols == 1)
-          ...menuItems
-        else
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: menuItems.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: cols,
-              crossAxisSpacing: 14,
-              mainAxisSpacing: 4,
-              mainAxisExtent: 74,
-            ),
-            itemBuilder: (_, i) => menuItems[i],
-          ),
-      ],
-    );
-    } 
-    );  
-  }
-    
-  Widget _buildGameModeScreen() {
-    final isSingleDevice = !_isSecondScreenPaired;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: _neonCard(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('🎮 HELL Modo de Jogo (Deteção Automática)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15.5, color: Color(0xFF38BDF8))),
-              const SizedBox(height: 8),
-              Text(
-                isSingleDevice
-                    ? '• Equipamento detetado: Aparelho Único.\n• Ao minimizar a app para jogar, o Modo Invisível entra automaticamente sem janelas no ecrã — apenas voz HELL VOICE e alertas nos auriculares.'
-                    : '• Equipamento detetado: 2 Aparelhos Sincronizados.\n• Este ecrã permanece limpo para o jogo enquanto o 2.º aparelho controla o Stream Deck Pro.',
-                style: const TextStyle(fontSize: 12.5, color: Colors.white70, height: 1.5),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Text('Volume Independente da Voz:', style: TextStyle(fontSize: 12.5)),
-                  Expanded(
-                    child: Slider(
-                                            value: _voiceVolume,
-                      min: 0.0,
-                      max: 1.0,
-                      onChanged: (v) {
-                        setState(() => _voiceVolume = v);
-                        _saveSettings();
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-    Widget _buildSettingsTab() {
-    final obsUrl = 'http://${LocalObsServer.localIp}:${LocalObsServer.port}/overlay';
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: _neonCard(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.sensors_rounded, color: Color(0xFF38BDF8), size: 22),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text('PONTE OBS STUDIO · TIKTOK STUDIO · STREAMLABS', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Cola este endereço como Fonte de Navegador (Browser Source) transparente no teu PC para receberes todos os overlays, alertas e roleta em tempo real:',
-                style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.35),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF04091A),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.5)),
+            if (cols == 1)
+              ...menuItems
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: menuItems.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 4,
+                  mainAxisExtent: 74,
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: SelectableText(obsUrl, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Colors.greenAccent)),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: obsUrl));
-                        _showSnack('✅ Link Browser Source copiado!');
-                      },
-                      icon: const Icon(Icons.copy_rounded, size: 15),
-                      label: const Text('Copiar', style: TextStyle(fontSize: 11.5)),
-                    ),
-                  ],
-                ),
+                itemBuilder: (_, i) => menuItems[i],
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: _neonCard(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.cast_connected_rounded, color: Color(0xFFA855F7), size: 22),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text('ESPELHAR & SINCRONIZAR 2.º EQUIPAMENTO', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFFA855F7))),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Usa este código no segundo telemóvel ou tablet para controlar o Stream Deck HELL e os clipes à distância em tempo real:',
-                style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.35),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  SelectableText(_syncCode, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 2, color: Colors.white)),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFA855F7)),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: _syncCode));
-                      _showSnack('✅ Código de sincronização copiado!');
-                    },
-                    icon: const Icon(Icons.copy_rounded, size: 15),
-                    label: const Text('Copiar Código', style: TextStyle(fontSize: 11.5)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
-
 
   @override
   Widget build(BuildContext context) {
-    final isOwner = UserAccountManager.isOwnerEmail(widget.user['email']);
-          final titles = [
+    final titles = [
       'HELL CREATOR OS',
       'Centro de Comando',
       'Stream Deck HELL',
       'Overlays Studio',
-      'Automações',
-      'Chat & Voz TTS',
-      'Música',
-      'Fábrica de Conteúdos',
-      'Ligações & Espelhamento',
-      'Informações',
+      'Automações & Apoios',
+      'Música DMCA-Free',
     ];
 
-        final screens = [
+    final screens = [
       _buildHomeTab(),
-           ControlCenterScreen(
+      ControlCenterScreen(
         user: widget.user,
         onUserUpdated: widget.onUserUpdated,
         onLogout: widget.onLogout,
@@ -1198,11 +898,10 @@ class _MainShellState extends State<MainShell> {
           setState(() => _activePlatforms[platId] = isNowOn);
           final handle = (_platformHandles[platId] ?? '').trim();
           if (isNowOn && handle.isNotEmpty) {
-  await _getConnector(platId).connect(platId, handle);
-} else if (!isNowOn) {
-  await _getConnector(platId).disconnect();
-}
-
+            await _getConnector(platId).connect(platId, handle);
+          } else if (!isNowOn) {
+            await _getConnector(platId).disconnect();
+          }
         },
         onValidateSyncCode: (code) {
           if (code.isNotEmpty) {
@@ -1224,8 +923,7 @@ class _MainShellState extends State<MainShell> {
         buildOfficialVoiceScreen: () => HellChatAndTtsLiveScreen(currentUser: widget.user),
         buildOfficialMusicScreen: () => MusicBackgroundScreen(bgPlayer: bgMusicPlayer),
       ),
-
-            const SizedBox.shrink(),
+      const SizedBox.shrink(),
       const LiveOverlaysStudioScreen(),
       ActionsStudioTab(
         alertsList: _alertsList,
@@ -1238,21 +936,10 @@ class _MainShellState extends State<MainShell> {
         onSpeakVoice: (txt) => _speakRealVoice(txt),
         onStateChanged: () => setState(() {}),
       ),
-            Column(children: <Widget>[
-        Expanded(child: HellChatAndTtsLiveScreen(currentUser: widget.user)),
-      ]),
-      Column(children: <Widget>[
-        Expanded(child: MusicBackgroundScreen(bgPlayer: bgMusicPlayer)),
-      ]),
-      const ContentFactoryScreen(),
-      _buildSettingsTab(),
-
-      const HellInfoHubScreen(),
+      MusicBackgroundScreen(bgPlayer: bgMusicPlayer),
     ];
 
-    final sponsor = SponsorBannerManager.activeSponsors.isNotEmpty
-        ? SponsorBannerManager.activeSponsors[_sponsorIndex % SponsorBannerManager.activeSponsors.length]
-        : null;
+    final obsUrl = 'http://${LocalObsServer.localIp}:${LocalObsServer.port}/overlay';
 
     return PopScope(
       canPop: _selectedIndex == 0,
@@ -1280,91 +967,45 @@ class _MainShellState extends State<MainShell> {
           : Scaffold(
               appBar: AppBar(
                 centerTitle: true,
-                       leading: _selectedIndex == 0
-            ? TopLeftProfileAvatarButton(
-                user: widget.user,
-                onUserUpdated: (updated) {
-                  setState(() {
-                    widget.user.clear();
-                    widget.user.addAll(updated);
-                  });
-                },
-                onAccountDeletedOrSuspended: () {
-                  if (mounted) {
-                    Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
-                  }
-                },
-              )
-            : IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _selectedIndex = 0)),
-                            title: _selectedIndex == 0
-                    ? FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text('HELL', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 21, letterSpacing: 4.5, color: Colors.white, height: 1.0)),
-                            const Text('CREATOR', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 10, letterSpacing: 3.2, color: Color(0xFF38BDF8), height: 1.15)),
-                            const SizedBox(height: 3),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF0A1433),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.35), width: 0.8),
-                              ),
-                              child: const Text(
-                                'UM CRIADOR • VÁRIAS PLATAFORMAS • CONTROLO TOTAL',
-                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 8.0, letterSpacing: 1.0, color: Colors.white70),
-                              ),
-                            ),
-                          ],
-                        ),
+                leading: _selectedIndex == 0
+                    ? TopLeftProfileAvatarButton(
+                        user: widget.user,
+                        onUserUpdated: (updated) {
+                          setState(() {
+                            widget.user.clear();
+                            widget.user.addAll(updated);
+                          });
+                        },
+                        onAccountDeletedOrSuspended: () {
+                          if (mounted) {
+                            Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                          }
+                        },
                       )
-                    : Text(
-                        titles[_selectedIndex],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5),
-                      ),
-
-
-              ),
-                            body: screens[_selectedIndex],
-
-              bottomNavigationBar: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (sponsor != null)
-                    GestureDetector(
-                      onTap: () => launchUrl(Uri.parse(sponsor['url']!), mode: LaunchMode.externalApplication),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0B1636),
-                          border: Border(top: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.35))),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.campaign_outlined, size: 14, color: Color(0xFF38BDF8)),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                sponsor['title']!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 10.5, color: Colors.white70, fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                 
+                    : IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => setState(() => _selectedIndex = 0)),
+                title: _selectedIndex == 0
+                    ? const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('HELL', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 21, letterSpacing: 4.5, color: Colors.white, height: 1.0)),
+                          Text('CREATOR', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 10, letterSpacing: 3.2, color: Color(0xFF38BDF8), height: 1.15)),
+                        ],
+                      )
+                    : Text(titles[_selectedIndex], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5)),
+                actions: [
+                  IconButton(
+                    tooltip: 'Copiar Link OBS / TikTok Studio ($obsUrl)',
+                    icon: const Icon(Icons.sensors_rounded, color: Color(0xFF38BDF8), size: 21),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: obsUrl));
+                      _showSnack('✅ Link Overlay OBS copiado: $obsUrl');
+                    },
+                  ),
                 ],
               ),
+              body: screens[_selectedIndex],
             ),
     );
   }
 }
+
