@@ -889,7 +889,7 @@ class _MainShellState extends State<MainShell> {
       _menuTile(Icons.record_voice_over_outlined, 'Chat & Voz TTS', () => setState(() => _selectedIndex = 5), badge: 'VOZES & CHAT'),
       _menuTile(Icons.music_note_outlined, 'Música', () => setState(() => _selectedIndex = 6), badge: 'PLAYER'),
       _menuTile(Icons.movie_filter_outlined, 'Fábrica de Conteúdos', () => setState(() => _selectedIndex = 7), badge: 'CLIPES 9:16'),
-      _menuTile(Icons.hub_rounded, 'Integrações & Estúdio', () => setState(() => _selectedIndex = 8), badge: 'OBS & CONTAS'),
+      _menuTile(Icons.hub_rounded, 'Ligações & Espelhamento', () => setState(() => _selectedIndex = 8), badge: 'OBS & CONTAS'),
       _menuTile(Icons.info_outline, 'Informações', () => setState(() => _selectedIndex = 9), badge: 'GUIA & FAQ'),
     ];
 
@@ -1060,7 +1060,7 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-   Widget _buildSettingsTab() {
+    Widget _buildSettingsTab() {
     final obsUrl = 'http://${LocalObsServer.localIp}:${LocalObsServer.port}/overlay';
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -1124,7 +1124,7 @@ class _MainShellState extends State<MainShell> {
                   Icon(Icons.cast_connected_rounded, color: Color(0xFFA855F7), size: 22),
                   SizedBox(width: 8),
                   Expanded(
-                    child: Text('SINCRONIZAR 2.º EQUIPAMENTO (TELEMÓVEL / TABLET)', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFFA855F7))),
+                    child: Text('ESPELHAR & SINCRONIZAR 2.º EQUIPAMENTO', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFFA855F7))),
                   ),
                 ],
               ),
@@ -1152,50 +1152,10 @@ class _MainShellState extends State<MainShell> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: _neonCard(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Idioma da Aplicação', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: _appLang,
-                dropdownColor: const Color(0xFF0B1636),
-                items: const [
-                  DropdownMenuItem(value: 'pt', child: Text('Português (Portugal)')),
-                  DropdownMenuItem(value: 'en', child: Text('English')),
-                  DropdownMenuItem(value: 'es', child: Text('Español')),
-                ],
-                onChanged: (v) async {
-                  if (v != null) {
-                    setState(() => _appLang = v);
-                    await _saveSettings();
-                  }
-                },
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: _neonCard(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(padding: EdgeInsets.only(left: 12, top: 4, bottom: 4), child: Text('Tema Visual', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold))),
-              RadioListTile<String>(activeColor: const Color(0xFF38BDF8), title: const Text('Azul Néon (Padrão)'), value: 'azul', groupValue: widget.currentTheme, onChanged: (v) => widget.onThemeChanged(v!)),
-              RadioListTile<String>(activeColor: const Color(0xFF38BDF8), title: const Text('Escuro Profundo'), value: 'escuro', groupValue: widget.currentTheme, onChanged: (v) => widget.onThemeChanged(v!)),
-              RadioListTile<String>(activeColor: const Color(0xFF38BDF8), title: const Text('Claro'), value: 'claro', groupValue: widget.currentTheme, onChanged: (v) => widget.onThemeChanged(v!)),
-            ],
-          ),
-        ),
       ],
     );
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -1209,7 +1169,7 @@ class _MainShellState extends State<MainShell> {
       'Chat & Voz TTS',
       'Música',
       'Fábrica de Conteúdos',
-      'Integrações & Estúdio',
+      'Ligações & Espelhamento',
       'Informações',
     ];
 
@@ -1367,18 +1327,7 @@ class _MainShellState extends State<MainShell> {
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5),
                       ),
 
-                      actions: [
-          IconButton(
-            tooltip: 'Terminar Sessão (Logout)',
-            icon: const Icon(Icons.logout_rounded, color: Colors.redAccent),
-            onPressed: () async {
-              await UserAccountManager.logout();
-              if (mounted) {
-                Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
-              }
-            },
-          ),
-        ],
+
               ),
                             body: screens[_selectedIndex],
 
