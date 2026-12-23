@@ -1773,7 +1773,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                                         ],
                                       ),
                                       Divider(color: Colors.white12),
-                                      Expanded(
+                                                                            Expanded(
                                         child: Center(
                                           child: Text(
                                             'Mensagens e presentes da live sincronizados em tempo real aqui.',
@@ -1791,3 +1791,13 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                         ),
                       ),
                     ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
