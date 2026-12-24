@@ -987,7 +987,6 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
       if (widget.activePlatforms[p['id']] != true) return sum;
       return sum + (LocalObsServer.platformViewers[p['key']] ?? 0);
     });
-    final bool isClipping = LocalObsServer.clipState['isRecording'] == true;
 
     return Container(
       width: double.infinity,
@@ -1125,119 +1124,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
               );
             }),
           ),
-          const SizedBox(height: 8),
-
-          // Linha 3: Faixa de Ações Rápidas 3D (Estilo Teclas Stream Deck)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _cockpitQuickKey(
-                  icon: isClipping ? Icons.stop_circle_rounded : Icons.movie_creation_rounded,
-                  label: isClipping ? 'Parar Clipe' : 'Clipar -30s',
-                  color: isClipping ? Colors.redAccent : const Color(0xFFF43F5E),
-                  active: isClipping,
-                  onTap: () {
-                    setState(() {
-                      if (!isClipping) {
-                        LocalObsServer.clipState['isRecording'] = true;
-                        LocalObsServer.clipState['startedAt'] = DateTime.now().millisecondsSinceEpoch;
-                      } else {
-                        final startMs = (LocalObsServer.clipState['startedAt'] as int?) ?? DateTime.now().millisecondsSinceEpoch;
-                        final durSec = 30 + ((DateTime.now().millisecondsSinceEpoch - startMs) ~/ 1000);
-                        LocalObsServer.clipState['isRecording'] = false;
-                        LocalObsServer.clipState['startedAt'] = 0;
-                        LocalObsServer.recordedClips.insert(0, {
-                          'id': 'clip_${DateTime.now().millisecondsSinceEpoch}',
-                          'title': 'Clipe Cockpit (-30s + ${durSec - 30}s)',
-                          'duration': '${(durSec ~/ 60).toString().padLeft(2, '0')}:${(durSec % 60).toString().padLeft(2, '0')}',
-                          'aspect': '9:16',
-                          'source': 'OBS / Streamlabs / TikTok Studio',
-                        });
-                      }
-                    });
-                  },
-                ),
-                _cockpitQuickKey(
-                  icon: Icons.pause_circle_filled_rounded,
-                  label: 'Pausa BRB',
-                  color: Colors.amberAccent,
-                  onTap: () {
-                    try {
-                      widget.socket?.emit('remote_command', {'room': _activeRoomName(), 'command': 'scene', 'payload': 'brb'});
-                    } catch (_) {}
-                  },
-                ),
-                _cockpitQuickKey(
-                  icon: Icons.casino_rounded,
-                  label: 'Roleta OBS',
-                  color: const Color(0xFFA855F7),
-                  onTap: () {
-                    try {
-                      widget.socket?.emit('remote_command', {'room': _activeRoomName(), 'command': 'wheel'});
-                    } catch (_) {}
-                  },
-                ),
-                _cockpitQuickKey(
-                  icon: _panicMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-                  label: _panicMuted ? 'Mudo Ativo' : 'Silenciar',
-                  color: _panicMuted ? Colors.redAccent : const Color(0xFF10B981),
-                  active: _panicMuted,
-                  onTap: _togglePanicMute,
-                ),
-                _cockpitQuickKey(
-                  icon: Icons.tune_rounded,
-                  label: 'Janelas',
-                  color: const Color(0xFF38BDF8),
-                  onTap: _openAddRemoveWindowsDialog,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _cockpitQuickKey({
-    required IconData icon,
-    required String label,
-    required Color color,
-    required VoidCallback onTap,
-    bool active = false,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 7),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: active
-                  ? [color.withOpacity(0.45), color.withOpacity(0.18)]
-                  : [const Color(0xFF112252), const Color(0xFF060C1F)],
-            ),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: active ? color : color.withOpacity(0.45), width: active ? 1.6 : 1.1),
-            boxShadow: [BoxShadow(color: color.withOpacity(active ? 0.35 : 0.12), blurRadius: 8)],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: color),
-              const SizedBox(width: 5),
-              Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Colors.white)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
+         
 
   void _openChatCustomizationDialog() {
     final bgColors = [
