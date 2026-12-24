@@ -100,274 +100,6 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
   int _goalLevel = 1;
   int _goalCurrent = 34;
   int _goalTarget = 50;
-  final String _goalTitle = 'Meta de Novos Seguidores';
-
-  double _tugRatio = 0.54;
-
-  @override
-  void initState() {
-    super.initState();
-    _animCtrl = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat();
-    _loadSponsors();
-    _seedInitialJarBalls();
-    _startJarPhysics();
-    _startSponsorRotation();
-  }
-
-  Future<void> _loadSponsors() async {
-    final p = await SharedPreferences.getInstance();
-    final raw = p.getString('hell_creator_sponsors_v1');
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final list = jsonDecode(raw) as List;
-        if (mounted) {
-          setState(() {
-            _creatorSponsors = list.map((e) => Map<String, String>.from(e as Map)).toList();
-          });
-        }
-      } catch (_) {}
-    }
-  }
-
-  Future<void> _saveSponsors() async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString('hell_creator_sponsors_v1', jsonEncode(_creatorSponsors));
-  }
-
-  void _startSponsorRotation() {
-    _sponsorTimer = Timer.periodic(const Duration(seconds: 12), (_) {
-      if (!mounted || _creatorSponsors.isEmpty || _enabledOverlays['sponsor_rotator'] != true) return;
-      setState(() {
-        _activeSponsorIndex = (_activeSponsorIndex + 1) % _creatorSponsors.length;
-      });
-    });
-  }
-
-  void _seedInitialJarBalls() {
-    final colors = [const Color(0xFFF59E0B), const Color(0xFF38BDF8), const Color(0xFFEC4899), const Color(0xFF22C55E)];
-    final letters = ['M', 'A', 'E', 'B'];
-    final rng = Random(7);
-    for (int i = 0; i < 12; i++) {
-      _jarBalls.add(
-        JarBallParticle(
-          x: 0.24 + rng.nextDouble() * 0.52,
-          y: 0.55 + rng.nextDouble() * 0.34,
-          vy: 0,
-          radius: 8.5,
-          color: colors[i % colors.length],
-          initial: letters[i % letters.length],
-        ),
-      );
-    }
-  }
-
-  void _startJarPhysics() {
-    _physicsTimer = Timer.periodic(const Duration(milliseconds: 30), (_) {
-      if (!mounted || _jarBalls.isEmpty) return;
-      bool changed = false;
-      for (int i = 0; i < _jarBalls.length; i++) {
-        final b = _jarBalls[i];
-        final double floorY = 0.88 - ((i ~/ 5) * 0.11).clamp(0.0, 0.62);
-        if (b.y < floorY) {
-          b.vy += 0.008;
-          b.y = (b.y + b.vy).clamp(0.05, floorY);
-          if (b.y >= floorY) {
-            b.vy = -b.vy * 0.28;
-            if (b.vy.abs() < 0.005) b.vy = 0;
-          }
-          changed = true;
-        }
-      }
-      if (changed) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _animCtrl.dispose();
-    _physicsTimer?.cancel();
-    _bannerTimer?.cancel();
-    _sponsorTimer?.cancel();
-    _tts.stop();
-    super.dispose();
-  }
-
-  void _triggerCelebrationBanner({
-    required String type,
-    required String user,
-    required String detail,
-    String? ttsLine,
-  }) {
-    _bannerTimer?.cancel();
-    HapticFeedback.heavyImpact();
-    setState(() {
-      _activeBannerType = type;
-      _activeBannerUser = user;
-      _activeBannerDetail = detail;
-    });
-
-    if (_enabledOverlays['tts_chat'] == true && ttsLine != null && ttsLine.isNotEmpty) {
-      _speakChatLine(ttsLine);
-    }
-
-    _bannerTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _activeBannerType = null);
-    });
-  }
-
-  Future<void> _speakChatLine(String text) async {
-    try {
-      await _tts.stop();
-      await _tts.setLanguage('pt-PT');
-      await _tts.setPitch(1.05);
-      await _tts.setSpeechRate(0.54);
-      await _tts.speak(text);
-    } catch (_) {}
-  }
-
-  void _openAddSponsorDialog() {
-    final brandCtrl = TextEditingController();
-    final textCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF060C1F),
-        title: const Text('Novo Banner / Código', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: brandCtrl, decoration: const InputDecoration(labelText: 'Marca / Código', isDense: true)),
-            const SizedBox(height: 8),
-            TextField(controller: textCtrl, decoration: const InputDecoration(labelText: 'Mensagem no Overlay', isDense: true)),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          ElevatedButton(
-            onPressed: () {
-              if (brandCtrl.text.trim().isNotEmpty && textCtrl.text.trim().isNotEmpty) {
-                setState(() {
-                  _creatorSponsors.add({
-                    'brand': brandCtrl.text.trim().toUpperCase(),
-                    'text': textCtrl.text.trim(),
-                    'color': '0xFF38BDF8',
-                  });
-                  _activeSponsorIndex = _creatorSponsors.length - 1;
-                });
-                _saveSponsors();
-                Navigator.pop(ctx);
-              }
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
-    );
-  }
-import 'dart:async';
-import 'dart:convert';
-import 'dart:math';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_tts/flutter_tts.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'live_connectors.dart';
-
-class LiveSupporter {
-  final String name;
-  final int coins;
-  final int likes;
-  final Color accent;
-
-  LiveSupporter({
-    required this.name,
-    required this.coins,
-    required this.likes,
-    required this.accent,
-  });
-
-  LiveSupporter copyWith({int? coins, int? likes}) => LiveSupporter(
-        name: name,
-        coins: coins ?? this.coins,
-        likes: likes ?? this.likes,
-        accent: accent,
-      );
-}
-
-class JarBallParticle {
-  double x;
-  double y;
-  double vy;
-  final double radius;
-  final Color color;
-  final String initial;
-
-  JarBallParticle({
-    required this.x,
-    required this.y,
-    required this.vy,
-    required this.radius,
-    required this.color,
-    required this.initial,
-  });
-}
-
-class LiveOverlaysStudioScreen extends StatefulWidget {
-  final Function(String, dynamic)? onSendDeckCommand;
-
-  const LiveOverlaysStudioScreen({super.key, this.onSendDeckCommand});
-
-  @override
-  State<LiveOverlaysStudioScreen> createState() => _LiveOverlaysStudioScreenState();
-}
-
-class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _animCtrl;
-  final FlutterTts _tts = FlutterTts();
-
-  bool _isVerticalStage = true;
-  final Map<String, Offset> _widgetPositions = <String, Offset>{
-    'podium_coins': const Offset(0.06, 0.06),
-    'multi_goal': const Offset(0.06, 0.28),
-    'gift_jar': const Offset(0.60, 0.45),
-    'sponsor_rotator': const Offset(0.06, 0.80),
-  };
-
-  final Map<String, bool> _enabledOverlays = <String, bool>{
-    'podium_coins': true,
-    'gift_jar': true,
-    'multi_goal': true,
-    'tug_of_war': true,
-    'sponsor_rotator': true,
-    'tts_chat': true,
-  };
-
-  final List<LiveSupporter> _supporters = <LiveSupporter>[
-    LiveSupporter(name: 'Maitii', coins: 1850, likes: 9800, accent: const Color(0xFFF59E0B)),
-    LiveSupporter(name: 'AnaVIP', coins: 1340, likes: 8700, accent: const Color(0xFF38BDF8)),
-    LiveSupporter(name: 'EndGame', coins: 860, likes: 7600, accent: const Color(0xFFEC4899)),
-  ];
-
-  List<Map<String, String>> _creatorSponsors = <Map<String, String>>[
-    {'brand': 'CÓDIGO CRIADOR', 'text': 'Usa o código HELL na loja oficial!', 'color': '0xFF38BDF8'},
-    {'brand': 'DISCORD OFICIAL', 'text': 'Junta-te ao nosso servidor ao vivo!', 'color': '0xFF6366F1'},
-  ];
-  int _activeSponsorIndex = 0;
-  Timer? _sponsorTimer;
-
-  final List<JarBallParticle> _jarBalls = <JarBallParticle>[];
-  Timer? _physicsTimer;
-
-  String? _activeBannerType;
-  String _activeBannerUser = '';
-  String _activeBannerDetail = '';
-  Timer? _bannerTimer;
-
-  int _goalLevel = 1;
-  int _goalCurrent = 34;
-  int _goalTarget = 50;
-  final String _goalTitle = 'Meta de Novos Seguidores';
-
   double _tugRatio = 0.54;
 
   @override
@@ -616,7 +348,6 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
           children: [
             Column(
               children: [
-                // METADE SUPERIOR: PALCO VISUAL COMPACTO (SEM SCROLL INFINITO)
                 Expanded(
                   flex: 5,
                   child: Container(
@@ -726,7 +457,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
                                                 borderRadius: BorderRadius.circular(12),
                                                 border: Border.all(color: const Color(0xFF38BDF8)),
                                               ),
-                                              child: CustomPaint(painter: _GiftJarPainter(balls: _jarBalls)),
+                                              child: CustomPaint(painter: _GiftJarPainter(_jarBalls)),
                                             ),
                                           ),
                                         if (_enabledOverlays['sponsor_rotator'] == true && currentSponsor != null)
@@ -757,7 +488,6 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
                   ),
                 ),
 
-                // METADE INFERIOR: ABAS COMPACTAS SEM SCROLL INFINITO
                 Container(
                   margin: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
@@ -905,12 +635,10 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
     );
   }
 }
-  }
-
 
 class _GiftJarPainter extends CustomPainter {
   final List<JarBallParticle> balls;
-  _GiftJarPainter({required this.balls});
+  _GiftJarPainter(this.balls);
 
   @override
   void paint(Canvas canvas, Size size) {
