@@ -1575,180 +1575,151 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                           children: [
                             Expanded(
                               flex: 3,
-                              child: Container(
-                                // Chassis físico de alumínio escovado 3D com borda biselada
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(28),
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      const Color(0xFF1A2234).withOpacity(0.85),
-                                      const Color(0xFF070B14).withOpacity(0.92),
-                                      const Color(0xFF111827).withOpacity(0.88),
-                                    ],
-                                  ),
-                                  border: Border.all(color: Colors.white.withOpacity(0.14), width: 1.5),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.85),
-                                      blurRadius: 24,
-                                      offset: const Offset(0, 10),
-                                    ),
-                                  ],
-                                ),
-                                child: Column(
-                                  children: [
-                                    Expanded(
-                                      child: LayoutBuilder(
-                                        builder: (context, constraints) {
-                                          const double spacing = 10.0;
-                                          const double pad = 12.0;
-                                          final double availW = (constraints.maxWidth - (pad * 2) - (spacing * (effectiveCols - 1))).clamp(80.0, 4000.0);
-                                          final double availH = (constraints.maxHeight - (pad * 2) - (spacing * (effectiveRows - 1))).clamp(80.0, 4000.0);
-                                          final double cellW = availW / effectiveCols;
-                                          final double cellH = availH / effectiveRows;
-                                          final double exactAspectRatio = (cellW / cellH).clamp(0.42, 3.2);
-                                          final double minDim = min(cellW, cellH);
-                                          final double dynamicIconSize = (minDim * 0.34).clamp(18.0, 46.0);
-                                          final double dynamicFontSize = (minDim * 0.125).clamp(8.5, 14.0);
+                                                           child: Column(
+                                children: [
+                                  Expanded(
+                                    child: LayoutBuilder(
+                                      builder: (context, constraints) {
+                                        const double spacing = 10.0;
+                                        const double pad = 8.0;
+                                        final double availW = (constraints.maxWidth - (pad * 2) - (spacing * (effectiveCols - 1))).clamp(80.0, 4000.0);
+                                        final double availH = (constraints.maxHeight - (pad * 2) - (spacing * (effectiveRows - 1))).clamp(80.0, 4000.0);
+                                        final double cellW = availW / effectiveCols;
+                                        final double cellH = availH / effectiveRows;
+                                        final double exactAspectRatio = (cellW / cellH).clamp(0.42, 3.2);
+                                        final double minDim = min(cellW, cellH);
+                                        final double dynamicIconSize = (minDim * 0.34).clamp(18.0, 46.0);
+                                        final double dynamicFontSize = (minDim * 0.125).clamp(8.5, 14.0);
 
-                                          return PageView.builder(
-                                            controller: _pageCtrl,
-                                            onPageChanged: (p) => setState(() => _currentPage = p),
-                                            itemCount: pageCount,
-                                            itemBuilder: (context, pageIndex) {
-                                              final start = pageIndex * totalPerPage;
-                                              final end = (start + totalPerPage).clamp(0, displayTotalItems);
-                                              final int itemCountInPage = end - start;
+                                        return PageView.builder(
+                                          controller: _pageCtrl,
+                                          onPageChanged: (p) => setState(() => _currentPage = p),
+                                          itemCount: pageCount,
+                                          itemBuilder: (context, pageIndex) {
+                                            final start = pageIndex * totalPerPage;
+                                            final end = (start + totalPerPage).clamp(0, displayTotalItems);
+                                            final int itemCountInPage = end - start;
 
-                                              return Padding(
-                                                padding: const EdgeInsets.all(pad),
-                                                child: GridView.builder(
-                                                  physics: const NeverScrollableScrollPhysics(),
-                                                  itemCount: itemCountInPage,
-                                                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                                    crossAxisCount: effectiveCols,
-                                                    crossAxisSpacing: spacing,
-                                                    mainAxisSpacing: spacing,
-                                                    childAspectRatio: exactAspectRatio,
-                                                  ),
-                                                  itemBuilder: (ctx, idx) {
-                                                    final int realIndex = start + idx;
-                                                    if (realIndex >= _buttons.length) {
-                                                      return _buildAddSlotGlassKey(dynamicIconSize, dynamicFontSize);
-                                                    }
+                                            return Padding(
+                                              padding: const EdgeInsets.all(pad),
+                                              child: GridView.builder(
+                                                physics: const NeverScrollableScrollPhysics(),
+                                                itemCount: itemCountInPage,
+                                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                                  crossAxisCount: effectiveCols,
+                                                  crossAxisSpacing: spacing,
+                                                  mainAxisSpacing: spacing,
+                                                  childAspectRatio: exactAspectRatio,
+                                                ),
+                                                itemBuilder: (ctx, idx) {
+                                                  final int realIndex = start + idx;
+                                                  if (realIndex >= _buttons.length) {
+                                                    return _buildAddSlotGlassKey(dynamicIconSize, dynamicFontSize);
+                                                  }
 
-                                                    final b = _buttons[realIndex];
+                                                  final b = _buttons[realIndex];
 
-                                                    return DragTarget<int>(
-                                                      onWillAcceptWithDetails: (details) => details.data != realIndex,
-                                                      onAcceptWithDetails: (details) {
-                                                        final fromIdx = details.data;
-                                                        setState(() {
-                                                          final moved = _buttons.removeAt(fromIdx);
-                                                          _buttons.insert(realIndex, moved);
-                                                        });
-                                                        _saveDeckPrefs();
-                                                      },
-                                                      builder: (context, candidateData, _) {
-                                                        final keyWidget = GestureDetector(
-                                                          onTap: () => _executeKeyAction(realIndex, b),
-                                                          onLongPress: () {
-                                                            HapticFeedback.heavyImpact();
-                                                            _openProKeyEditorModal(realIndex);
-                                                          },
-                                                          child: _buildSingleGlassDeckKey(
-                                                            realIndex,
-                                                            b,
-                                                            effectiveCols: effectiveCols,
-                                                            effectiveRows: effectiveRows,
-                                                            iconSize: dynamicIconSize,
-                                                            fontSize: dynamicFontSize,
-                                                            isDraggingHover: candidateData.isNotEmpty,
-                                                          ),
-                                                        );
+                                                  return DragTarget<int>(
+                                                    onWillAcceptWithDetails: (details) => details.data != realIndex,
+                                                    onAcceptWithDetails: (details) {
+                                                      final fromIdx = details.data;
+                                                      setState(() {
+                                                        final moved = _buttons.removeAt(fromIdx);
+                                                        _buttons.insert(realIndex, moved);
+                                                      });
+                                                      _saveDeckPrefs();
+                                                    },
+                                                    builder: (context, candidateData, _) {
+                                                      final keyWidget = GestureDetector(
+                                                        onTap: () => _executeKeyAction(realIndex, b),
+                                                        onDoubleTap: () => _openProKeyEditorModal(realIndex),
+                                                        child: _buildSingleGlassDeckKey(
+                                                          realIndex,
+                                                          b,
+                                                          effectiveCols: effectiveCols,
+                                                          effectiveRows: effectiveRows,
+                                                          iconSize: dynamicIconSize,
+                                                          fontSize: dynamicFontSize,
+                                                          isDraggingHover: candidateData.isNotEmpty,
+                                                        ),
+                                                      );
 
-                                                        return Draggable<int>(
-                                                          data: realIndex,
-                                                          feedback: Material(
-                                                            color: Colors.transparent,
-                                                            child: SizedBox(
-                                                              width: cellW.clamp(68.0, 180.0),
-                                                              height: cellH.clamp(58.0, 150.0),
-                                                              child: _buildSingleGlassDeckKey(
-                                                                realIndex,
-                                                                b,
-                                                                effectiveCols: effectiveCols,
-                                                                effectiveRows: effectiveRows,
-                                                                iconSize: dynamicIconSize,
-                                                                fontSize: dynamicFontSize,
-                                                                isDraggingHover: true,
-                                                              ),
+                                                      return LongPressDraggable<int>(
+                                                        delay: const Duration(milliseconds: 650),
+                                                        data: realIndex,
+                                                        onDragStarted: () => HapticFeedback.heavyImpact(),
+                                                        feedback: Material(
+                                                          color: Colors.transparent,
+                                                          child: SizedBox(
+                                                            width: cellW.clamp(68.0, 180.0),
+                                                            height: cellH.clamp(58.0, 150.0),
+                                                            child: _buildSingleGlassDeckKey(
+                                                              realIndex,
+                                                              b,
+                                                              effectiveCols: effectiveCols,
+                                                              effectiveRows: effectiveRows,
+                                                              iconSize: dynamicIconSize,
+                                                              fontSize: dynamicFontSize,
+                                                              isDraggingHover: true,
                                                             ),
                                                           ),
-                                                          childWhenDragging: Opacity(opacity: 0.25, child: keyWidget),
-                                                          child: keyWidget,
-                                                        );
-                                                      },
-                                                    );
-                                                  },
-                                                ),
-                                              );
-                                            },
-                                          );
-                                        },
-                                      ),
-                                    ),
-                                    if (pageCount > 1)
-                                      Padding(
-                                        padding: const EdgeInsets.only(bottom: 4),
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: List.generate(pageCount, (pIdx) {
-                                            final active = pIdx == _currentPage;
-                                            return GestureDetector(
-                                              onTap: () => _pageCtrl.animateToPage(pIdx, duration: const Duration(milliseconds: 260), curve: Curves.easeOut),
-                                              child: AnimatedContainer(
-                                                duration: const Duration(milliseconds: 200),
-                                                margin: const EdgeInsets.symmetric(horizontal: 4),
-                                                width: active ? 18 : 7,
-                                                height: 6,
-                                                decoration: BoxDecoration(
-                                                  borderRadius: BorderRadius.circular(999),
-                                                  color: active ? const Color(0xFF38BDF8) : Colors.white24,
-                                                ),
+                                                        ),
+                                                        childWhenDragging: Opacity(opacity: 0.22, child: keyWidget),
+                                                        child: keyWidget,
+                                                      );
+                                                    },
+                                                  );
+                                                },
                                               ),
                                             );
-                                          }),
-                                        ),
-                                      ),
-                                    Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.symmetric(vertical: 7),
-                                      decoration: BoxDecoration(
-                                        border: Border(top: BorderSide(color: Colors.white.withOpacity(0.06), width: 1)),
-                                        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(27)),
-                                      ),
-                                      child: const Row(
+                                          },
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  if (pageCount > 1)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Row(
                                         mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(Icons.bolt_rounded, size: 12, color: Color(0xFF38BDF8)),
-                                          SizedBox(width: 6),
-                                          Text(
-                                            'HELL CREATOR',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w900,
-                                              letterSpacing: 3.6,
-                                              color: Colors.white70,
+                                        children: List.generate(pageCount, (pIdx) {
+                                          final active = pIdx == _currentPage;
+                                          return GestureDetector(
+                                            onTap: () => _pageCtrl.animateToPage(pIdx, duration: const Duration(milliseconds: 260), curve: Curves.easeOut),
+                                            child: AnimatedContainer(
+                                              duration: const Duration(milliseconds: 200),
+                                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                                              width: active ? 18 : 7,
+                                              height: 6,
+                                              decoration: BoxDecoration(
+                                                borderRadius: BorderRadius.circular(999),
+                                                color: active ? const Color(0xFF38BDF8) : Colors.white24,
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          );
+                                        }),
                                       ),
                                     ),
-                                  ],
-                                ),
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 6),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.bolt_rounded, size: 12, color: Color(0xFF38BDF8)),
+                                        SizedBox(width: 6),
+                                        Text(
+                                          'HELL CREATOR',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w900,
+                                            letterSpacing: 3.6,
+                                            color: Colors.white70,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             if (_showSideChat) ...[
@@ -1759,7 +1730,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF060C1F).withOpacity(0.88),
-                                    borderRadius: BorderRadius.circular(24),
+                                    borderRadius: BorderRadius.circular(20),
                                     border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45)),
                                   ),
                                   child: const Column(
@@ -1773,7 +1744,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                                         ],
                                       ),
                                       Divider(color: Colors.white12),
-                                                                            Expanded(
+                                      Expanded(
                                         child: Center(
                                           child: Text(
                                             'Mensagens e presentes da live sincronizados em tempo real aqui.',
