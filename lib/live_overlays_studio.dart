@@ -905,6 +905,8 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen> wit
     );
   }
 }
+  }
+
 
 class _GiftJarPainter extends CustomPainter {
   final List<JarBallParticle> balls;
