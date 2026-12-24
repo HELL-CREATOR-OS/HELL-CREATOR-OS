@@ -1114,19 +1114,16 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
                             Text(
                               '$viewers',
                               style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.greenAccent),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
+                                          );
             }),
           ),
-         
+        ],
+      ),
+    );
+  }
 
   void _openChatCustomizationDialog() {
+
     final bgColors = [
       const Color(0xFF04091A),
       const Color(0xFF000000),
