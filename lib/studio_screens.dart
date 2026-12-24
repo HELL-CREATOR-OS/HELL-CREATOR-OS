@@ -1057,7 +1057,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
           ),
           const SizedBox(height: 8),
 
-          // Linha 2: Plataformas Ao Vivo (100% da largura)
+                  // Linha 2: Plataformas Ao Vivo (100% da largura)
           Row(
             children: List.generate(platforms.length, (index) {
               final p = platforms[index];
@@ -1114,7 +1114,14 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
                             Text(
                               '$viewers',
                               style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.greenAccent),
-                                          );
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
             }),
           ),
         ],
