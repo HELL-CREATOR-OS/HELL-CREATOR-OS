@@ -13,6 +13,9 @@ class LocalObsServer {
   static HttpServer? _server;
   static String localIp = '127.0.0.1';
   static int port = 8765;
+  static String detectedBroadcaster = 'Aguardar Software';
+  static DateTime? lastBroadcasterPing;
+  static bool get isBroadcasterConnected => lastBroadcasterPing != null && DateTime.now().difference(lastBroadcasterPing!).inSeconds <= 6;
   static Map<String, dynamic> latestAlert = <String, dynamic>{};
   static Map<String, dynamic> latestGoal = <String, dynamic>{'title': 'Meta da Live', 'current': 0, 'target': 1000};
   static Map<String, dynamic> latestTimer = <String, dynamic>{'seconds': 1800, 'running': false};
@@ -76,6 +79,33 @@ class LocalObsServer {
       _server = await HttpServer.bind(InternetAddress.anyIPv4, port);
       _server!.listen((HttpRequest req) async {
         req.response.headers.add('Access-Control-Allow-Origin', '*');
+              final customApp = (req.uri.queryParameters['app'] ?? '').trim();
+      final ua = (req.headers.value('user-agent') ?? '').toLowerCase();
+      if (customApp.isNotEmpty) {
+        detectedBroadcaster = customApp;
+        lastBroadcasterPing = DateTime.now();
+      } else if (ua.contains('tiktok') || ua.contains('bytedance')) {
+        detectedBroadcaster = 'TikTok LIVE Studio';
+        lastBroadcasterPing = DateTime.now();
+      } else if (ua.contains('streamlabs')) {
+        detectedBroadcaster = 'Streamlabs';
+        lastBroadcasterPing = DateTime.now();
+      } else if (ua.contains('obs/') || ua.contains('obs-browser')) {
+        detectedBroadcaster = 'OBS Studio';
+        lastBroadcasterPing = DateTime.now();
+      } else if (ua.contains('prism')) {
+        detectedBroadcaster = 'Prism Live Studio';
+        lastBroadcasterPing = DateTime.now();
+      } else if (ua.contains('xsplit')) {
+        detectedBroadcaster = 'XSplit';
+        lastBroadcasterPing = DateTime.now();
+      } else if (req.uri.path == '/api/state' || req.uri.path == '/overlay') {
+        if (detectedBroadcaster == 'Aguardar Software') {
+          detectedBroadcaster = 'Software Ligado';
+        }
+        lastBroadcasterPing = DateTime.now();
+      }
+
         if (req.uri.path == '/api/state') {
           req.response.headers.contentType = ContentType.json;
           req.response.write(jsonEncode({
