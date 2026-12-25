@@ -1768,143 +1768,115 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final bool isWideDesktop = screenWidth >= 850;
+    final activeRoom = _channelCtrl.text.trim().isEmpty
+        ? 'default'
+        : _channelCtrl.text.trim();
 
     final List<Widget> screens = <Widget>[
       isWideDesktop ? _buildDesktopHubHome() : _buildMobileCompanionHub(),
       ControlCenterScreen(
-        channelCtrl: _channelCtrl,
-        quickChatCtrl: _quickChatCtrl,
+        user: widget.user,
+        onUserUpdated: widget.onUserUpdated,
+        onLogout: widget.onLogout,
+        socket: socket,
+        platformHandles: _platformHandles,
         activePlatforms: _activePlatforms,
-        selectedEncoder: _selectedEncoder,
-        isMuted: _isMuted,
-        allGiftsEnabled: _allGiftsEnabled,
         chatFeed: _chatFeed,
-        alertsList: _alertsList,
-        goalsList: _goalsList,
-        sounds: _sounds,
-        onToggleMute: _toggleMuteState,
-        onToggleAllGifts: (v) => setState(() => _allGiftsEnabled = v),
-        onTogglePlatform: (k) {
+        syncCode: _syncCode,
+        isSecondScreenPaired: _isSecondScreenPaired,
+        engineHost: _engineHost,
+        onEngineHostChanged: (newHost) async {
+          final p = await SharedPreferences.getInstance();
+          await p.setString('hell_engine_host', newHost);
+          if (mounted) setState(() => _engineHost = newHost);
+        },
+        onTogglePlatformLive: (platId, newState) {
           final names = {
             'tiktok': 'TikTok LIVE',
             'twitch': 'Twitch',
             'youtube': 'YouTube Live',
-            'kick': 'Kick'
+            'kick': 'Kick',
           };
-          _openPlatformSetupDialog(k, names[k] ?? k);
-        },
-        onSelectEncoder: (v) => setState(() => _selectedEncoder = v),
-        onSaveChannel: () {},
-        onSendChat: () {
-          final txt = _quickChatCtrl.text.trim();
-          if (txt.isEmpty) return;
-          setState(() {
-            _chatFeed.insert(0, {
-              'platform': 'creator',
-              'user': 'TU (Criador)',
-              'msg': txt,
-              'type': 'chat',
+          if (!newState) {
+            setState(() {
+              _radarMonitoredPlatforms.remove(platId);
+              _activePlatforms[platId] = false;
             });
-            LocalObsServer.liveChatFeed.add({
-              'platform': 'creator',
-              'user': 'TU (Criador)',
-              'message': txt,
-              'type': 'chat',
-            });
-            _quickChatCtrl.clear();
-          });
-        },
-        onTriggerAlert: (a) {
-          LocalObsServer.pushAlert(
-              'HELL CREATOR', a['name'] ?? 'Alerta', a['media'] ?? '');
-          if (a['ttsThank'] == true) {
-            _speakRealVoice(a['name'] ?? 'Novo alerta!');
-          }
-          _showSnack('Alerta disparado: ${a['name']}');
-        },
-        onUpdateGoalProgress: (g, delta) {
-          setState(() {
-            g['current'] =
-                ((g['current'] as int) + delta).clamp(0, g['target'] as int);
-            LocalObsServer.latestGoal = {
-              'title': g['title'],
-              'current': g['current'],
-              'target': g['target'],
-            };
-          });
-        },
-      ),
-      StreamDeckScreen(
-        sounds: _sounds,
-        isMuted: _isMuted,
-        syncCode: _syncCode,
-        isSecondScreenPaired: _isSecondScreenPaired,
-        onPlaySound: (url) async {
-          if (!_isMuted && url.isNotEmpty) {
-            await sfxAudioPlayer.play(UrlSource(url));
+            _getConnector(platId).disconnect();
+          } else {
+            _openPlatformSetupDialog(platId, names[platId] ?? platId);
           }
         },
-        onTriggerAlert: (name, media) {
-          LocalObsServer.pushAlert('Deck', name, media);
-          _speakRealVoice(name);
-        },
-        onNavigateTab: (idx) => setState(() => _selectedIndex = idx),
-        onToggleMute: _toggleMuteState,
-        onTestGoalOverlay: () {
-          LocalObsServer.pushAlert(
-              'Meta', 'Progresso atualizado pelo Deck!', '');
-        },
-        onPairSecondScreen: (code) {
+        onValidateSyncCode: (code) {
           if (code.trim().toUpperCase() == _syncCode) {
             setState(() => _isSecondScreenPaired = true);
             _showSnack('Segundo ecrã emparelhado com sucesso!');
           }
         },
+        buildOfficialAutomationsScreen: () => ActionsStudioTab(
+          alertsList: _alertsList,
+          goalsList: _goalsList,
+          sounds: _sounds,
+          sfxPlayer: sfxAudioPlayer,
+          voiceRecorder: _voiceRecorder,
+          allGiftsEnabled: _allGiftsEnabled,
+          onToggleAllGifts: (v) => setState(() => _allGiftsEnabled = v),
+          onSpeakVoice: _speakRealVoice,
+          onStateChanged: () {
+            if (mounted) setState(() {});
+          },
+        ),
+        buildOfficialVoiceScreen: () => HellChatAndTtsLiveScreen(
+          controller: _globalChatTts,
+          onBack: () => Navigator.of(context).pop(),
+        ),
+        buildOfficialMusicScreen: () => MusicBackgroundScreen(
+          bgPlayer: bgMusicPlayer,
+        ),
+      ),
+      StreamDeckScreen(
+        socket: socket,
+        activeRoom: activeRoom,
+        generatedCode: _syncCode,
+        pairedRoom: _isSecondScreenPaired ? _syncCode : null,
+        isMuted: _isMuted,
+        onToggleMute: _toggleMuteState,
+        onGenerateCode: () {},
+        onJoinWithCode: (code) {
+          setState(() => _isSecondScreenPaired = true);
+          socket.emit('join_room', code);
+        },
+        onSendCommand: (cmd, val) {
+          if (cmd == 'toggle_mute') _toggleMuteState();
+          if (cmd == 'music_toggle') MusicDeckController.togglePlayPause();
+          if (cmd == 'test_alert') {
+            LocalObsServer.pushAlert('Stream Deck', val.toString(), '');
+          }
+        },
+        onMinimizeDeck: () => setState(() => _selectedIndex = 0),
       ),
       LiveOverlaysStudioScreen(
-        goalsList: _goalsList,
-        alertsList: _alertsList,
-        onUpdateGoal: (g, delta) => setState(() {
-          g['current'] =
-              ((g['current'] as int) + delta).clamp(0, g['target'] as int);
-          LocalObsServer.latestGoal = {
-            'title': g['title'],
-            'current': g['current'],
-            'target': g['target'],
-          };
-        }),
-        onTestAlert: (a) {
-          LocalObsServer.pushAlert(
-              'Overlay Studio', a['name'] ?? 'Teste', a['media'] ?? '');
-          _showSnack('Teste enviado para o OBS');
+        onSendDeckCommand: (cmd, val) {
+          if (cmd == 'test_alert') {
+            LocalObsServer.pushAlert('Overlay Studio', val.toString(), '');
+          }
         },
-        onSaveCustomAlert: (a) => setState(() => _alertsList.add(a)),
       ),
       ActionsStudioTab(
         alertsList: _alertsList,
         goalsList: _goalsList,
         sounds: _sounds,
-        allGiftsEnabled: _allGiftsEnabled,
+        sfxPlayer: sfxAudioPlayer,
         voiceRecorder: _voiceRecorder,
+        allGiftsEnabled: _allGiftsEnabled,
         onToggleAllGifts: (v) => setState(() => _allGiftsEnabled = v),
-        onTestAlert: (a) {
-          LocalObsServer.pushAlert(
-              'Automação', a['name'] ?? 'Alerta', a['media'] ?? '');
-          if (a['ttsThank'] == true) {
-            _speakRealVoice(a['name'] ?? 'Obrigado!');
-          }
+        onSpeakVoice: _speakRealVoice,
+        onStateChanged: () {
+          if (mounted) setState(() {});
         },
-        onAddNewAlert: (a) => setState(() => _alertsList.add(a)),
-        onAddNewGoal: (g) => setState(() => _goalsList.add(g)),
-        onAddNewSound: (s) => setState(() => _sounds.add(s)),
-        onDeleteGoal: (id) =>
-            setState(() => _goalsList.removeWhere((x) => x['id'] == id)),
-        onSpeakPreview: _speakRealVoice,
       ),
       MusicBackgroundScreen(
-        player: bgMusicPlayer,
-        isMuted: _isMuted,
-        onToggleMute: _toggleMuteState,
+        bgPlayer: bgMusicPlayer,
       ),
     ];
 
@@ -2030,5 +2002,4 @@ class _MainShellState extends State<MainShell> {
     );
   }
 }
-
 
