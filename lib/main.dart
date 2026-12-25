@@ -1826,10 +1826,10 @@ class _MainShellState extends State<MainShell> {
             if (mounted) setState(() {});
           },
         ),
-        buildOfficialVoiceScreen: () => HellChatAndTtsLiveScreen(
-          controller: _globalChatTts,
-          onBack: () => Navigator.of(context).pop(),
+              buildOfficialVoiceScreen: () => HellChatAndTtsLiveScreen(
+          currentUser: widget.user,
         ),
+
         buildOfficialMusicScreen: () => MusicBackgroundScreen(
           bgPlayer: bgMusicPlayer,
         ),
@@ -1945,23 +1945,22 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         actions: [
-          IconButton(
+                   IconButton(
             tooltip: 'Vozes Neurais & TTS',
             icon: const Icon(Icons.record_voice_over_rounded,
                 color: Color(0xFF38BDF8), size: 20),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => HellChatAndTtsLiveScreen(
-                    controller: _globalChatTts,
-                    onBack: () => Navigator.of(context).pop(),
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('Vozes Neurais & TTS')),
+                    body: HellChatAndTtsLiveScreen(currentUser: widget.user),
                   ),
                 ),
               );
             },
           ),
-        ],
-      ),
+
       body: IndexedStack(
         index: _selectedIndex.clamp(0, screens.length - 1),
         children: screens,
