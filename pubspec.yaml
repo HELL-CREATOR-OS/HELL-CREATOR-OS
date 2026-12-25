@@ -29,7 +29,7 @@ dependencies:
   path_provider: ^2.1.4
   http: ^1.2.2
   webview_flutter: ^4.10.0
-
+  window_manager: ^0.4.3
 
 
 dev_dependencies:
