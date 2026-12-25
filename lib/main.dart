@@ -1954,13 +1954,14 @@ class _MainShellState extends State<MainShell> {
                 MaterialPageRoute(
                   builder: (_) => Scaffold(
                     appBar: AppBar(title: const Text('Vozes Neurais & TTS')),
-                    body: HellChatAndTtsLiveScreen(currentUser: widget.user),
+                                       body: HellChatAndTtsLiveScreen(currentUser: widget.user),
                   ),
                 ),
               );
             },
           ),
-
+        ],
+      ),
       body: IndexedStack(
         index: _selectedIndex.clamp(0, screens.length - 1),
         children: screens,
