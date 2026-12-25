@@ -1527,21 +1527,22 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                 if (mounted) setState(() {});
               },
             ),
-            IconButton(
-              style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFFA855F7).withOpacity(0.28),
+            ValueListenableBuilder<bool>(
+              valueListenable: MusicDeckController.isPlayingNotifier,
+              builder: (_, isPlaying, __) => IconButton(
+                style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xFFA855F7).withOpacity(0.28),
+                ),
+                icon: Icon(
+                  isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
+                onPressed: () async {
+                  await MusicDeckController.togglePlayPause();
+                  if (mounted) setState(() {});
+                },
               ),
-              icon: Icon(
-                MusicDeckController.isPlaying
-                    ? Icons.pause_rounded
-                    : Icons.play_arrow_rounded,
-                color: Colors.white,
-                size: 24,
-              ),
-              onPressed: () async {
-                await MusicDeckController.togglePlayPause();
-                if (mounted) setState(() {});
-              },
             ),
             IconButton(
               icon: const Icon(Icons.skip_next_rounded,
@@ -1556,15 +1557,16 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    MusicDeckController.currentTrackTitle.isEmpty
-                        ? 'Estação DMCA-Free Pronta'
-                        : MusicDeckController.currentTrackTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 12.5,
+                  ValueListenableBuilder<String>(
+                    valueListenable: MusicDeckController.currentTitleNotifier,
+                    builder: (_, title, __) => Text(
+                      title.isEmpty ? 'Estação DMCA-Free Pronta' : title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ),
                   const Text(
@@ -1592,6 +1594,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
       ],
     );
   }
+
 
   Widget _buildBottomCockpitDock() {
     return Container(
