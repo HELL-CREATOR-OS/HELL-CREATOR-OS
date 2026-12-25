@@ -10,29 +10,30 @@ import 'account_security.dart';
 class MusicDeckController {
   static AudioPlayer? sharedPlayer;
   static final ValueNotifier<bool> isPlayingNotifier = ValueNotifier<bool>(false);
-  static final ValueNotifier<String> currentTitleNotifier = ValueNotifier<String>('Rádio Comercial Portugal');
+   static final ValueNotifier<String> currentTitleNotifier = ValueNotifier<String>('Lofi Girl · Beats 24/7 (Stream-Safe)');
   static int currentIndex = 0;
 
   static String _u(String host, String path) => 'https://$host$path';
 
   static final List<Map<String, String>> radioStations = <Map<String, String>>[
-    {'title': 'Rádio Comercial (Portugal)', 'genre': 'Pop / Hits PT', 'url': _u(['stream-icy.', 'bauermedia.', 'pt'].join(), '/comercial.mp3')},
-    {'title': 'RFM Portugal', 'genre': 'Top Hits PT', 'url': _u(['25683.', 'live.', 'streamtheworld.', 'com'].join(), '/RFMAAC.aac')},
-    {'title': 'Mega Hits Portugal', 'genre': 'Jovem / Dance PT', 'url': _u(['25683.', 'live.', 'streamtheworld.', 'com'].join(), '/MEGA_HITSAAC.aac')},
-    {'title': 'Cidade FM Portugal', 'genre': 'Urbano / Hip-Hop PT', 'url': _u(['stream-icy.', 'bauermedia.', 'pt'].join(), '/cidade.mp3')},
-    {'title': 'M80 Rádio Portugal', 'genre': 'Clássicos 80s & 90s', 'url': _u(['stream-icy.', 'bauermedia.', 'pt'].join(), '/m80.mp3')},
-    {'title': 'Rádio Renascença', 'genre': 'Atualidade & Música PT', 'url': _u(['25683.', 'live.', 'streamtheworld.', 'com'].join(), '/RADIO_RENASCENCAAAC.aac')},
-    {'title': 'Antena 1 (RTP)', 'genre': 'Notícias & Cultura PT', 'url': _u(['streaming-live.', 'rtp.', 'pt'].join(), '/liveradio/antena180a/playlist.m3u8')},
-    {'title': 'TSF Rádio Notícias', 'genre': 'Informação PT', 'url': _u(['tsfdirecto.', 'tsf.', 'pt'].join(), '/tsfdirecto.mp3')},
-    {'title': 'Rádio Nova Era (Porto)', 'genre': 'Eletrónica & Hits', 'url': _u(['centova.', 'radios.', 'pt'].join(), '/proxy/478?mp=/stream')},
-    {'title': 'Rádio Orbital (Lisboa)', 'genre': 'Dance & Club', 'url': _u(['centova.', 'radios.', 'pt'].join(), '/proxy/401?mp=/stream')},
-    {'title': 'Lofi Girl · Beats 24/7 (Mundial)', 'genre': 'Lo-Fi Chill / Focus', 'url': _u(['play.', 'streamafrica.', 'net'].join(), '/lofiradio')},
-    {'title': 'Nightride FM · Synthwave (EUA)', 'genre': 'Cyberpunk / Synthwave', 'url': _u(['stream.', 'nightride.', 'fm'].join(), '/nightride.mp3')},
-    {'title': 'SomaFM · Groove Salad (Mundial)', 'genre': 'Ambient / Downtempo', 'url': _u(['ice1.', 'somafm.', 'com'].join(), '/groovesalad-128-mp3')},
-    {'title': 'Radio Paradise · Main Mix (Mundial)', 'genre': 'Rock / Indie / Eclectic', 'url': _u(['stream.', 'radioparadise.', 'com'].join(), '/aac-128')},
-    {'title': 'Los 40 Principales (Espanha)', 'genre': 'Hits Latinos & Pop', 'url': _u(['playerservices.', 'streamtheworld.', 'com'].join(), '/api/livestream-redirect/LOS40.mp3')},
-    {'title': 'Jovem Pan FM (Brasil)', 'genre': 'Hits Brasil & Pop', 'url': _u(['stream.', 'zeno.', 'fm'].join(), '/c45wbq2us3buv')},
+    {'title': 'Lofi Girl · Beats 24/7 (Mundial)', 'genre': 'Lo-Fi Chill · 100% Stream-Safe', 'safeForLive': 'true', 'url': _u(['play.', 'streamafrica.', 'net'].join(), '/lofiradio')},
+    {'title': 'Nightride FM · Synthwave (EUA)', 'genre': 'Cyberpunk / Synthwave · Stream-Safe', 'safeForLive': 'true', 'url': _u(['stream.', 'nightride.', 'fm'].join(), '/nightride.mp3')},
+    {'title': 'SomaFM · Groove Salad (Mundial)', 'genre': 'Ambient / Downtempo · Stream-Safe', 'safeForLive': 'true', 'url': _u(['ice1.', 'somafm.', 'com'].join(), '/groovesalad-128-mp3')},
+    {'title': 'Radio Paradise · Main Mix (Mundial)', 'genre': 'Indie / Eclectic · Stream-Safe', 'safeForLive': 'true', 'url': _u(['stream.', 'radioparadise.', 'com'].join(), '/aac-128')},
+    {'title': 'Rádio Comercial (Portugal)', 'genre': 'Pop / Hits PT · Uso Pessoal', 'safeForLive': 'false', 'url': _u(['stream-icy.', 'bauermedia.', 'pt'].join(), '/comercial.mp3')},
+    {'title': 'RFM Portugal', 'genre': 'Top Hits PT · Uso Pessoal', 'safeForLive': 'false', 'url': _u(['25683.', 'live.', 'streamtheworld.', 'com'].join(), '/RFMAAC.aac')},
+    {'title': 'Mega Hits Portugal', 'genre': 'Jovem / Dance PT · Uso Pessoal', 'safeForLive': 'false', 'url': _u(['25683.', 'live.', 'streamtheworld.', 'com'].join(), '/MEGA_HITSAAC.aac')},
+    {'title': 'Cidade FM Portugal', 'genre': 'Urbano / Hip-Hop PT · Uso Pessoal', 'safeForLive': 'false', 'url': _u(['stream-icy.', 'bauermedia.', 'pt'].join(), '/cidade.mp3')},
+    {'title': 'M80 Rádio Portugal', 'genre': 'Clássicos 80s & 90s · Uso Pessoal', 'safeForLive': 'false', 'url': _u(['stream-icy.', 'bauermedia.', 'pt'].join(), '/m80.mp3')},
+    {'title': 'Rádio Renascença', 'genre': 'Atualidade & Música PT · Uso Pessoal', 'safeForLive': 'false', 'url': _u(['25683.', 'live.', 'streamtheworld.', 'com'].join(), '/RADIO_RENASCENCAAAC.aac')},
+    {'title': 'Antena 1 (RTP)', 'genre': 'Notícias & Cultura PT · Uso Pessoal', 'safeForLive': 'false', 'url': _u(['streaming-live.', 'rtp.', 'pt'].join(), '/liveradio/antena180a/playlist.m3u8')},
+    {'title': 'TSF Rádio Notícias', 'genre': 'Informação PT · Uso Pessoal', 'safeForLive': 'false', 'url': _u(['tsfdirecto.', 'tsf.', 'pt'].join(), '/tsfdirecto.mp3')},
+    {'title': 'Rádio Nova Era (Porto)', 'genre': 'Eletrónica & Hits · Uso Pessoal', 'safeForLive': 'false', 'url': _u(['centova.', 'radios.', 'pt'].join(), '/proxy/478?mp=/stream')},
+    {'title': 'Rádio Orbital (Lisboa)', 'genre': 'Dance & Club · Uso Pessoal', 'safeForLive': 'false', 'url': _u(['centova.', 'radios.', 'pt'].join(), '/proxy/401?mp=/stream')},
+    {'title': 'Los 40 Principales (Espanha)', 'genre': 'Hits Latinos & Pop · Uso Pessoal', 'safeForLive': 'false', 'url': _u(['playerservices.', 'streamtheworld.', 'com'].join(), '/api/livestream-redirect/LOS40.mp3')},
+    {'title': 'Jovem Pan FM (Brasil)', 'genre': 'Hits Brasil & Pop · Uso Pessoal', 'safeForLive': 'false', 'url': _u(['stream.', 'zeno.', 'fm'].join(), '/c45wbq2us3buv')},
   ];
+
 
   static Future<void> loadCustomRadios() async {
     final prefs = await SharedPreferences.getInstance();
@@ -452,13 +453,35 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen> with Auto
                     ...stations.asMap().entries.map((entry) {
                       final idx = entry.key;
                       final st = entry.value;
+                      final isSafe = st['safeForLive'] == 'true';
                       final active = (MusicDeckController.currentIndex % stations.length) == idx && MusicDeckController.isPlayingNotifier.value;
                       return Card(
                         color: active ? const Color(0xFF142A66) : const Color(0xFF0B1636),
                         child: ListTile(
-                          leading: Icon(active ? Icons.graphic_eq_rounded : Icons.radio, color: active ? Colors.amberAccent : const Color(0xFF38BDF8)),
+                          leading: Icon(
+                            active ? Icons.graphic_eq_rounded : (isSafe ? Icons.verified_rounded : Icons.radio_rounded),
+                            color: active ? Colors.amberAccent : (isSafe ? Colors.greenAccent : const Color(0xFFF59E0B)),
+                          ),
                           title: Text(st['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                          subtitle: Text(st['genre'] ?? '', style: const TextStyle(fontSize: 11, color: Colors.white60)),
+                          subtitle: Row(
+                            children: [
+                              Container(
+                                margin: const EdgeInsets.only(right: 6, top: 2),
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: (isSafe ? Colors.greenAccent : const Color(0xFFF59E0B)).withOpacity(0.16),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  isSafe ? 'STREAM-SAFE' : 'USO PESSOAL (DMCA)',
+                                  style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: isSafe ? Colors.greenAccent : const Color(0xFFF59E0B)),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(st['genre'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white60)),
+                              ),
+                            ],
+                          ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -467,10 +490,67 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen> with Auto
                                 onPressed: () async {
                                   if (active) {
                                     await MusicDeckController.togglePlayPause();
-                                  } else {
-                                    await MusicDeckController.playIndex(idx);
+                                    if (mounted) setState(() {});
+                                    return;
                                   }
-                                  setState(() {});
+                                  if (!isSafe) {
+                                    final prefs = await SharedPreferences.getInstance();
+                                    final hideWarning = prefs.getBool('hell_hide_fm_dmca_warning') ?? false;
+                                    if (!hideWarning && mounted) {
+                                      bool dontShowAgain = false;
+                                      final proceed = await showDialog<bool>(
+                                        context: context,
+                                        builder: (ctx) => StatefulBuilder(
+                                          builder: (ctx, setDlg) => AlertDialog(
+                                            backgroundColor: const Color(0xFF0A1433),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFF59E0B))),
+                                            title: const Row(
+                                              children: [
+                                                Icon(Icons.warning_amber_rounded, color: Color(0xFFF59E0B)),
+                                                SizedBox(width: 8),
+                                                Expanded(child: Text('Aviso de Direitos de Autor (Rádio FM)', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: Color(0xFFF59E0B)))),
+                                              ],
+                                            ),
+                                            content: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                const Text(
+                                                  'Esta estação emite música comercial protegida por direitos de autor (DMCA).\n\n• Ideal para ouvires nos teus auriculares fora de live.\n• Se transmitires o som desta rádio numa live (TikTok, Twitch ou YouTube), a plataforma pode silenciar o áudio ou aplicar restrições.',
+                                                  style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.35),
+                                                ),
+                                                const SizedBox(height: 10),
+                                                CheckboxListTile(
+                                                  contentPadding: EdgeInsets.zero,
+                                                  dense: true,
+                                                  activeColor: const Color(0xFF38BDF8),
+                                                  value: dontShowAgain,
+                                                  title: const Text('Não voltar a mostrar este aviso', style: TextStyle(fontSize: 11.5, color: Colors.white)),
+                                                  onChanged: (v) => setDlg(() => dontShowAgain = v ?? false),
+                                                ),
+                                              ],
+                                            ),
+                                            actions: [
+                                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+                                              ElevatedButton(
+                                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black),
+                                                onPressed: () async {
+                                                  if (dontShowAgain) {
+                                                    await prefs.setBool('hell_hide_fm_dmca_warning', true);
+                                                  }
+                                                  if (ctx.mounted) Navigator.pop(ctx, true);
+                                                },
+                                                child: const Text('Compreendo, Ouvir', style: TextStyle(fontWeight: FontWeight.w900)),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                      if (proceed != true) return;
+                                    }
+                                  }
+                                  await MusicDeckController.playIndex(idx);
+                                  if (mounted) setState(() {});
                                 },
                               ),
                               IconButton(
