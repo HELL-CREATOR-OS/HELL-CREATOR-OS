@@ -1137,7 +1137,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
               final isOn = widget.activePlatforms[id] == true;
               final accent = _platColor(id);
 
-              return Expanded(
+                           return Expanded(
                 child: Padding(
                   padding: EdgeInsets.only(right: index < platforms.length - 1 ? 6 : 0),
                   child: InkWell(
@@ -1185,6 +1185,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
                       ),
                     ),
                   ),
+                ),
               );
             }),
           ),
@@ -1192,6 +1193,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> with TickerPr
       ),
     );
   }
+
 
   void _openAddRemoveWindowsDialog() {
     showDialog(
