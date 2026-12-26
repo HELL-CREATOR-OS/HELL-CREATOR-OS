@@ -642,10 +642,10 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     final pollQuestion = (pollData['question'] ?? 'Votação ao Vivo').toString();
     final pollOpts = (pollData['options'] as List?) ?? [];
 
-    return DefaultTabController(
+       return DefaultTabController(
       length: 3,
       child: Scaffold(
-        backgroundColor: const Color(0xFF02040A),
+        backgroundColor: const Color(0xFF090B10),
         body: Stack(
           children: [
             Column(
@@ -656,14 +656,9 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                     margin: const EdgeInsets.fromLTRB(12, 8, 12, 6),
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF0B1430), Color(0xFF040814)],
-                      ),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                          color: const Color(0xFF38BDF8).withOpacity(0.55)),
+                      color: const Color(0xFF11151F),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFF1E2536)),
                     ),
                     child: Column(
                       children: [
@@ -675,17 +670,21 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                 segments: const [
                                   ButtonSegment<bool>(
                                     value: true,
-                                    label: Text('9:16 Vertical',
+                                    icon: Icon(Icons.smartphone_rounded,
+                                        size: 14),
+                                    label: Text('Smartphone 9:16',
                                         style: TextStyle(
                                             fontSize: 10.5,
-                                            fontWeight: FontWeight.w900)),
+                                            fontWeight: FontWeight.w800)),
                                   ),
                                   ButtonSegment<bool>(
                                     value: false,
-                                    label: Text('16:9 Horizontal',
+                                    icon: Icon(Icons.desktop_windows_rounded,
+                                        size: 14),
+                                    label: Text('Monitor PC 16:9',
                                         style: TextStyle(
                                             fontSize: 10.5,
-                                            fontWeight: FontWeight.w900)),
+                                            fontWeight: FontWeight.w800)),
                                   ),
                                 ],
                                 selected: {_isVerticalStage},
@@ -700,7 +699,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                   _monochromeMode ? 'P&B Ativo' : 'Cor HD',
                                   style: const TextStyle(
                                       fontSize: 10.5,
-                                      fontWeight: FontWeight.w900),
+                                      fontWeight: FontWeight.w800),
                                 ),
                                 onSelected: (v) =>
                                     setState(() => _monochromeMode = v),
@@ -708,7 +707,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                               const SizedBox(width: 8),
                               ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF1E78FF),
+                                  backgroundColor: const Color(0xFF0284C7),
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 10, vertical: 6),
                                 ),
@@ -725,7 +724,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                 label: const Text('Copiar URL Geral',
                                     style: TextStyle(
                                         fontSize: 11,
-                                        fontWeight: FontWeight.w900)),
+                                        fontWeight: FontWeight.w800)),
                               ),
                             ],
                           ),
@@ -734,33 +733,55 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                         Expanded(
                           child: Center(
                             child: AspectRatio(
-                              aspectRatio: _isVerticalStage ? 9 / 15 : 16 / 9,
+                              aspectRatio:
+                                  _isVerticalStage ? 9 / 15.5 : 16 / 9,
                               child: LayoutBuilder(
                                 builder: (ctx, box) {
                                   return Container(
+                                    padding: EdgeInsets.all(
+                                        _isVerticalStage ? 7 : 5),
                                     decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(16),
-                                      gradient: const RadialGradient(
-                                        center: Alignment(0, -0.2),
-                                        radius: 1.2,
-                                        colors: [
-                                          Color(0xFF0A1329),
-                                          Color(0xFF030610),
-                                        ],
-                                      ),
+                                      color: const Color(0xFF1A1F2E),
+                                      borderRadius: BorderRadius.circular(
+                                          _isVerticalStage ? 28 : 14),
                                       border: Border.all(
-                                          color: const Color(0xFF38BDF8),
-                                          width: 1.6),
+                                        color: const Color(0xFF334155),
+                                        width: _isVerticalStage ? 2.4 : 2.0,
+                                      ),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(0xFF38BDF8)
-                                              .withOpacity(0.16),
-                                          blurRadius: 18,
+                                          color: Colors.black.withOpacity(0.75),
+                                          blurRadius: 20,
+                                          offset: const Offset(0, 8),
                                         ),
                                       ],
                                     ),
-                                    child: Stack(
-                                      children: [
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(
+                                          _isVerticalStage ? 21 : 9),
+                                      child: Container(
+                                        decoration: const BoxDecoration(
+                                          gradient: RadialGradient(
+                                            center: Alignment(0, -0.15),
+                                            radius: 1.15,
+                                            colors: [
+                                              Color(0xFF131B2E),
+                                              Color(0xFF070A12),
+                                            ],
+                                          ),
+                                        ),
+                                        child: Stack(
+                                          children: [
+                                            Positioned.fill(
+                                              child: CustomPaint(
+                                                painter:
+                                                    _StudioHardwareFramePainter(
+                                                  isVertical: _isVerticalStage,
+                                                ),
+                                              ),
+                                            ),
+
+                                  
                                         const Positioned(
                                           right: 8,
                                           bottom: 5,
@@ -1114,25 +1135,27 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                                         fontSize: 9.5,
                                                         fontWeight:
                                                             FontWeight.w900,
-                                                        color: Colors.white),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  );
-                                },
+                                                                                              color: Colors.white),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),
                 ),
-                Container(
+              );
+            },
+          ),
+        ),
+      ),
+    ],
+  ),
+),
+),
+Container(
+
                   margin: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
                     color: const Color(0xFF060C1F),
@@ -1402,4 +1425,93 @@ class _GiftJarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GiftJarPainter oldDelegate) => true;
+}
+class _StudioHardwareFramePainter extends CustomPainter {
+  final bool isVertical;
+  _StudioHardwareFramePainter({required this.isVertical});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final gridPaint = Paint()
+      ..color = Colors.white.withOpacity(0.04)
+      ..strokeWidth = 1.0;
+    canvas.drawLine(Offset(w / 3, 0), Offset(w / 3, h), gridPaint);
+    canvas.drawLine(Offset(w * 2 / 3, 0), Offset(w * 2 / 3, h), gridPaint);
+    canvas.drawLine(Offset(0, h / 3), Offset(w, h / 3), gridPaint);
+    canvas.drawLine(Offset(0, h * 2 / 3), Offset(w, h * 2 / 3), gridPaint);
+
+    if (isVertical) {
+      final islandRect = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(w * 0.5, 13),
+          width: w * 0.26,
+          height: 11,
+        ),
+        const Radius.circular(99),
+      );
+      canvas.drawRRect(islandRect, Paint()..color = const Color(0xFF020408));
+      canvas.drawCircle(
+        Offset(w * 0.5 + w * 0.08, 13),
+        2.3,
+        Paint()..color = const Color(0xFF1E293B),
+      );
+
+      final safePaint = Paint()
+        ..color = Colors.white.withOpacity(0.06)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(w - 34, h * 0.46, 26, h * 0.36),
+          const Radius.circular(8),
+        ),
+        safePaint,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(10, h * 0.72, w - 52, h * 0.21),
+          const Radius.circular(8),
+        ),
+        safePaint,
+      );
+
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(w * 0.5, h - 6),
+            width: w * 0.34,
+            height: 3.2,
+          ),
+          const Radius.circular(99),
+        ),
+        Paint()..color = Colors.white.withOpacity(0.28),
+      );
+    } else {
+      canvas.drawCircle(
+        const Offset(14, 13),
+        3.5,
+        Paint()..color = const Color(0xFFEF4444),
+      );
+      final tp = TextPainter(
+        text: const TextSpan(
+          text: 'REC · 1080p60 · OBS / TIKTOK STUDIO',
+          style: TextStyle(
+            fontSize: 8.5,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.0,
+            color: Colors.white38,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, const Offset(23, 8));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _StudioHardwareFramePainter oldDelegate) =>
+      oldDelegate.isVertical != isVertical;
 }
