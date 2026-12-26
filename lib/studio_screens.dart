@@ -770,6 +770,273 @@ class _FloatingHellFriendBubbleState extends State<FloatingHellFriendBubble> {
     );
   }
 }
+class LiveChatFeedScreen extends StatefulWidget {
+  final List<Map<String, String>> chatFeed;
+  final Map<String, bool> activePlatforms;
+  final Function(String) onSendMessage;
+  final VoidCallback onOpenPlatformSetup;
+
+  const LiveChatFeedScreen({
+    super.key,
+    required this.chatFeed,
+    required this.activePlatforms,
+    required this.onSendMessage,
+    required this.onOpenPlatformSetup,
+  });
+
+  @override
+  State<LiveChatFeedScreen> createState() => _LiveChatFeedScreenState();
+}
+
+class _LiveChatFeedScreenState extends State<LiveChatFeedScreen> {
+  final TextEditingController _msgCtrl = TextEditingController();
+  String _platformFilter = 'all';
+
+  @override
+  void dispose() {
+    _msgCtrl.dispose();
+    super.dispose();
+  }
+
+  Color _platformBadgeColor(String plat) {
+    switch (plat.toLowerCase()) {
+      case 'tiktok':
+        return const Color(0xFFEC4899);
+      case 'twitch':
+        return const Color(0xFFA855F7);
+      case 'youtube':
+        return const Color(0xFFEF4444);
+      case 'kick':
+        return const Color(0xFF10B981);
+      default:
+        return const Color(0xFF38BDF8);
+    }
+  }
+
+  void _submit() {
+    final txt = _msgCtrl.text.trim();
+    if (txt.isEmpty) return;
+    widget.onSendMessage(txt);
+    _msgCtrl.clear();
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _platformFilter == 'all'
+        ? widget.chatFeed
+        : widget.chatFeed
+            .where((m) =>
+                (m['platform'] ?? '').toLowerCase() ==
+                _platformFilter.toLowerCase())
+            .toList();
+
+    final filters = [
+      {'id': 'all', 'label': 'Todas (${widget.chatFeed.length})'},
+      {'id': 'tiktok', 'label': 'TikTok'},
+      {'id': 'twitch', 'label': 'Twitch'},
+      {'id': 'youtube', 'label': 'YouTube'},
+      {'id': 'kick', 'label': 'Kick'},
+    ];
+
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: const BoxDecoration(
+            color: Color(0xFF0B0E16),
+            border: Border(bottom: BorderSide(color: Color(0xFF1E2536))),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.chat_bubble_rounded,
+                  size: 18, color: Color(0xFF38BDF8)),
+              const SizedBox(width: 8),
+              const Text(
+                'CHAT AO VIVO UNIFICADO',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.0,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: filters.map((f) {
+                      final id = f['id']!;
+                      final selected = _platformFilter == id;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(
+                            f['label']!,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: selected ? Colors.white : Colors.white70,
+                            ),
+                          ),
+                          selected: selected,
+                          selectedColor: const Color(0xFF0284C7),
+                          backgroundColor: const Color(0xFF11151F),
+                          onSelected: (_) =>
+                              setState(() => _platformFilter = id),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Container(
+            margin: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF11151F),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF1E2536)),
+            ),
+            child: filtered.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.forum_outlined,
+                            size: 40, color: Colors.white24),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Nenhuma mensagem neste canal ainda.',
+                          style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white70),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Liga uma plataforma na barra superior para receber o chat em direto.',
+                          style:
+                              TextStyle(fontSize: 11.5, color: Colors.white38),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.link_rounded, size: 16),
+                          label: const Text('Configurar Plataformas'),
+                          onPressed: widget.onOpenPlatformSetup,
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.separated(
+                    reverse: true,
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) =>
+                        const Divider(height: 10, color: Color(0xFF181E2C)),
+                    itemBuilder: (_, idx) {
+                      final m = filtered[idx];
+                      final plat = (m['platform'] ?? 'live').toUpperCase();
+                      final badgeColor = _platformBadgeColor(plat);
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: badgeColor.withOpacity(0.16),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                  color: badgeColor.withOpacity(0.55)),
+                            ),
+                            child: Text(
+                              plat,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                                color: badgeColor,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: RichText(
+                              text: TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: '${m['user']}: ',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13.5,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: m['msg'] ?? '',
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      color: Color(0xFFCBD5E1),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _msgCtrl,
+                  style: const TextStyle(fontSize: 13),
+                  decoration: InputDecoration(
+                    hintText:
+                        'Escrever no chat da live (ou testar voto !1, !2, !3, !4)...',
+                    filled: true,
+                    fillColor: const Color(0xFF11151F),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFF1E2536)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFF1E2536)),
+                    ),
+                  ),
+                  onSubmitted: (_) => _submit(),
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                height: 44,
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.send_rounded, size: 16),
+                  label: const Text('Enviar'),
+                  onPressed: _submit,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Centro de Comando Cockpit (Pulso, Votações !1-!4, Alertas Rápidos e Música)
 class ControlCenterScreen extends StatefulWidget {
   final Map<String, dynamic> user;
   final Function(Map<String, dynamic>) onUserUpdated;
@@ -813,7 +1080,6 @@ class ControlCenterScreen extends StatefulWidget {
 }
 
 class _ControlCenterScreenState extends State<ControlCenterScreen> {
-  final TextEditingController _chatReplyCtrl = TextEditingController();
   final TextEditingController _pollQuestionCtrl = TextEditingController(
     text: 'Qual o próximo desafio da live?',
   );
@@ -824,18 +1090,14 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
     TextEditingController(text: ''),
   ];
 
-  // Ordem das 4 janelas do Cockpit (reordenável e guardada)
   List<String> _cockpitOrder = <String>[
-    'chat',
-    'alerts',
+    'pulse',
     'polls',
+    'alerts',
     'music',
   ];
 
-  // Janela atualmente expandida em ecrã inteiro (null = vista Cockpit 2x2)
   String? _expandedWindowId;
-
-  // Votações reais (!1, !2, !3, !4)
   bool _pollActive = true;
   final Map<String, String> _userVotes = <String, String>{};
   int _lastProcessedChatCount = 0;
@@ -855,7 +1117,6 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
 
   @override
   void dispose() {
-    _chatReplyCtrl.dispose();
     _pollQuestionCtrl.dispose();
     for (final c in _pollOptCtrls) {
       c.dispose();
@@ -865,15 +1126,15 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
 
   Future<void> _loadCockpitPrefs() async {
     final p = await SharedPreferences.getInstance();
-    final savedOrder = p.getStringList('hell_cockpit_window_order_v1');
-    if (savedOrder != null && savedOrder.length >= 4 && mounted) {
-      setState(() => _cockpitOrder = savedOrder);
+    final saved = p.getStringList('hell_cockpit_window_order_v2');
+    if (saved != null && saved.length >= 4 && mounted) {
+      setState(() => _cockpitOrder = saved);
     }
   }
 
   Future<void> _saveCockpitOrder() async {
     final p = await SharedPreferences.getInstance();
-    await p.setStringList('hell_cockpit_window_order_v1', _cockpitOrder);
+    await p.setStringList('hell_cockpit_window_order_v2', _cockpitOrder);
   }
 
   void _moveWindowOrder(int index, int delta) {
@@ -892,7 +1153,6 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
     _lastProcessedChatCount = widget.chatFeed.length;
 
     bool changed = false;
-    // Percorre da mais antiga para a mais recente para respeitar o voto mais recente de cada utilizador
     for (final msg in widget.chatFeed.reversed) {
       final rawText = (msg['msg'] ?? '').trim().toLowerCase();
       final user = (msg['user'] ?? '').trim().toLowerCase();
@@ -962,28 +1222,28 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
   }
   Map<String, dynamic> _windowMeta(String id) {
     switch (id) {
-      case 'chat':
+      case 'pulse':
         return {
-          'title': 'CHAT GERAL UNIFICADO',
-          'icon': Icons.chat_bubble_rounded,
+          'title': 'PULSO & TELEMETRIA AO VIVO',
+          'icon': Icons.sensors_rounded,
           'color': const Color(0xFF38BDF8),
-        };
-      case 'alerts':
-        return {
-          'title': 'ALERTAS, TTS & PULSO',
-          'icon': Icons.notifications_active_rounded,
-          'color': const Color(0xFFF59E0B),
         };
       case 'polls':
         return {
-          'title': 'VOTAÇÕES NO CHAT (!1-!4)',
-          'icon': Icons.poll_rounded,
-          'color': const Color(0xFF22C55E),
+          'title': 'VOTAÇÕES INTERATIVAS (!1 - !4)',
+          'icon': Icons.bar_chart_rounded,
+          'color': const Color(0xFF10B981),
+        };
+      case 'alerts':
+        return {
+          'title': 'CONSOLA RÁPIDA DE ALERTAS',
+          'icon': Icons.notifications_active_rounded,
+          'color': const Color(0xFFF59E0B),
         };
       case 'music':
       default:
         return {
-          'title': 'MÚSICA & AUTO-DUCKING',
+          'title': 'ÁUDIO & AUTO-DUCKING',
           'icon': Icons.music_note_rounded,
           'color': const Color(0xFFA855F7),
         };
@@ -996,42 +1256,37 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF102252), Color(0xFF08112B), Color(0xFF050B1E)],
-        ),
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFF11151F),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: accent.withOpacity(isExpanded ? 0.85 : 0.48),
-          width: isExpanded ? 1.8 : 1.3,
+          color: isExpanded
+              ? accent.withOpacity(0.75)
+              : const Color(0xFF1E2536),
+          width: isExpanded ? 1.5 : 1.0,
         ),
       ),
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.28),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(15)),
-              border: Border(
-                bottom: BorderSide(color: accent.withOpacity(0.25)),
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: const BoxDecoration(
+              color: Color(0xFF0D111A),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(13)),
+              border: Border(bottom: BorderSide(color: Color(0xFF1E2536))),
             ),
             child: Row(
               children: [
                 Icon(meta['icon'] as IconData, color: accent, size: 16),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     meta['title'] as String,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 0.7,
+                      letterSpacing: 0.8,
                       color: Colors.white,
                     ),
                   ),
@@ -1039,22 +1294,22 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                 if (!isExpanded) ...[
                   if (orderIndex > 0)
                     IconButton(
-                      tooltip: 'Mover janela para antes',
+                      tooltip: 'Mover janela antes',
                       padding: EdgeInsets.zero,
                       constraints:
                           const BoxConstraints(minWidth: 26, minHeight: 26),
                       icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                          size: 13, color: Colors.white70),
+                          size: 12, color: Colors.white60),
                       onPressed: () => _moveWindowOrder(orderIndex, -1),
                     ),
                   if (orderIndex < _cockpitOrder.length - 1)
                     IconButton(
-                      tooltip: 'Mover janela para depois',
+                      tooltip: 'Mover janela depois',
                       padding: EdgeInsets.zero,
                       constraints:
                           const BoxConstraints(minWidth: 26, minHeight: 26),
                       icon: const Icon(Icons.arrow_forward_ios_rounded,
-                          size: 13, color: Colors.white70),
+                          size: 12, color: Colors.white60),
                       onPressed: () => _moveWindowOrder(orderIndex, 1),
                     ),
                   const SizedBox(width: 4),
@@ -1068,13 +1323,11 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     decoration: BoxDecoration(
-                      color: isExpanded
-                          ? accent.withOpacity(0.28)
-                          : Colors.white.withOpacity(0.08),
+                      color: const Color(0xFF182032),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: accent.withOpacity(0.6)),
+                      border: Border.all(color: accent.withOpacity(0.45)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1083,15 +1336,15 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                           isExpanded
                               ? Icons.fullscreen_exit_rounded
                               : Icons.open_in_full_rounded,
-                          size: 13,
+                          size: 12.5,
                           color: accent,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 5),
                         Text(
                           isExpanded ? 'Voltar ao Cockpit' : 'Expandir',
                           style: const TextStyle(
                             fontSize: 10.5,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
                         ),
@@ -1104,7 +1357,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(12),
               child: _buildWindowBody(id, isExpanded: isExpanded),
             ),
           ),
@@ -1115,141 +1368,19 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
 
   Widget _buildWindowBody(String id, {required bool isExpanded}) {
     switch (id) {
-      case 'chat':
-        return _buildChatWindowBody(isExpanded: isExpanded);
-      case 'alerts':
-        return _buildAlertsAndPulseBody(isExpanded: isExpanded);
+      case 'pulse':
+        return _buildPulseWindowBody(isExpanded: isExpanded);
       case 'polls':
         return _buildPollsWindowBody(isExpanded: isExpanded);
+      case 'alerts':
+        return _buildAlertsWindowBody(isExpanded: isExpanded);
       case 'music':
       default:
         return _buildMusicWindowBody(isExpanded: isExpanded);
     }
   }
-  Widget _buildChatWindowBody({required bool isExpanded}) {
-    return Column(
-      children: [
-        Expanded(
-          child: widget.chatFeed.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Sem mensagens ainda. Liga uma plataforma no topo ou escreve abaixo.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11.5, color: Colors.white54),
-                  ),
-                )
-              : ListView.builder(
-                  reverse: true,
-                  itemCount: widget.chatFeed.length,
-                  itemBuilder: (_, idx) {
-                    final m = widget.chatFeed[idx];
-                    final plat = (m['platform'] ?? 'live').toUpperCase();
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color:
-                                  const Color(0xFF1E78FF).withOpacity(0.28),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Text(
-                              plat,
-                              style: const TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF38BDF8),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: RichText(
-                              text: TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: '${m['user']}: ',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 12,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: m['msg'] ?? '',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.white70,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _chatReplyCtrl,
-                style: const TextStyle(fontSize: 12),
-                decoration: const InputDecoration(
-                  hintText: 'Enviar mensagem ou testar !1, !2...',
-                  isDense: true,
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  border: OutlineInputBorder(),
-                ),
-                onSubmitted: (_) => _sendLocalChatOrVote(),
-              ),
-            ),
-            const SizedBox(width: 6),
-            IconButton(
-              style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFF0284C7),
-                foregroundColor: Colors.white,
-              ),
-              icon: const Icon(Icons.send_rounded, size: 16),
-              onPressed: _sendLocalChatOrVote,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
 
-  void _sendLocalChatOrVote() {
-    final txt = _chatReplyCtrl.text.trim();
-    if (txt.isEmpty) return;
-    setState(() {
-      widget.chatFeed.insert(0, {
-        'platform': 'creator',
-        'user': 'Criador_${widget.chatFeed.length + 1}',
-        'msg': txt,
-        'type': 'chat',
-      });
-      LocalObsServer.liveChatFeed.add({
-        'platform': 'creator',
-        'user': 'TU (Criador)',
-        'message': txt,
-        'type': 'chat',
-      });
-      _chatReplyCtrl.clear();
-      _ingestNewChatVotes();
-    });
-  }
-
-  Widget _buildAlertsAndPulseBody({required bool isExpanded}) {
+  Widget _buildPulseWindowBody({required bool isExpanded}) {
     final totalViewers = LocalObsServer.platformViewers.values
         .fold<int>(0, (acc, v) => acc + v);
 
@@ -1260,55 +1391,57 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
           children: [
             Expanded(
               child: Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.black26,
+                  color: const Color(0xFF0B0E16),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.white12),
+                  border: Border.all(color: const Color(0xFF1E2536)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('ESPETADORES',
+                    const Text('ESPETADORES TOTAIS',
                         style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w800,
                             color: Colors.white54)),
-                    Text('$totalViewers ao vivo',
+                    const SizedBox(height: 2),
+                    Text('$totalViewers',
                         style: const TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 18,
                             fontWeight: FontWeight.w900,
                             color: Color(0xFF38BDF8))),
                   ],
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
               child: Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.black26,
+                  color: const Color(0xFF0B0E16),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.white12),
+                  border: Border.all(color: const Color(0xFF1E2536)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('PONTE OBS / LIVE',
+                    const Text('PONTE TRANSMISSÃO',
                         style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w800,
                             color: Colors.white54)),
+                    const SizedBox(height: 4),
                     Text(
                       LocalObsServer.detectedBroadcaster,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w900,
                         color: LocalObsServer.isBroadcasterConnected
-                            ? Colors.greenAccent
+                            ? const Color(0xFF10B981)
                             : Colors.amberAccent,
                       ),
                     ),
@@ -1318,77 +1451,44 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            ActionChip(
-              avatar: const Icon(Icons.person_add_rounded,
-                  size: 14, color: Color(0xFF38BDF8)),
-              label: const Text('Testar Follow',
-                  style: TextStyle(fontSize: 11)),
-              onPressed: () {
-                LocalObsServer.pushAlert(
-                    'Novo Seguidor', 'Acabou de seguir o canal!', '');
-                HellNeuralVoiceEngine.speak('Obrigado pelo follow!');
-              },
-            ),
-            ActionChip(
-              avatar: const Icon(Icons.card_giftcard_rounded,
-                  size: 14, color: Colors.amberAccent),
-              label: const Text('Testar Presente',
-                  style: TextStyle(fontSize: 11)),
-              onPressed: () {
-                LocalObsServer.pushAlert(
-                    'Apoiante VIP', 'Enviou um super presente!', '');
-                HellNeuralVoiceEngine.speak('Muito obrigado pelo presente!');
-              },
-            ),
-            ActionChip(
-              avatar: const Icon(Icons.record_voice_over_rounded,
-                  size: 14, color: Colors.greenAccent),
-              label: const Text('Configurar Vozes IA',
-                  style: TextStyle(fontSize: 11)),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('Vozes Neurais & TTS')),
-                      body: widget.buildOfficialVoiceScreen(),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
+        const SizedBox(height: 10),
+        Expanded(
+          child: GridView.count(
+            crossAxisCount: isExpanded ? 4 : 2,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            childAspectRatio: isExpanded ? 2.4 : 2.8,
+            children: LocalObsServer.platformViewers.entries.map((e) {
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0B0E16),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFF1E2536)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(e.key,
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white70)),
+                    Text('${e.value}',
+                        style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white)),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
         ),
-        if (isExpanded) ...[
-          const SizedBox(height: 12),
-          const Text(
-            'Pulso por Plataforma:',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
-          ),
-          const SizedBox(height: 6),
-          ...LocalObsServer.platformViewers.entries.map(
-            (e) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(e.key, style: const TextStyle(fontSize: 12)),
-                  Text('${e.value} espetadores',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF38BDF8))),
-                ],
-              ),
-            ),
-          ),
-        ],
       ],
     );
   }
+
   Widget _buildPollsWindowBody({required bool isExpanded}) {
     final totalVotes = _userVotes.length;
 
@@ -1400,21 +1500,22 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
             Expanded(
               child: TextField(
                 controller: _pollQuestionCtrl,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
                 decoration: const InputDecoration(
                   labelText: 'Pergunta da Votação',
                   isDense: true,
                   contentPadding:
-                      EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   border: OutlineInputBorder(),
                 ),
                 onChanged: (_) => setState(_syncPollToServer),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF16A34A),
+                backgroundColor: const Color(0xFF10B981),
                 foregroundColor: Colors.white,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1426,7 +1527,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Expanded(
           child: ListView.builder(
             itemCount: isExpanded ? 4 : 2,
@@ -1437,7 +1538,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                   totalVotes > 0 ? ((votes / totalVotes) * 100).round() : 0;
 
               return Padding(
-                padding: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.only(bottom: 7),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1447,17 +1548,17 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF22C55E).withOpacity(0.22),
+                            color: const Color(0xFF10B981).withOpacity(0.18),
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                                color: const Color(0xFF22C55E), width: 1),
+                                color: const Color(0xFF10B981), width: 1),
                           ),
                           child: Text(
                             cmd,
                             style: const TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w900,
-                              color: Color(0xFF4ADE80),
+                              color: Color(0xFF34D399),
                             ),
                           ),
                         ),
@@ -1467,10 +1568,10 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                             controller: _pollOptCtrls[idx],
                             style: const TextStyle(fontSize: 11.5),
                             decoration: InputDecoration(
-                              hintText: 'Opção ${idx + 1} (ex: Sim / Não)',
+                              hintText: 'Opção ${idx + 1}',
                               isDense: true,
                               contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 5),
+                                  horizontal: 8, vertical: 6),
                               border: const OutlineInputBorder(),
                             ),
                             onChanged: (_) => setState(_syncPollToServer),
@@ -1482,20 +1583,20 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
-                            color: Color(0xFF4ADE80),
+                            color: Color(0xFF34D399),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(99),
                       child: LinearProgressIndicator(
                         value: totalVotes > 0 ? votes / totalVotes : 0.0,
                         minHeight: 5,
-                        backgroundColor: Colors.white12,
+                        backgroundColor: const Color(0xFF1E2536),
                         valueColor: const AlwaysStoppedAnimation<Color>(
-                            Color(0xFF22C55E)),
+                            Color(0xFF10B981)),
                       ),
                     ),
                   ],
@@ -1504,11 +1605,92 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
             },
           ),
         ),
-        if (!isExpanded)
-          const Text(
-            'Expande para editar as 4 opções (!1, !2, !3, !4) · Sincronizado com /overlay/polls',
-            style: TextStyle(fontSize: 10, color: Colors.white54),
-          ),
+      ],
+    );
+  }
+  Widget _buildAlertsWindowBody({required bool isExpanded}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF182236),
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFF283248)),
+              ),
+              icon: const Icon(Icons.person_add_rounded,
+                  size: 15, color: Color(0xFF38BDF8)),
+              label: const Text('Disparar Follow',
+                  style: TextStyle(fontSize: 11.5)),
+              onPressed: () {
+                LocalObsServer.pushAlert(
+                    'Novo Seguidor', 'Acabou de seguir o canal!', '');
+                HellNeuralVoiceEngine.speak('Obrigado pelo follow!');
+              },
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF182236),
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFF283248)),
+              ),
+              icon: const Icon(Icons.card_giftcard_rounded,
+                  size: 15, color: Color(0xFFF59E0B)),
+              label: const Text('Disparar Presente',
+                  style: TextStyle(fontSize: 11.5)),
+              onPressed: () {
+                LocalObsServer.pushAlert(
+                    'Apoiante VIP', 'Enviou um super presente!', '');
+                HellNeuralVoiceEngine.speak('Muito obrigado pelo presente!');
+              },
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF182236),
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFF283248)),
+              ),
+              icon: const Icon(Icons.star_rounded,
+                  size: 15, color: Color(0xFFA855F7)),
+              label: const Text('Disparar Subscritor',
+                  style: TextStyle(fontSize: 11.5)),
+              onPressed: () {
+                LocalObsServer.pushAlert(
+                    'Novo Subscritor', 'Subscreveu o canal!', '');
+                HellNeuralVoiceEngine.speak('Bem-vindo aos subscritores!');
+              },
+            ),
+          ],
+        ),
+        const Spacer(),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Envia diretamente para /overlay/alerts',
+              style: TextStyle(fontSize: 10.5, color: Colors.white38),
+            ),
+            TextButton.icon(
+              icon: const Icon(Icons.tune_rounded, size: 15),
+              label: const Text('Configurar Regras',
+                  style: TextStyle(fontSize: 11)),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('Automações & Presentes')),
+                      body: widget.buildOfficialAutomationsScreen(),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -1531,11 +1713,11 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
               valueListenable: MusicDeckController.isPlayingNotifier,
               builder: (_, isPlaying, __) => IconButton(
                 style: IconButton.styleFrom(
-                  backgroundColor: const Color(0xFFA855F7).withOpacity(0.28),
+                  backgroundColor: const Color(0xFF182236),
                 ),
                 icon: Icon(
                   isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  color: Colors.white,
+                  color: const Color(0xFF38BDF8),
                   size: 24,
                 ),
                 onPressed: () async {
@@ -1564,14 +1746,14 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         fontSize: 12.5,
                       ),
                     ),
                   ),
                   const Text(
-                    'Auto-Ducking ativo durante leitura TTS',
-                    style: TextStyle(fontSize: 10.5, color: Colors.white60),
+                    'Auto-Ducking ativo durante voz TTS',
+                    style: TextStyle(fontSize: 10.5, color: Colors.white54),
                   ),
                 ],
               ),
@@ -1586,7 +1768,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
             alignment: Alignment.centerRight,
             child: TextButton.icon(
               icon: const Icon(Icons.library_music_rounded, size: 15),
-              label: const Text('Abrir Catálogo DMCA-Free',
+              label: const Text('Abrir Estações',
                   style: TextStyle(fontSize: 11)),
               onPressed: () => setState(() => _expandedWindowId = 'music'),
             ),
@@ -1595,167 +1777,72 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
     );
   }
 
-
-  Widget _buildBottomCockpitDock() {
-    return Container(
-      height: 54,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFF04091A),
-        border: Border(
-          top: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.28)),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0E2457),
-                foregroundColor: Colors.white,
-              ),
-              icon: const Icon(Icons.dashboard_rounded, size: 16),
-              label: const Text('Cockpit 2x2',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
-              onPressed: () => setState(() => _expandedWindowId = null),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF14532D),
-                foregroundColor: Colors.white,
-              ),
-              icon: const Icon(Icons.poll_rounded, size: 16),
-              label: const Text('Votações',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
-              onPressed: () => setState(() => _expandedWindowId = 'polls'),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF3B0764),
-                foregroundColor: Colors.white,
-              ),
-              icon: const Icon(Icons.bolt_rounded, size: 16),
-              label: const Text('Automações',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('Automações & Apoios')),
-                      body: widget.buildOfficialAutomationsScreen(),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0369A1),
-                foregroundColor: Colors.white,
-              ),
-              icon: const Icon(Icons.record_voice_over_rounded, size: 16),
-              label: const Text('Vozes IA',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('Vozes Neurais & TTS')),
-                      body: widget.buildOfficialVoiceScreen(),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= 780;
 
-    return Column(
-      children: [
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: _expandedWindowId != null
-                ? _buildWindowCard(
-                    _expandedWindowId!,
-                    _cockpitOrder.indexOf(_expandedWindowId!),
-                    isExpanded: true,
-                  )
-                : isWide
-                    ? Column(
-                        children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: _buildWindowCard(
-                                      _cockpitOrder.elementAt(0), 0,
-                                      isExpanded: false),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _buildWindowCard(
-                                      _cockpitOrder.elementAt(1), 1,
-                                      isExpanded: false),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Expanded(
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: _buildWindowCard(
-                                      _cockpitOrder.elementAt(2), 2,
-                                      isExpanded: false),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _buildWindowCard(
-                                      _cockpitOrder.elementAt(3), 3,
-                                      isExpanded: false),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      )
-                    : Column(
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: _expandedWindowId != null
+          ? _buildWindowCard(
+              _expandedWindowId!,
+              _cockpitOrder.indexOf(_expandedWindowId!),
+              isExpanded: true,
+            )
+          : isWide
+              ? Column(
+                  children: [
+                    Expanded(
+                      child: Row(
                         children: [
                           Expanded(
                             child: _buildWindowCard(
                                 _cockpitOrder.elementAt(0), 0,
                                 isExpanded: false),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildWindowCard(
+                                _cockpitOrder.elementAt(1), 1,
+                                isExpanded: false),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: Row(
+                        children: [
                           Expanded(
                             child: _buildWindowCard(
                                 _cockpitOrder.elementAt(2), 2,
                                 isExpanded: false),
                           ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildWindowCard(
+                                _cockpitOrder.elementAt(3), 3,
+                                isExpanded: false),
+                          ),
                         ],
                       ),
-          ),
-        ),
-        _buildBottomCockpitDock(),
-      ],
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    Expanded(
+                      child: _buildWindowCard(_cockpitOrder.elementAt(0), 0,
+                          isExpanded: false),
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: _buildWindowCard(_cockpitOrder.elementAt(1), 1,
+                          isExpanded: false),
+                    ),
+                  ],
+                ),
     );
   }
 }
+
