@@ -519,7 +519,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                                             : Colors.white54,
                                       ),
                                     ),
-                                  ),
+
                                 ],
                                 const SizedBox(height: 10),
                                 ValueListenableBuilder<String>(
