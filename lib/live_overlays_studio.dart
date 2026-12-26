@@ -1149,6 +1149,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                           ),
                         ),
                       ),
+                       ),   
                     ],
                   ),
                 ),
