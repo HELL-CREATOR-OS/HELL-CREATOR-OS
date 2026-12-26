@@ -46,7 +46,6 @@ class JarBallParticle {
   });
 }
 
-/// Contentor 3D Metálico & Vidro Fosco com profundidade e reflexo especular
 class MetallicGlassCard extends StatelessWidget {
   final Widget child;
   final Color accentColor;
@@ -65,8 +64,7 @@ class MetallicGlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveAccent =
-        monochrome ? const Color(0xFFE2E8F0) : accentColor;
+    final effectiveAccent = monochrome ? const Color(0xFFE2E8F0) : accentColor;
 
     final card = Container(
       padding: padding,
@@ -115,7 +113,6 @@ class MetallicGlassCard extends StatelessWidget {
   }
 }
 
-/// Ícone Vetorial HD 3D (Troféu, Chama Streak, Presente, Alvo, Sondagem)
 class StudioVectorBadge extends StatelessWidget {
   final String kind;
   final Color color;
@@ -199,13 +196,13 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
   bool _monochromeMode = false;
 
   final Map<String, Offset> _widgetPositions = <String, Offset>{
-    'top_gift': const Offset(0.05, 0.04),
-    'top_streak': const Offset(0.52, 0.04),
-    'gift_counter': const Offset(0.05, 0.22),
+    'top_gift': const Offset(0.05, 0.06),
+    'top_streak': const Offset(0.52, 0.06),
+    'gift_counter': const Offset(0.05, 0.23),
     'live_poll': const Offset(0.05, 0.40),
-    'multi_goal': const Offset(0.05, 0.63),
-    'gift_jar': const Offset(0.68, 0.60),
-    'sponsor_rotator': const Offset(0.05, 0.84),
+    'multi_goal': const Offset(0.05, 0.62),
+    'gift_jar': const Offset(0.68, 0.58),
+    'sponsor_rotator': const Offset(0.05, 0.82),
   };
 
   final Map<String, bool> _enabledOverlays = <String, bool>{
@@ -219,7 +216,6 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     'tts_chat': true,
   };
 
-  // Dados reais da sessão atual (começam zerados ou com última sessão guardada)
   String _topGiftUser = 'Aguardar Presente';
   String _topGiftName = '—';
   int _topGiftCoins = 0;
@@ -233,20 +229,11 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
 
   final List<LiveSupporter> _supporters = <LiveSupporter>[
     LiveSupporter(
-        name: 'Top #1',
-        coins: 0,
-        likes: 0,
-        accent: const Color(0xFFF59E0B)),
+        name: 'Top #1', coins: 0, likes: 0, accent: const Color(0xFFF59E0B)),
     LiveSupporter(
-        name: 'Top #2',
-        coins: 0,
-        likes: 0,
-        accent: const Color(0xFF38BDF8)),
+        name: 'Top #2', coins: 0, likes: 0, accent: const Color(0xFF38BDF8)),
     LiveSupporter(
-        name: 'Top #3',
-        coins: 0,
-        likes: 0,
-        accent: const Color(0xFFEC4899)),
+        name: 'Top #3', coins: 0, likes: 0, accent: const Color(0xFFEC4899)),
   ];
 
   List<Map<String, String>> _creatorSponsors = <Map<String, String>>[
@@ -422,9 +409,9 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0A1433),
+        backgroundColor: const Color(0xFF11151F),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: Color(0xFF38BDF8)),
         ),
         title: const Text(
@@ -494,7 +481,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF060C1F),
+        backgroundColor: const Color(0xFF11151F),
         title: const Text('Novo Banner / Código',
             style: TextStyle(
                 fontSize: 15,
@@ -579,7 +566,8 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
           'target': _goalTarget,
         };
       });
-      LocalObsServer.pushAlert('Teste OBS', 'Novo Seguidor (Pré-visualização)', '');
+      LocalObsServer.pushAlert(
+          'Teste OBS', 'Novo Seguidor (Pré-visualização)', '');
       _triggerCelebrationBanner(
         type: 'follower',
         user: 'Seguidor_Teste',
@@ -642,7 +630,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     final pollQuestion = (pollData['question'] ?? 'Votação ao Vivo').toString();
     final pollOpts = (pollData['options'] as List?) ?? [];
 
-       return DefaultTabController(
+    return DefaultTabController(
       length: 3,
       child: Scaffold(
         backgroundColor: const Color(0xFF090B10),
@@ -780,157 +768,47 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                                 ),
                                               ),
                                             ),
-
-                                  
-                                        const Positioned(
-                                          right: 8,
-                                          bottom: 5,
-                                          child: Text(
-                                            'STAGE 3D · ALPHA TRANSPARENTE',
-                                            style: TextStyle(
-                                              fontSize: 8,
-                                              color: Colors.white30,
-                                              fontWeight: FontWeight.w900,
-                                              letterSpacing: 0.8,
-                                            ),
-                                          ),
-                                        ),
-                                        if (_enabledOverlays['top_gift'] ==
-                                            true)
-                                          _buildDraggableStageItem(
-                                            keyId: 'top_gift',
-                                            maxW: box.maxWidth,
-                                            maxH: box.maxHeight,
-                                            child: MetallicGlassCard(
-                                              accentColor:
-                                                  const Color(0xFFF59E0B),
-                                              monochrome: _monochromeMode,
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  const StudioVectorBadge(
-                                                    kind: 'trophy',
-                                                    color: Color(0xFFF59E0B),
-                                                    size: 22,
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
+                                            if (_enabledOverlays['top_gift'] ==
+                                                true)
+                                              _buildDraggableStageItem(
+                                                keyId: 'top_gift',
+                                                maxW: box.maxWidth,
+                                                maxH: box.maxHeight,
+                                                child: MetallicGlassCard(
+                                                  accentColor:
+                                                      const Color(0xFFF59E0B),
+                                                  monochrome: _monochromeMode,
+                                                  child: Row(
                                                     mainAxisSize:
                                                         MainAxisSize.min,
                                                     children: [
-                                                      const Text(
-                                                        'TOP GIFT',
-                                                        style: TextStyle(
-                                                          fontSize: 8,
-                                                          fontWeight:
-                                                              FontWeight.w900,
-                                                          color:
-                                                              Color(0xFFFBBF24),
-                                                        ),
+                                                      const StudioVectorBadge(
+                                                        kind: 'trophy',
+                                                        color:
+                                                            Color(0xFFF59E0B),
+                                                        size: 22,
                                                       ),
-                                                      Text(
-                                                        '$_topGiftUser · $_topGiftCoins',
-                                                        style: const TextStyle(
-                                                          fontSize: 9.5,
-                                                          fontWeight:
-                                                              FontWeight.w900,
-                                                          color: Colors.white,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        if (_enabledOverlays['top_streak'] ==
-                                            true)
-                                          _buildDraggableStageItem(
-                                            keyId: 'top_streak',
-                                            maxW: box.maxWidth,
-                                            maxH: box.maxHeight,
-                                            child: MetallicGlassCard(
-                                              accentColor:
-                                                  const Color(0xFFEC4899),
-                                              monochrome: _monochromeMode,
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  const StudioVectorBadge(
-                                                    kind: 'streak',
-                                                    color: Color(0xFFEC4899),
-                                                    size: 22,
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      const Text(
-                                                        'TOP STREAK',
-                                                        style: TextStyle(
-                                                          fontSize: 8,
-                                                          fontWeight:
-                                                              FontWeight.w900,
-                                                          color:
-                                                              Color(0xFFF472B6),
-                                                        ),
-                                                      ),
-                                                      Text(
-                                                        '$_topStreakUser x$_topStreakCount',
-                                                        style: const TextStyle(
-                                                          fontSize: 9.5,
-                                                          fontWeight:
-                                                              FontWeight.w900,
-                                                          color: Colors.white,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        if (_enabledOverlays['gift_counter'] ==
-                                            true)
-                                          _buildDraggableStageItem(
-                                            keyId: 'gift_counter',
-                                            maxW: box.maxWidth,
-                                            maxH: box.maxHeight,
-                                            child: MetallicGlassCard(
-                                              accentColor:
-                                                  const Color(0xFF38BDF8),
-                                              monochrome: _monochromeMode,
-                                              child: SizedBox(
-                                                width: 155,
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Row(
-                                                      children: [
-                                                        const StudioVectorBadge(
-                                                          kind: 'gift',
-                                                          color:
-                                                              Color(0xFF38BDF8),
-                                                          size: 18,
-                                                        ),
-                                                        const SizedBox(width: 5),
-                                                        Expanded(
-                                                          child: Text(
-                                                            '${_counterGiftName.toUpperCase()} $_counterCurrent/$_counterTarget',
-                                                            maxLines: 1,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
+                                                      const SizedBox(width: 6),
+                                                      Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          const Text(
+                                                            'TOP GIFT',
+                                                            style: TextStyle(
+                                                              fontSize: 8,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w900,
+                                                              color: Color(
+                                                                  0xFFFBBF24),
+                                                            ),
+                                                          ),
+                                                          Text(
+                                                            '$_topGiftUser · $_topGiftCoins',
                                                             style:
                                                                 const TextStyle(
                                                               fontSize: 9.5,
@@ -941,67 +819,54 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                                                   Colors.white,
                                                             ),
                                                           ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    const SizedBox(height: 4),
-                                                    ClipRRect(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              99),
-                                                      child:
-                                                          LinearProgressIndicator(
-                                                        value: (_counterCurrent /
-                                                                max(
-                                                                    1,
-                                                                    _counterTarget))
-                                                            .clamp(0.0, 1.0),
-                                                        minHeight: 5,
-                                                        color: const Color(
-                                                            0xFF38BDF8),
-                                                        backgroundColor:
-                                                            Colors.white12,
+                                                        ],
                                                       ),
-                                                    ),
-                                                  ],
+                                                    ],
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                          ),
-                                        if (_enabledOverlays['live_poll'] ==
-                                            true)
-                                          _buildDraggableStageItem(
-                                            keyId: 'live_poll',
-                                            maxW: box.maxWidth,
-                                            maxH: box.maxHeight,
-                                            child: MetallicGlassCard(
-                                              accentColor:
-                                                  const Color(0xFF22C55E),
-                                              monochrome: _monochromeMode,
-                                              child: SizedBox(
-                                                width: 175,
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Row(
-                                                      children: [
-                                                        const StudioVectorBadge(
-                                                          kind: 'poll',
-                                                          color:
-                                                              Color(0xFF22C55E),
-                                                          size: 18,
-                                                        ),
-                                                        const SizedBox(width: 5),
-                                                        Expanded(
-                                                          child: Text(
-                                                            pollQuestion,
-                                                            maxLines: 1,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
+                                            if (_enabledOverlays[
+                                                    'top_streak'] ==
+                                                true)
+                                              _buildDraggableStageItem(
+                                                keyId: 'top_streak',
+                                                maxW: box.maxWidth,
+                                                maxH: box.maxHeight,
+                                                child: MetallicGlassCard(
+                                                  accentColor:
+                                                      const Color(0xFFEC4899),
+                                                  monochrome: _monochromeMode,
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      const StudioVectorBadge(
+                                                        kind: 'streak',
+                                                        color:
+                                                            Color(0xFFEC4899),
+                                                        size: 22,
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          const Text(
+                                                            'TOP STREAK',
+                                                            style: TextStyle(
+                                                              fontSize: 8,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w900,
+                                                              color: Color(
+                                                                  0xFFF472B6),
+                                                            ),
+                                                          ),
+                                                          Text(
+                                                            '$_topStreakUser x$_topStreakCount',
                                                             style:
                                                                 const TextStyle(
                                                               fontSize: 9.5,
@@ -1012,58 +877,192 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                                                   Colors.white,
                                                             ),
                                                           ),
+                                                        ],
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            if (_enabledOverlays[
+                                                    'gift_counter'] ==
+                                                true)
+                                              _buildDraggableStageItem(
+                                                keyId: 'gift_counter',
+                                                maxW: box.maxWidth,
+                                                maxH: box.maxHeight,
+                                                child: MetallicGlassCard(
+                                                  accentColor:
+                                                      const Color(0xFF38BDF8),
+                                                  monochrome: _monochromeMode,
+                                                  child: SizedBox(
+                                                    width: 155,
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        Row(
+                                                          children: [
+                                                            const StudioVectorBadge(
+                                                              kind: 'gift',
+                                                              color: Color(
+                                                                  0xFF38BDF8),
+                                                              size: 18,
+                                                            ),
+                                                            const SizedBox(
+                                                                width: 5),
+                                                            Expanded(
+                                                              child: Text(
+                                                                '${_counterGiftName.toUpperCase()} $_counterCurrent/$_counterTarget',
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style:
+                                                                    const TextStyle(
+                                                                  fontSize: 9.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w900,
+                                                                  color: Colors
+                                                                      .white,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        const SizedBox(
+                                                            height: 4),
+                                                        ClipRRect(
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(99),
+                                                          child:
+                                                              LinearProgressIndicator(
+                                                            value: (_counterCurrent /
+                                                                    max(
+                                                                        1,
+                                                                        _counterTarget))
+                                                                .clamp(
+                                                                    0.0, 1.0),
+                                                            minHeight: 5,
+                                                            color: const Color(
+                                                                0xFF38BDF8),
+                                                            backgroundColor:
+                                                                Colors.white12,
+                                                          ),
                                                         ),
                                                       ],
                                                     ),
-                                                    const SizedBox(height: 4),
-                                                    ...pollOpts
-                                                        .take(2)
-                                                        .map((opt) {
-                                                      final m = opt as Map;
-                                                      return Padding(
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .only(top: 2),
-                                                        child: Text(
-                                                          '${m['cmd']} ${m['label']} (${m['votes']})',
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style:
-                                                              const TextStyle(
-                                                            fontSize: 8.5,
-                                                            fontWeight:
-                                                                FontWeight.w800,
-                                                            color: Color(
-                                                                0xFF4ADE80),
-                                                          ),
-                                                        ),
-                                                      );
-                                                    }),
-                                                  ],
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                          ),
-                                        if (_enabledOverlays['multi_goal'] ==
-                                            true)
-                                          _buildDraggableStageItem(
-                                            keyId: 'multi_goal',
-                                            maxW: box.maxWidth,
-                                            maxH: box.maxHeight,
-                                            child: MetallicGlassCard(
-                                              accentColor:
-                                                  const Color(0xFF10B981),
-                                              monochrome: _monochromeMode,
-                                              child: SizedBox(
-                                                width: 145,
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Text(
+                                            if (_enabledOverlays['live_poll'] ==
+                                                true)
+                                              _buildDraggableStageItem(
+                                                keyId: 'live_poll',
+                                                maxW: box.maxWidth,
+                                                maxH: box.maxHeight,
+                                                child: MetallicGlassCard(
+                                                  accentColor:
+                                                      const Color(0xFF22C55E),
+                                                  monochrome: _monochromeMode,
+                                                  child: SizedBox(
+                                                    width: 175,
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        Row(
+                                                          children: [
+                                                            const StudioVectorBadge(
+                                                              kind: 'poll',
+                                                              color: Color(
+                                                                  0xFF22C55E),
+                                                              size: 18,
+                                                            ),
+                                                            const SizedBox(
+                                                                width: 5),
+                                                            Expanded(
+                                                              child: Text(
+                                                                pollQuestion,
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style:
+                                                                    const TextStyle(
+                                                                  fontSize: 9.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w900,
+                                                                  color: Colors
+                                                                      .white,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        const SizedBox(
+                                                            height: 4),
+                                                        ...pollOpts
+                                                            .take(2)
+                                                            .map((opt) {
+                                                          final m = opt as Map;
+                                                          return Padding(
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .only(
+                                                                    top: 2),
+                                                            child: Text(
+                                                              '${m['cmd']} ${m['label']} (${m['votes']})',
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontSize: 8.5,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w800,
+                                                                color: Color(
+                                                                    0xFF4ADE80),
+                                                              ),
+                                                            ),
+                                                          );
+                                                        }),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            if (_enabledOverlays[
+                                                    'multi_goal'] ==
+                                                true)
+                                              _buildDraggableStageItem(
+                                                keyId: 'multi_goal',
+                                                maxW: box.maxWidth,
+                                                maxH: box.maxHeight,
+                                                child: MetallicGlassCard(
+                                                  accentColor:
+                                                      const Color(0xFF10B981),
+                                                  monochrome: _monochromeMode,
+                                                  child: SizedBox(
+                                                    width: 145,
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        Text(
                                                       'META NV.$_goalLevel · $_goalCurrent/$_goalTarget',
                                                       style: const TextStyle(
                                                           fontSize: 9,
@@ -1135,33 +1134,31 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                                         fontSize: 9.5,
                                                         fontWeight:
                                                             FontWeight.w900,
-                                                                                              color: Colors.white),
+                                                        color: Colors.white),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
-                                ],
-                              ),
-                            ),
+                                ),
+                              );
+                            },
                           ),
-                      ],
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              );
-            },
-          ),
-        ),
-      ),
-    ],
-  ),
-),
-),                        
-),
-Container(
-
+              ),
+                Container(
                   margin: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF060C1F),
+                    color: const Color(0xFF11151F),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white12),
+                    border: Border.all(color: const Color(0xFF1E2536)),
                   ),
                   child: const TabBar(
                     indicatorColor: Color(0xFF38BDF8),
@@ -1427,6 +1424,7 @@ class _GiftJarPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _GiftJarPainter oldDelegate) => true;
 }
+
 class _StudioHardwareFramePainter extends CustomPainter {
   final bool isVertical;
   _StudioHardwareFramePainter({required this.isVertical});
