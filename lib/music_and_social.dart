@@ -265,12 +265,17 @@ class MusicBackgroundScreen extends StatefulWidget {
   State<MusicBackgroundScreen> createState() => _MusicBackgroundScreenState();
 }
 
-class _MusicBackgroundScreenState extends State<MusicBackgroundScreen> with AutomaticKeepAliveClientMixin {
+class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
+    with AutomaticKeepAliveClientMixin {
   final TextEditingController _radioNameCtrl = TextEditingController();
   final TextEditingController _radioUrlCtrl = TextEditingController();
-  late final WebViewController _spotifyWebCtrl;
-  late final WebViewController _ytMusicWebCtrl;
+  WebViewController? _spotifyWebCtrl;
+  WebViewController? _ytMusicWebCtrl;
   double _volume = 0.80;
+  bool _onlyStreamSafe = false;
+
+  bool get _supportsEmbeddedWebView =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   @override
   bool get wantKeepAlive => true;
@@ -282,16 +287,19 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen> with Auto
     MusicDeckController.loadCustomRadios().then((_) {
       if (mounted) setState(() {});
     });
-    final spHost = ['open.', 'spotify.', 'com'].join();
-    final ytHost = ['music.', 'youtube.', 'com'].join();
-    _spotifyWebCtrl = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF04091A))
-      ..loadRequest(Uri.https(spHost, '/'));
-    _ytMusicWebCtrl = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF04091A))
-      ..loadRequest(Uri.https(ytHost, '/'));
+
+    if (_supportsEmbeddedWebView) {
+      final spHost = ['open.', 'spotify.', 'com'].join();
+      final ytHost = ['music.', 'youtube.', 'com'].join();
+      _spotifyWebCtrl = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(const Color(0xFF090B10))
+        ..loadRequest(Uri.https(spHost, '/'));
+      _ytMusicWebCtrl = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(const Color(0xFF090B10))
+        ..loadRequest(Uri.https(ytHost, '/'));
+    }
   }
 
   @override
@@ -305,25 +313,43 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen> with Auto
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0A1433),
-        title: const Text('Adicionar Rádio / Stream Online', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+        backgroundColor: const Color(0xFF11151F),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFF1E2536)),
+        ),
+        title: const Text('Adicionar Rádio / Stream Online',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: _radioNameCtrl, decoration: const InputDecoration(labelText: 'Nome da Rádio', isDense: true)),
+            TextField(
+                controller: _radioNameCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Nome da Rádio', isDense: true)),
             const SizedBox(height: 8),
-            TextField(controller: _radioUrlCtrl, decoration: const InputDecoration(labelText: 'Link Direto MP3 / AAC / M3U8', isDense: true)),
+            TextField(
+                controller: _radioUrlCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Link Direto MP3 / AAC / M3U8', isDense: true)),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar')),
           ElevatedButton(
             onPressed: () async {
               final name = _radioNameCtrl.text.trim();
               final url = _radioUrlCtrl.text.trim();
               if (name.isNotEmpty && url.startsWith('http')) {
                 setState(() {
-                  MusicDeckController.radioStations.insert(0, {'title': name, 'genre': 'Rádio Adicionada', 'url': url});
+                  MusicDeckController.radioStations.insert(0, {
+                    'title': name,
+                    'genre': 'Rádio Adicionada · Stream-Safe',
+                    'safeForLive': 'true',
+                    'url': url,
+                  });
                 });
                 await MusicDeckController.saveCustomRadios();
                 _radioNameCtrl.clear();
@@ -339,22 +365,99 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen> with Auto
     );
   }
 
+  Widget _buildDesktopExternalServiceCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color accent,
+    required String host,
+  }) {
+    return Center(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 440),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: const Color(0xFF11151F),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF1E2536)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: accent.withOpacity(0.14),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: accent, size: 36),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 12.5, color: Colors.white60, height: 1.4),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: Colors.black,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              ),
+              icon: const Icon(Icons.open_in_new_rounded, size: 17),
+              label: Text(
+                'Abrir $title',
+                style: const TextStyle(fontWeight: FontWeight.w900),
+              ),
+              onPressed: () {
+                launchUrl(Uri.https(host, '/'),
+                    mode: LaunchMode.externalApplication);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final stations = MusicDeckController.radioStations;
+    final allStations = MusicDeckController.radioStations;
+    final stations = _onlyStreamSafe
+        ? allStations.where((s) => s['safeForLive'] == 'true').toList()
+        : allStations;
 
     return DefaultTabController(
       length: 3,
       child: Column(
         children: [
           Container(
-            margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(color: const Color(0xFF0A1433), borderRadius: BorderRadius.circular(14)),
+            margin: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF11151F),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF1E2536)),
+            ),
             child: const TabBar(
               indicatorColor: Color(0xFF38BDF8),
-              tabs: [Tab(text: '📻 Rádios FM & Mundiais'), Tab(text: '🟢 Spotify'), Tab(text: '🔴 YouTube Music')],
+              labelColor: Color(0xFF38BDF8),
+              unselectedLabelColor: Colors.white60,
+              labelStyle:
+                  TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+              tabs: [
+                Tab(text: 'Rádios & Stream-Safe'),
+                Tab(text: 'Spotify'),
+                Tab(text: 'YouTube Music'),
+              ],
             ),
           ),
           Expanded(
@@ -367,217 +470,320 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen> with Auto
                     ValueListenableBuilder<bool>(
                       valueListenable: MusicDeckController.isPlayingNotifier,
                       builder: (context, isPlaying, _) {
-                        return HellCockpitWindow(
-                          title: 'REPRODUTOR DE RÁDIOS EM 2.º PLANO',
-                          icon: Icons.radio_rounded,
-                          accent: const Color(0xFFF59E0B),
-                          badge: isPlaying ? 'EM 2.º PLANO' : 'PARADO',
+                        return Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF11151F),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isPlaying
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFF1E2536),
+                            ),
+                          ),
                           child: Column(
                             children: [
-                              ValueListenableBuilder<String>(
-                                valueListenable: MusicDeckController.currentTitleNotifier,
-                                builder: (_, title, __) => Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5)),
-                              ),
-                              const SizedBox(height: 8),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  ElevatedButton.icon(
-                                    onPressed: () async {
-                                      await MusicDeckController.togglePlayPause();
-                                      setState(() {});
-                                    },
-                                    icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow),
-                                    label: Text(isPlaying ? 'Pausar' : 'Ouvir'),
+                                  const Text(
+                                    'REPRODUTOR DE ÁUDIO EM 2.º PLANO',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.1,
+                                      color: Color(0xFF38BDF8),
+                                    ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
-                                    onPressed: () async {
-                                      await MusicDeckController.stopImmediately();
-                                      setState(() {});
-                                    },
-                                    icon: const Icon(Icons.stop),
-                                    label: const Text('Parar'),
-                                  ),
-                                                          IconButton(
-                          tooltip: 'Música / Rádio Anterior',
-                          icon: const Icon(Icons.skip_previous_rounded, color: Color(0xFF38BDF8)),
-                          onPressed: () async {
-                            await MusicDeckController.previousTrack();
-                            setState(() {});
-                          },
-                        ),
-
-                                  IconButton(
-                                    icon: const Icon(Icons.skip_next_rounded, color: Color(0xFF38BDF8)),
-                                    onPressed: () async {
-                                      await MusicDeckController.nextTrack();
-                                      setState(() {});
-                                    },
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: isPlaying
+                                          ? const Color(0xFF10B981)
+                                              .withOpacity(0.18)
+                                          : Colors.white10,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      isPlaying ? 'A TOCAR' : 'PARADO',
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: isPlaying
+                                            ? const Color(0xFF10B981)
+                                            : Colors.white54,
+                                      ),
+                                    ),
                                   ),
                                 ],
-                              ),
-                              Slider(
-                                value: _volume,
-                                onChanged: (v) async {
-                                  setState(() => _volume = v);
-                                  await widget.bgPlayer.setVolume(v);
-                                },
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: _openAddRadioDialog,
-                                icon: const Icon(Icons.add_circle_outline, size: 16),
-                                label: const Text('Adicionar Rádio / Link Stream'),
-                              ),
-                                                   ValueListenableBuilder<bool>(
-                       valueListenable: FloatingMusicEdgeHandle.visibleNotifier,
-                       builder: (_, isVis, __) => SwitchListTile(
-                         dense: true,
-                         contentPadding: EdgeInsets.zero,
-                         value: isVis,
-                         activeColor: const Color(0xFF38BDF8),
-                         title: const Text(
-                           'Mostrar Botão Flutuante de Música no Ecrã',
-                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                         ),
-                         onChanged: (v) => FloatingMusicEdgeHandle.visibleNotifier.value = v,
-                       ),
-                     ),
-                            ],
+                                const SizedBox(height: 10),
+                                ValueListenableBuilder<String>(
+                                  valueListenable:
+                                      MusicDeckController.currentTitleNotifier,
+                                  builder: (_, title, __) => Text(
+                                    title,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 15),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'Estação Anterior',
+                                      icon: const Icon(
+                                          Icons.skip_previous_rounded,
+                                          color: Color(0xFF38BDF8),
+                                          size: 26),
+                                      onPressed: () async {
+                                        await MusicDeckController
+                                            .previousTrack();
+                                        setState(() {});
+                                      },
+                                    ),
+                                    const SizedBox(width: 6),
+                                    ElevatedButton.icon(
+                                      onPressed: () async {
+                                        await MusicDeckController
+                                            .togglePlayPause();
+                                        setState(() {});
+                                      },
+                                      icon: Icon(isPlaying
+                                          ? Icons.pause_rounded
+                                          : Icons.play_arrow_rounded),
+                                      label: Text(isPlaying ? 'Pausar' : 'Ouvir'),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: Colors.redAccent,
+                                        side: const BorderSide(
+                                            color: Colors.redAccent),
+                                      ),
+                                      onPressed: () async {
+                                        await MusicDeckController
+                                            .stopImmediately();
+                                        setState(() {});
+                                      },
+                                      icon: const Icon(Icons.stop_rounded,
+                                          size: 18),
+                                      label: const Text('Parar'),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    IconButton(
+                                      tooltip: 'Próxima Estação',
+                                      icon: const Icon(Icons.skip_next_rounded,
+                                          color: Color(0xFF38BDF8), size: 26),
+                                      onPressed: () async {
+                                        await MusicDeckController.nextTrack();
+                                        setState(() {});
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                Slider(
+                                  activeColor: const Color(0xFF38BDF8),
+                                  value: _volume,
+                                  onChanged: (v) async {
+                                    setState(() => _volume = v);
+                                    await widget.bgPlayer.setVolume(v);
+                                  },
+                                ),
+                                Wrap(
+                                  spacing: 10,
+                                  runSpacing: 8,
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    OutlinedButton.icon(
+                                      onPressed: _openAddRadioDialog,
+                                      icon: const Icon(
+                                          Icons.add_circle_outline_rounded,
+                                          size: 16),
+                                      label: const Text('Adicionar Rádio / URL'),
+                                    ),
+                                    FilterChip(
+                                      selected: _onlyStreamSafe,
+                                      selectedColor: const Color(0xFF10B981)
+                                          .withOpacity(0.25),
+                                      label: const Text(
+                                        'Apenas Stream-Safe (Sem DMCA)',
+                                        style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w800),
+                                      ),
+                                      onSelected: (v) =>
+                                          setState(() => _onlyStreamSafe = v),
+                                    ),
+                                  ],
+                                ),
+                                ValueListenableBuilder<bool>(
+                                  valueListenable:
+                                      FloatingMusicEdgeHandle.visibleNotifier,
+                                  builder: (_, isVis, __) => SwitchListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    value: isVis,
+                                    activeColor: const Color(0xFF38BDF8),
+                                    title: const Text(
+                                      'Mostrar Botão Flutuante de Música no Ecrã',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700),
+                                    ),
+                                    onChanged: (v) => FloatingMusicEdgeHandle
+                                        .visibleNotifier.value = v,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      ...stations.asMap().entries.map((entry) {
+                        final st = entry.value;
+                        final realIdx = allStations.indexOf(st);
+                        final isSafe = st['safeForLive'] == 'true';
+                        final active = (MusicDeckController.currentIndex %
+                                    allStations.length) ==
+                                realIdx &&
+                            MusicDeckController.isPlayingNotifier.value;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          decoration: BoxDecoration(
+                            color: active
+                                ? const Color(0xFF162033)
+                                : const Color(0xFF11151F),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: active
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFF1E2536),
+                            ),
+                          ),
+                          child: ListTile(
+                            leading: Icon(
+                              active
+                                  ? Icons.graphic_eq_rounded
+                                  : (isSafe
+                                      ? Icons.verified_rounded
+                                      : Icons.radio_rounded),
+                              color: active
+                                  ? const Color(0xFF10B981)
+                                  : (isSafe
+                                      ? const Color(0xFF38BDF8)
+                                      : const Color(0xFFF59E0B)),
+                            ),
+                            title: Text(st['title'] ?? '',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800, fontSize: 13)),
+                            subtitle: Row(
+                              children: [
+                                Container(
+                                  margin:
+                                      const EdgeInsets.only(right: 6, top: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: (isSafe
+                                            ? const Color(0xFF10B981)
+                                            : const Color(0xFFF59E0B))
+                                        .withOpacity(0.16),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  child: Text(
+                                    isSafe
+                                        ? 'STREAM-SAFE'
+                                        : 'USO PESSOAL (DMCA)',
+                                    style: TextStyle(
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: isSafe
+                                            ? const Color(0xFF10B981)
+                                            : const Color(0xFFF59E0B)),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(st['genre'] ?? '',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 11, color: Colors.white60)),
+                                ),
+                              ],
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: Icon(
+                                      active
+                                          ? Icons.pause_circle_filled
+                                          : Icons.play_circle_filled,
+                                      color: const Color(0xFF10B981),
+                                      size: 26),
+                                  onPressed: () async {
+                                    if (active) {
+                                      await MusicDeckController
+                                          .togglePlayPause();
+                                      if (mounted) setState(() {});
+                                      return;
+                                    }
+                                    await MusicDeckController.playIndex(realIdx);
+                                    if (mounted) setState(() {});
+                                  },
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline,
+                                      color: Colors.redAccent, size: 19),
+                                  onPressed: () async {
+                                    setState(() => MusicDeckController
+                                        .radioStations
+                                        .removeAt(realIdx));
+                                    await MusicDeckController.saveCustomRadios();
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
                         );
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    ...stations.asMap().entries.map((entry) {
-                      final idx = entry.key;
-                      final st = entry.value;
-                      final isSafe = st['safeForLive'] == 'true';
-                      final active = (MusicDeckController.currentIndex % stations.length) == idx && MusicDeckController.isPlayingNotifier.value;
-                      return Card(
-                        color: active ? const Color(0xFF142A66) : const Color(0xFF0B1636),
-                        child: ListTile(
-                          leading: Icon(
-                            active ? Icons.graphic_eq_rounded : (isSafe ? Icons.verified_rounded : Icons.radio_rounded),
-                            color: active ? Colors.amberAccent : (isSafe ? Colors.greenAccent : const Color(0xFFF59E0B)),
-                          ),
-                          title: Text(st['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                          subtitle: Row(
-                            children: [
-                              Container(
-                                margin: const EdgeInsets.only(right: 6, top: 2),
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: (isSafe ? Colors.greenAccent : const Color(0xFFF59E0B)).withOpacity(0.16),
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
-                                child: Text(
-                                  isSafe ? 'STREAM-SAFE' : 'USO PESSOAL (DMCA)',
-                                  style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: isSafe ? Colors.greenAccent : const Color(0xFFF59E0B)),
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(st['genre'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white60)),
-                              ),
-                            ],
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: Icon(active ? Icons.pause_circle_filled : Icons.play_circle_filled, color: Colors.greenAccent, size: 26),
-                                onPressed: () async {
-                                  if (active) {
-                                    await MusicDeckController.togglePlayPause();
-                                    if (mounted) setState(() {});
-                                    return;
-                                  }
-                                  if (!isSafe) {
-                                    final prefs = await SharedPreferences.getInstance();
-                                    final hideWarning = prefs.getBool('hell_hide_fm_dmca_warning') ?? false;
-                                    if (!hideWarning && mounted) {
-                                      bool dontShowAgain = false;
-                                      final proceed = await showDialog<bool>(
-                                        context: context,
-                                        builder: (ctx) => StatefulBuilder(
-                                          builder: (ctx, setDlg) => AlertDialog(
-                                            backgroundColor: const Color(0xFF0A1433),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFF59E0B))),
-                                            title: const Row(
-                                              children: [
-                                                Icon(Icons.warning_amber_rounded, color: Color(0xFFF59E0B)),
-                                                SizedBox(width: 8),
-                                                Expanded(child: Text('Aviso de Direitos de Autor (Rádio FM)', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: Color(0xFFF59E0B)))),
-                                              ],
-                                            ),
-                                            content: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                const Text(
-                                                  'Esta estação emite música comercial protegida por direitos de autor (DMCA).\n\n• Ideal para ouvires nos teus auriculares fora de live.\n• Se transmitires o som desta rádio numa live (TikTok, Twitch ou YouTube), a plataforma pode silenciar o áudio ou aplicar restrições.',
-                                                  style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.35),
-                                                ),
-                                                const SizedBox(height: 10),
-                                                CheckboxListTile(
-                                                  contentPadding: EdgeInsets.zero,
-                                                  dense: true,
-                                                  activeColor: const Color(0xFF38BDF8),
-                                                  value: dontShowAgain,
-                                                  title: const Text('Não voltar a mostrar este aviso', style: TextStyle(fontSize: 11.5, color: Colors.white)),
-                                                  onChanged: (v) => setDlg(() => dontShowAgain = v ?? false),
-                                                ),
-                                              ],
-                                            ),
-                                            actions: [
-                                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-                                              ElevatedButton(
-                                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black),
-                                                onPressed: () async {
-                                                  if (dontShowAgain) {
-                                                    await prefs.setBool('hell_hide_fm_dmca_warning', true);
-                                                  }
-                                                  if (ctx.mounted) Navigator.pop(ctx, true);
-                                                },
-                                                child: const Text('Compreendo, Ouvir', style: TextStyle(fontWeight: FontWeight.w900)),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                      if (proceed != true) return;
-                                    }
-                                  }
-                                  await MusicDeckController.playIndex(idx);
-                                  if (mounted) setState(() {});
-                                },
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 19),
-                                onPressed: () async {
-                                  setState(() => MusicDeckController.radioStations.removeAt(idx));
-                                  await MusicDeckController.saveCustomRadios();
-                                },
-                              ),
-                            ],
-                          ),
+                      }),
+                    ],
+                  ),
+                  _spotifyWebCtrl != null
+                      ? WebViewWidget(controller: _spotifyWebCtrl!)
+                      : _buildDesktopExternalServiceCard(
+                          title: 'Spotify Web & App Oficial',
+                          subtitle:
+                              'No Windows Desktop, abre o Spotify oficial ou Web Player para controlar as tuas playlists em direto.',
+                          icon: Icons.album_rounded,
+                          accent: const Color(0xFF1DB954),
+                          host: ['open.', 'spotify.', 'com'].join(),
                         ),
-                      );
-                    }),
-                  ],
-                ),
-                WebViewWidget(controller: _spotifyWebCtrl),
-                WebViewWidget(controller: _ytMusicWebCtrl),
-              ],
+                  _ytMusicWebCtrl != null
+                      ? WebViewWidget(controller: _ytMusicWebCtrl!)
+                      : _buildDesktopExternalServiceCard(
+                          title: 'YouTube Music Oficial',
+                          subtitle:
+                              'Abre o YouTube Music no navegador para reproduzir mixes e faixas em segundo plano no teu PC.',
+                          icon: Icons.play_circle_fill_rounded,
+                          accent: const Color(0xFFFF0000),
+                          host: ['music.', 'youtube.', 'com'].join(),
+                        ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
-
 class _EarthDayNightPainter extends CustomPainter {
   final double rotation;
   _EarthDayNightPainter(this.rotation);
