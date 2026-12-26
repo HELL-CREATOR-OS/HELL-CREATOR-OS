@@ -554,232 +554,6 @@ class _MainShellState extends State<MainShell> {
       );
     }
   }
-class MainShell extends StatefulWidget {
-  final Map<String, dynamic> user;
-  final Function(Map<String, dynamic>) onUserUpdated;
-  final VoidCallback onLogout;
-  final String currentTheme;
-  final Function(String) onThemeChanged;
-
-  const MainShell({
-    super.key,
-    required this.user,
-    required this.onUserUpdated,
-    required this.onLogout,
-    required this.currentTheme,
-    required this.onThemeChanged,
-  });
-
-  @override
-  State<MainShell> createState() => _MainShellState();
-}
-
-class _MainShellState extends State<MainShell> {
-  final GlobalKey<ScaffoldState> _mobileScaffoldKey = GlobalKey<ScaffoldState>();
-  int _selectedIndex = 0;
-  late IO.Socket socket;
-  final Map<String, LivePlatformConnector> _platformConnectors =
-      <String, LivePlatformConnector>{};
-  static const String _currentAppVersion = '1.0.2';
-
-  final FlutterTts flutterTts = FlutterTts();
-  final AudioPlayer sfxAudioPlayer = AudioPlayer();
-  final AudioPlayer bgMusicPlayer = AudioPlayer();
-  final AudioRecorder _voiceRecorder = AudioRecorder();
-  final HellChatTtsController _globalChatTts = HellChatTtsController();
-  String _engineHost = '127.0.0.1';
-  final int _enginePort = 3000;
-
-  final TextEditingController _channelCtrl = TextEditingController();
-  final Map<String, bool> _activePlatforms = <String, bool>{
-    'tiktok': false,
-    'twitch': false,
-    'youtube': false,
-    'kick': false,
-  };
-  String _selectedEncoder = 'OBS Studio / PC';
-  bool _isMuted = false;
-
-  bool _allGiftsEnabled = true;
-  late String _syncCode;
-  bool _isSecondScreenPaired = false;
-
-  final List<Map<String, dynamic>> _alertsList = <Map<String, dynamic>>[
-    {
-      'id': 'a1',
-      'trigger': 'follow',
-      'name': 'Novo Seguidor',
-      'enabled': true,
-      'ttsThank': true,
-      'customVoicePath': null,
-      'media': DefaultMediaLibrary.builtInGifsAndPngs[0]['url']!,
-      'sound': ''
-    },
-    {
-      'id': 'a2',
-      'trigger': 'like500',
-      'name': 'Meta de Gostos da Live',
-      'enabled': true,
-      'ttsThank': true,
-      'customVoicePath': null,
-      'media': DefaultMediaLibrary.builtInGifsAndPngs[1]['url']!,
-      'sound': ''
-    },
-    {
-      'id': 'a3',
-      'trigger': 'sub',
-      'name': 'Novo Subscritor',
-      'enabled': true,
-      'ttsThank': true,
-      'customVoicePath': null,
-      'media': DefaultMediaLibrary.builtInGifsAndPngs[2]['url']!,
-      'sound': ''
-    },
-    {
-      'id': 'a4',
-      'trigger': 'share',
-      'name': 'Partilha da Live',
-      'enabled': true,
-      'ttsThank': true,
-      'customVoicePath': null,
-      'media': DefaultMediaLibrary.builtInGifsAndPngs[3]['url']!,
-      'sound': ''
-    },
-  ];
-
-  final List<Map<String, dynamic>> _goalsList = <Map<String, dynamic>>[
-    {
-      'id': 'm1',
-      'title': 'Meta de Gostos da Live',
-      'target': 5000,
-      'current': 0,
-      'overlayType': 'tiktok_heart'
-    },
-    {
-      'id': 'm2',
-      'title': 'Novos Seguidores Hoje',
-      'target': 100,
-      'current': 0,
-      'overlayType': 'tikfinity_neon'
-    },
-  ];
-
-  final List<Map<String, String>> _chatFeed = <Map<String, String>>[];
-  final List<Map<String, dynamic>> _liveAlertsFeed = <Map<String, dynamic>>[];
-  List<Map<String, String>> _sounds = <Map<String, String>>[];
-  final Map<String, String> _platformHandles = <String, String>{};
-  final Set<String> _radarMonitoredPlatforms = <String>{};
-  Timer? _liveRadarTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _syncCode = 'HELL-${100000 + Random().nextInt(900000)}';
-    _sounds = List<Map<String, String>>.from(DefaultMediaLibrary.builtInSounds);
-    MusicDeckController.sharedPlayer = bgMusicPlayer;
-    _loadSettings();
-    _globalChatTts.init();
-    SharedPreferences.getInstance().then((p) {
-      final savedHost = p.getString('hell_engine_host');
-      if (savedHost != null && savedHost.isNotEmpty && mounted) {
-        setState(() => _engineHost = savedHost);
-      }
-    });
-    _initConnectors();
-    _checkRemoteAppUpdates();
-  }
-
-  @override
-  void dispose() {
-    _liveRadarTimer?.cancel();
-    _channelCtrl.dispose();
-    super.dispose();
-  }
-
-  bool _isRemoteVersionNewer(String remote, String local) {
-    final rParts = remote.split('.').map((e) => int.tryParse(e) ?? 0).toList();
-    final lParts = local.split('.').map((e) => int.tryParse(e) ?? 0).toList();
-    final maxLen = max(rParts.length, lParts.length);
-    for (int i = 0; i < maxLen; i++) {
-      final r = i < rParts.length ? rParts[i] : 0;
-      final l = i < lParts.length ? lParts[i] : 0;
-      if (r > l) return true;
-      if (r < l) return false;
-    }
-    return false;
-  }
-
-  Future<void> _openOfficialDiscordDirect() async {
-    final rawCfg = (LivePlatformConnector.remoteConfig['discordInviteUrl'] ??
-            LivePlatformConnector.remoteConfig['discord'] ??
-            '')
-        .toString()
-        .trim();
-    String inviteCode = '6CWwtf98EF';
-    if (rawCfg.isNotEmpty) {
-      final parts = rawCfg.split('/').where((s) => s.trim().isNotEmpty).toList();
-      if (parts.isNotEmpty) {
-        inviteCode = parts.last.trim();
-      }
-    }
-
-    final discordHost = ['discord.', 'com'].join();
-    final nativeUri = Uri.parse('discord://$discordHost/invite/$inviteCode');
-    final webUri = Uri.https('discord.gg', '/$inviteCode');
-
-    try {
-      final launchedNative = await launchUrl(
-        nativeUri,
-        mode: LaunchMode.externalApplication,
-      );
-      if (!launchedNative) {
-        await launchUrl(webUri, mode: LaunchMode.externalApplication);
-      }
-    } catch (_) {
-      await launchUrl(webUri, mode: LaunchMode.externalApplication);
-    }
-  }
-
-  Future<void> _checkRemoteAppUpdates() async {
-    final cfg = await LivePlatformConnector.fetchRemoteConfig();
-    if (!mounted || cfg.isEmpty) return;
-    final latest = (cfg['latestVersion'] ?? '').toString().trim();
-    final notes = (cfg['releaseNotes'] ?? '').toString();
-    final url = (cfg['downloadUrl'] ?? '').toString().trim();
-    if (latest.isNotEmpty &&
-        _isRemoteVersionNewer(latest, _currentAppVersion) &&
-        url.isNotEmpty) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: const Color(0xFF0A1535),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFF38BDF8)),
-          ),
-          title: Text('Atualização Disponível (v$latest)',
-              style: const TextStyle(
-                  fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
-          content: Text(
-              'Uma nova versão oficial do HELL CREATOR está pronta.\n\n$notes',
-              style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Depois')),
-            ElevatedButton.icon(
-              icon: const Icon(Icons.download_rounded, size: 16),
-              onPressed: () {
-                Navigator.pop(ctx);
-                launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-              },
-              label: const Text('Descarregar e Instalar'),
-            ),
-          ],
-        ),
-      );
-    }
-  }
   LivePlatformConnector _getConnector(String platId) {
     return _platformConnectors.putIfAbsent(
       platId,
@@ -1172,12 +946,6 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  void _copyObsUrl(String label, String path) {
-    final fullUrl = 'http://${LocalObsServer.localIp}:${LocalObsServer.port}$path';
-    Clipboard.setData(ClipboardData(text: fullUrl));
-    _showSnack('URL "$label" copiado: $fullUrl');
-  }
-
   Widget _buildDesktopTitleBar() {
     if (!isDesktopPlatform) return const SizedBox.shrink();
     return Container(
@@ -1255,7 +1023,6 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
-  /// Grelha fixa das 4 plataformas sem scroll lateral (adaptada a Mobile, Tablet e PC)
   Widget _buildFourPlatformsGrid({required bool isDesktop}) {
     final platforms = [
       {'id': 'tiktok', 'name': 'TikTok', 'glow': const Color(0xFF38BDF8)},
@@ -1324,7 +1091,6 @@ class _MainShellState extends State<MainShell> {
       );
     }
 
-    // Mobile & Tablet compacto: 4 quadrados luminosos lado a lado (ZERO scroll lateral)
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -1418,7 +1184,6 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  /// Hub Mobile fiel ao Print 2 (Identidade Azul Profundo + Cartões com Pill Azul)
   Widget _buildMobileOfficialHome() {
     final modules = [
       {
@@ -1598,7 +1363,6 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  /// Chip discreto de estado da ponte OBS / TikTok Studio (colocado no canto superior oposto ao perfil)
   Widget _buildBroadcasterBridgeChip() {
     final online = LocalObsServer.isBroadcasterConnected;
     return Tooltip(
@@ -2210,4 +1974,3 @@ class _MainShellState extends State<MainShell> {
     );
   }
 }
-
