@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'app_data.dart';
 import 'account_security.dart';
@@ -780,7 +783,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
             ),
           ],
         ),
-      ),
+
     );
   }
 }
