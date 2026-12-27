@@ -1660,6 +1660,238 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
+  Widget _buildDesktopOfficialHome() {
+    final baseUrl = 'http://${LocalObsServer.localIp}:${LocalObsServer.port}';
+    final sources = [
+      {
+        'title': 'Chat Unificado',
+        'path': '/overlay/chat',
+        'icon': Icons.chat_bubble_rounded,
+        'accent': const Color(0xFF38BDF8),
+      },
+      {
+        'title': 'Alertas & Presentes',
+        'path': '/overlay/alerts',
+        'icon': Icons.notifications_active_rounded,
+        'accent': const Color(0xFFF59E0B),
+      },
+      {
+        'title': 'Metas da Live',
+        'path': '/overlay/goals',
+        'icon': Icons.track_changes_rounded,
+        'accent': const Color(0xFFA855F7),
+      },
+      {
+        'title': 'Votação (!1 - !4)',
+        'path': '/overlay/polls',
+        'icon': Icons.bar_chart_rounded,
+        'accent': const Color(0xFF10B981),
+      },
+    ];
+
+    final supportedSuites = [
+      'OBS Studio',
+      'Streamlabs Desktop',
+      'TikTok LIVE Studio',
+      'PRISM Live Studio',
+      'XSplit / vMix',
+      'Facebook Live',
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF112459), Color(0xFF07102B)],
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+                color: const Color(0xFF38BDF8).withOpacity(0.45), width: 1.3),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 6,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1E78FF).withOpacity(0.22),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(color: const Color(0xFF38BDF8)),
+                          ),
+                          child: const Text(
+                            'HELL CREATOR STUDIO · v$_currentAppVersion',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.2,
+                              color: Color(0xFF38BDF8),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Servidor Local: $baseUrl',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                            color: Colors.white60,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'O Centro de Comando Universal para Criadores ao Vivo.',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Desenvolvido para transmissões no TikTok, Twitch, YouTube, Kick e Facebook Live com processamento 100% local, privacidade total (RGPD) e compatibilidade nativa com os principais softwares de estúdio.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: Colors.white70,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: supportedSuites.map((suite) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0A1535),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFF182A5A)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.check_circle_rounded,
+                                  size: 13, color: Color(0xFF10B981)),
+                              const SizedBox(width: 5),
+                              Text(
+                                suite,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        ElevatedButton.icon(
+                          icon: const Icon(Icons.dashboard_customize_rounded,
+                              size: 17),
+                          label: const Text('Abrir Centro de Comando'),
+                          onPressed: () => setState(() => _selectedIndex = 1),
+                        ),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.copy_rounded, size: 16),
+                          label: const Text('Copiar Link Geral (Browser Source)'),
+                          onPressed: () {
+                            final url = '$baseUrl/overlay';
+                            Clipboard.setData(ClipboardData(text: url));
+                            _showSnack('Link Universal copiado: $url');
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                flex: 4,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF1F2459), Color(0xFF12163B)],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                        color: const Color(0xFF6366F1).withOpacity(0.6),
+                        width: 1.3),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.forum_rounded,
+                              color: Color(0xFF818CF8), size: 24),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Comunidade Oficial Discord',
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Junta-te à nossa sede oficial para partilhar setups, descarregar packs gratuitos e falar diretamente com a equipa:',
+                        style: TextStyle(
+                            fontSize: 11.5, color: Colors.white70, height: 1.4),
+                      ),
+                      const SizedBox(height: 12),
+                      ...[
+                        '#anúncios-oficiais · Atualizações e novidades',
+                        '#packs-stream-deck · Ícones e sons da comunidade',
+                        '#suporte-estúdio · Ajuda OBS, Streamlabs, TikTok e FB',
+                        '#ideias-e-roadmap · Vota nas próximas funções',
+                      ].map((ch) => Padding(
+                            padding: const EdgeInsets.only(bottom: 5),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.tag_rounded,
+                                    size: 13, color: Color(0xFF818CF8)),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    ch,
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white),
+                                  ),
+                                ),
+                              ],
+                            ),
 
   @override
   Widget build(BuildContext context) {
@@ -1668,89 +1900,9 @@ class _MainShellState extends State<MainShell> {
     final activeRoom = _channelCtrl.text.trim().isEmpty
         ? 'default'
         : _channelCtrl.text.trim();
+final List<Widget> screens = <Widget>[
+      isWideDesktop ? _buildDesktopOfficialHome() : _buildMobileOfficialHome(),
 
-    final List<Widget> screens = <Widget>[
-      isWideDesktop
-          ? ControlCenterScreen(
-              user: widget.user,
-              onUserUpdated: widget.onUserUpdated,
-              onLogout: widget.onLogout,
-              socket: socket,
-              platformHandles: _platformHandles,
-              activePlatforms: _activePlatforms,
-              chatFeed: _chatFeed,
-              alertsFeed: _liveAlertsFeed,
-              syncCode: _syncCode,
-              isSecondScreenPaired: _isSecondScreenPaired,
-              engineHost: _engineHost,
-              onSendMessage: (txt) {
-                setState(() {
-                  _chatFeed.insert(0, {
-                    'platform': 'creator',
-                    'user': 'TU (Criador)',
-                    'msg': txt,
-                    'type': 'chat',
-                  });
-                  LocalObsServer.liveChatFeed.add({
-                    'platform': 'creator',
-                    'user': 'TU (Criador)',
-                    'message': txt,
-                    'type': 'chat',
-                  });
-                });
-              },
-              onClearChat: () => setState(() => _chatFeed.clear()),
-              onToggleMute: _toggleMuteState,
-              isMuted: _isMuted,
-              onEngineHostChanged: (newHost) async {
-                final p = await SharedPreferences.getInstance();
-                await p.setString('hell_engine_host', newHost);
-                if (mounted) setState(() => _engineHost = newHost);
-              },
-              onTogglePlatformLive: (platId, newState) {
-                final names = {
-                  'tiktok': 'TikTok LIVE',
-                  'twitch': 'Twitch',
-                  'youtube': 'YouTube Live',
-                  'kick': 'Kick',
-                };
-                if (!newState) {
-                  setState(() {
-                    _radarMonitoredPlatforms.remove(platId);
-                    _activePlatforms[platId] = false;
-                  });
-                  _getConnector(platId).disconnect();
-                } else {
-                  _openPlatformSetupDialog(platId, names[platId] ?? platId);
-                }
-              },
-              onValidateSyncCode: (code) {
-                if (code.trim().toUpperCase() == _syncCode) {
-                  setState(() => _isSecondScreenPaired = true);
-                  _showSnack('Segundo ecrã emparelhado com sucesso!');
-                }
-              },
-              buildOfficialAutomationsScreen: () => ActionsStudioTab(
-                alertsList: _alertsList,
-                goalsList: _goalsList,
-                sounds: _sounds,
-                sfxPlayer: sfxAudioPlayer,
-                voiceRecorder: _voiceRecorder,
-                allGiftsEnabled: _allGiftsEnabled,
-                onToggleAllGifts: (v) => setState(() => _allGiftsEnabled = v),
-                onSpeakVoice: _speakRealVoice,
-                onStateChanged: () {
-                  if (mounted) setState(() {});
-                },
-              ),
-              buildOfficialVoiceScreen: () => HellChatAndTtsLiveScreen(
-                currentUser: widget.user,
-              ),
-              buildOfficialMusicScreen: () => MusicBackgroundScreen(
-                bgPlayer: bgMusicPlayer,
-              ),
-            )
-          : _buildMobileOfficialHome(),
       ControlCenterScreen(
         user: widget.user,
         onUserUpdated: widget.onUserUpdated,
