@@ -1245,7 +1245,7 @@ class _MainShellState extends State<MainShell> {
               const Icon(Icons.forum_rounded,
                   color: Color(0xFF818CF8), size: 28),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1892,6 +1892,117 @@ class _MainShellState extends State<MainShell> {
                                 ),
                               ],
                             ),
+                          )),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF5865F2),
+                          ),
+                          icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                          label: const Text('Entrar no Discord Oficial'),
+                          onPressed: _openOfficialDiscordDirect,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Text(
+          'FONTES WEB UNIVERSAIS (OBS · STREAMLABS · TIKTOK LIVE STUDIO · PRISM · FACEBOOK)',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.1,
+            color: Color(0xFF38BDF8),
+          ),
+        ),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: sources.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 112,
+          ),
+          itemBuilder: (_, idx) {
+            final item = sources[idx];
+            final path = item['path'] as String;
+            final accent = item['accent'] as Color;
+            final title = item['title'] as String;
+
+            return Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF0E1D47), Color(0xFF07102B)],
+                ),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: accent.withOpacity(0.45)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(item['icon'] as IconData, color: accent, size: 17),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    path,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontFamily: 'monospace',
+                      color: accent,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 28,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        side: BorderSide(color: accent.withOpacity(0.55)),
+                      ),
+                      icon: const Icon(Icons.copy_rounded, size: 13),
+                      label: const Text('Copiar URL',
+                          style: TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w800)),
+                      onPressed: () {
+                        final fullUrl = '$baseUrl$path';
+                        Clipboard.setData(ClipboardData(text: fullUrl));
+                        _showSnack('URL "$title" copiado: $fullUrl');
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
