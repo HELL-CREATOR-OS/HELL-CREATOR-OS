@@ -796,89 +796,163 @@ class _UserProfileScreenState extends State<UserProfileScreen> with TickerProvid
   }
   Future<void> _openCoverStudio() async {
     String mode = (_u['coverMode'] ?? 'default').toString();
-    int colorVal = (_u['coverColor'] is int) ? _u['coverColor'] as int : 0xFF0B1636;
+    int colorVal =
+        (_u['coverColor'] is int) ? _u['coverColor'] as int : 0xFF0B1636;
     String animStyle = (_u['coverAnimStyle'] ?? 'neon_wave').toString();
-    final palette = <int>[0xFF0B1636, 0xFF1E1B4B, 0xFF3B0764, 0xFF450A0A, 0xFF064E3B, 0xFF0C4A6E, 0xFF18181B];
+
+    final officialBanners = <Map<String, dynamic>>[
+      {
+        'label': 'Azul Estúdio HELL',
+        'mode': 'color',
+        'color': 0xFF0B1636,
+        'anim': 'neon_wave'
+      },
+      {
+        'label': 'Ondas Neon Ciano (Animado)',
+        'mode': 'animated',
+        'color': 0xFF0284C7,
+        'anim': 'neon_wave'
+      },
+      {
+        'label': 'Pulso Cyber Roxo (Animado)',
+        'mode': 'animated',
+        'color': 0xFF7C3AED,
+        'anim': 'cyber_pulse'
+      },
+      {
+        'label': 'Brilho Fogo & Âmbar (Animado)',
+        'mode': 'animated',
+        'color': 0xFFD97706,
+        'anim': 'ember_glow'
+      },
+      {
+        'label': 'Esmeralda Pro',
+        'mode': 'color',
+        'color': 0xFF064E3B,
+        'anim': 'neon_wave'
+      },
+      {
+        'label': 'Carbono Escuro',
+        'mode': 'color',
+        'color': 0xFF090D16,
+        'anim': 'neon_wave'
+      },
+    ];
 
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setM) => AlertDialog(
-          backgroundColor: const Color(0xFF0B1636),
-          title: const Text('Personalizar Capa', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 15, fontWeight: FontWeight.bold)),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-              Wrap(spacing: 6, runSpacing: 6, children: <Widget>[
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: <String>['jpg', 'jpeg', 'png', 'webp']);
-                    final p = r?.files.single.path;
-                    if (p != null && p.isNotEmpty) {
-                      _u['coverPath'] = p;
-                      setM(() => mode = 'image');
-                    }
-                  },
-                  icon: const Icon(Icons.image, size: 16),
-                  label: const Text('Imagem', style: TextStyle(fontSize: 12)),
-                ),
-                ElevatedButton.icon(
-                  onPressed: () => setM(() => mode = 'animated'),
-                  icon: const Icon(Icons.auto_awesome, size: 16),
-                  label: const Text('Animado HD', style: TextStyle(fontSize: 12)),
-                ),
-                OutlinedButton(
-                  onPressed: () => setM(() {
-                    mode = 'default';
-                    _u['coverPath'] = '';
-                  }),
-                  child: const Text('Repor Original', style: TextStyle(fontSize: 11.5)),
-                ),
-              ]),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                children: palette.map((c) => GestureDetector(
-                  onTap: () => setM(() {
-                    mode = 'color';
-                    colorVal = c;
-                  }),
-                  child: CircleAvatar(radius: 14, backgroundColor: Color(c)),
-                )).toList(),
+          backgroundColor: const Color(0xFF0A1535),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.55)),
+          ),
+          title: const Text('Personalizar Capa / Banner',
+              style: TextStyle(
+                  color: Color(0xFF38BDF8),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900)),
+          content: SizedBox(
+            width: 390,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text(
+                    'Banners Oficiais HELL CREATOR:',
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white70),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: officialBanners.map((b) {
+                      final isSel = mode == b['mode'] &&
+                          (mode == 'animated'
+                              ? animStyle == b['anim']
+                              : colorVal == b['color']);
+                      return ChoiceChip(
+                        label: Text(b['label'] as String,
+                            style: const TextStyle(fontSize: 11)),
+                        selected: isSel,
+                        selectedColor: const Color(0xFF1E78FF),
+                        backgroundColor: const Color(0xFF07102B),
+                        onSelected: (_) => setM(() {
+                          mode = b['mode'] as String;
+                          colorVal = b['color'] as int;
+                          animStyle = b['anim'] as String;
+                        }),
+                      );
+                    }).toList(),
+                  ),
+                  const Divider(height: 22),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () async {
+                        final r = await FilePicker.platform.pickFiles(
+                          type: FileType.custom,
+                          allowedExtensions: <String>[
+                            'jpg',
+                            'jpeg',
+                            'png',
+                            'webp',
+                            'gif'
+                          ],
+                        );
+                        final p = r?.files.single.path;
+                        if (p != null && p.isNotEmpty) {
+                          _u['coverPath'] = p;
+                          setM(() => mode = 'image');
+                        }
+                      },
+                      icon: const Icon(Icons.upload_file_rounded, size: 17),
+                      label: const Text('Carregar Banner do Dispositivo (PNG/JPG/GIF)'),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => setM(() {
+                        mode = 'default';
+                        _u['coverPath'] = '';
+                      }),
+                      child: const Text('Repor Capa Original',
+                          style: TextStyle(
+                              fontSize: 11.5, color: Colors.white60)),
+                    ),
+                  ),
+                ],
               ),
-              if (mode == 'animated') ...<Widget>[
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: animStyle,
-                  dropdownColor: const Color(0xFF0B1636),
-                  decoration: const InputDecoration(labelText: 'Estilo de Animação HD', isDense: true),
-                  items: const <DropdownMenuItem<String>>[
-                    DropdownMenuItem(value: 'neon_wave', child: Text('Ondas Neon Azul & Ciano')),
-                    DropdownMenuItem(value: 'cyber_pulse', child: Text('Pulso Roxo & Magenta Estúdio')),
-                    DropdownMenuItem(value: 'ember_glow', child: Text('Brilho Fogo & Âmbar')),
-                  ],
-                  onChanged: (v) => setM(() => animStyle = v ?? 'neon_wave'),
-                ),
-              ],
-            ]),
+            ),
           ),
           actions: <Widget>[
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancelar')),
             ElevatedButton(
               onPressed: () async {
                 _u['coverMode'] = mode;
                 _u['coverColor'] = colorVal;
                 _u['coverAnimStyle'] = animStyle;
-                ProfileManager.logChange(_u, 'Capa', 'Capa atualizada ($mode)');
+                ProfileManager.logChange(
+                    _u, 'Capa', 'Banner do perfil atualizado ($mode)');
                 Navigator.pop(ctx);
                 await _save();
               },
-              child: const Text('Guardar Capa'),
+              child: const Text('Aplicar Banner'),
             ),
           ],
         ),
       ),
     );
   }
+
    Future<void> _editAvatar() async {
     double s = (_u['avatarScale'] is num) ? (_u['avatarScale'] as num).toDouble() : 1.0;
     double dx = (_u['avatarDx'] is num) ? (_u['avatarDx'] as num).toDouble() : 0.0;
@@ -1167,22 +1241,7 @@ final List<String> avatarHistory = List<String>.from(
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            ElevatedButton.icon(
-              onPressed: _editAvatar,
-              icon: const Icon(Icons.crop, size: 16),
-              label: const Text('Alterar / Cortar Foto', style: TextStyle(fontSize: 12)),
-            ),
-            const SizedBox(width: 8),
-            OutlinedButton.icon(
-              onPressed: _openCoverStudio,
-              icon: const Icon(Icons.panorama, size: 16),
-              label: const Text('Personalizar Capa', style: TextStyle(fontSize: 12)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
+       
         const Text('Dados Públicos do Perfil', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF38BDF8))),
         const SizedBox(height: 6),
         TextField(controller: _dispCtrl, maxLength: 50, decoration: const InputDecoration(labelText: 'Nome de Apresentação', isDense: true)),
@@ -1797,58 +1856,127 @@ final List<String> avatarHistory = List<String>.from(
   Widget _buildInteractiveCoverHeader() {
     final coverMode = (_u['coverMode'] ?? 'default').toString();
     final coverPath = (_u['coverPath'] ?? '').toString();
-    final coverColor = (_u['coverColor'] is int) ? _u['coverColor'] as int : 0xFF0B1636;
+    final coverColor =
+        (_u['coverColor'] is int) ? _u['coverColor'] as int : 0xFF0B1636;
     final animStyle = (_u['coverAnimStyle'] ?? 'neon_wave').toString();
 
-    List<Color> animColors = <Color>[const Color(0xFF0B1636), const Color(0xFF0284C7)];
-    if (animStyle == 'cyber_pulse') animColors = <Color>[const Color(0xFF1E1B4B), const Color(0xFF9333EA)];
-    if (animStyle == 'ember_glow') animColors = <Color>[const Color(0xFF450A0A), const Color(0xFFD97706)];
+    List<Color> animColors = <Color>[
+      const Color(0xFF0B1636),
+      const Color(0xFF0284C7)
+    ];
+    if (animStyle == 'cyber_pulse') {
+      animColors = <Color>[const Color(0xFF1E1B4B), const Color(0xFF9333EA)];
+    }
+    if (animStyle == 'ember_glow') {
+      animColors = <Color>[const Color(0xFF450A0A), const Color(0xFFD97706)];
+    }
 
-    return GestureDetector(
-      onTap: _openCoverStudio,
-      child: AnimatedBuilder(
-        animation: _coverAnimCtrl,
-        builder: (context, _) {
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: coverMode == 'color' ? Color(coverColor) : const Color(0xFF0B1636),
-              gradient: coverMode == 'animated'
-                  ? LinearGradient(
-                      begin: Alignment(-1.0 + _coverAnimCtrl.value * 2, -1),
-                      end: Alignment(1.0 - _coverAnimCtrl.value * 2, 1),
-                      colors: animColors,
-                    )
-                  : null,
-              image: (coverMode == 'image' && coverPath.isNotEmpty && File(coverPath).existsSync())
-                  ? DecorationImage(
-                      image: FileImage(File(coverPath)),
-                      fit: BoxFit.cover,
-                      colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.45), BlendMode.darken),
-                    )
-                  : null,
-            ),
-            child: Row(
-              children: <Widget>[
-                GestureDetector(onTap: _editAvatar, child: ProfileManager.buildTransparentAvatar(_u, radius: 30)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text((_u['displayName'] ?? 'Criador').toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                      Text('@${_u['username']}', style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 12.5)),
-                      Text('ID: ${_u['internalAccountId']}', style: const TextStyle(fontSize: 11, color: Colors.white60)),
-                    ],
+    return AnimatedBuilder(
+      animation: _coverAnimCtrl,
+      builder: (context, _) {
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          decoration: BoxDecoration(
+            color: coverMode == 'color'
+                ? Color(coverColor)
+                : const Color(0xFF0B1636),
+            gradient: coverMode == 'animated'
+                ? LinearGradient(
+                    begin: Alignment(-1.0 + _coverAnimCtrl.value * 2, -1),
+                    end: Alignment(1.0 - _coverAnimCtrl.value * 2, 1),
+                    colors: animColors,
+                  )
+                : null,
+            image: (coverMode == 'image' &&
+                    coverPath.isNotEmpty &&
+                    File(coverPath).existsSync())
+                ? DecorationImage(
+                    image: FileImage(File(coverPath)),
+                    fit: BoxFit.cover,
+                    colorFilter: ColorFilter.mode(
+                        Colors.black.withOpacity(0.45), BlendMode.darken),
+                  )
+                : null,
+          ),
+          child: Row(
+            children: <Widget>[
+              Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  GestureDetector(
+                    onTap: _editAvatar,
+                    child: ProfileManager.buildTransparentAvatar(_u, radius: 34),
+                  ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Material(
+                      color: const Color(0xFF1E78FF),
+                      shape: const CircleBorder(),
+                      elevation: 3,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _editAvatar,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: const Color(0xFF050B1E), width: 1.5),
+                          ),
+                          child: const Icon(Icons.edit_rounded,
+                              size: 13, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text((_u['displayName'] ?? 'Criador').toString(),
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w900)),
+                    Text('@${_u['username']}',
+                        style: const TextStyle(
+                            color: Color(0xFF38BDF8),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700)),
+                    Text('ID: ${_u['internalAccountId']}',
+                        style: const TextStyle(
+                            fontSize: 11, color: Colors.white60)),
+                  ],
+                ),
+              ),
+              Tooltip(
+                message: 'Editar Banner / Capa',
+                child: Material(
+                  color: const Color(0xFF0A1535).withOpacity(0.85),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _openCoverStudio,
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: const Color(0xFF38BDF8).withOpacity(0.6)),
+                      ),
+                      child: const Icon(Icons.edit_rounded,
+                          size: 16, color: Color(0xFF38BDF8)),
+                    ),
                   ),
                 ),
-                const Icon(Icons.edit_outlined, size: 18, color: Colors.white70),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
