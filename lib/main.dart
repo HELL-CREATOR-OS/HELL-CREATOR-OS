@@ -883,8 +883,9 @@ class _MainShellState extends State<MainShell> {
               ),
               if (!isTiktok) ...[
                 const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: ,
+                            DropdownButtonFormField<String>(
+                  value: _selectedEncoder.isEmpty ? null : _selectedEncoder,
+                  hint: const Text('Escolher software...'),
                   dropdownColor: const Color(0xFF0A1535),
                   decoration: const InputDecoration(
                       labelText: 'Software de Transmissão',
@@ -892,14 +893,27 @@ class _MainShellState extends State<MainShell> {
                       border: OutlineInputBorder()),
                   items: const <DropdownMenuItem<String>>[
                     DropdownMenuItem(
-                        value: 'OBS Studio / PC',
-                        child: Text('OBS Studio / Streamlabs / PC')),
+                        value: 'OBS Studio', child: Text('OBS Studio')),
                     DropdownMenuItem(
-                        value: 'Direto no Telemóvel / Tablet',
-                        child: Text('App Oficial / Telemóvel / Tablet')),
+                        value: 'Streamlabs Desktop',
+                        child: Text('Streamlabs Desktop')),
+                    DropdownMenuItem(
+                        value: 'TikTok LIVE Studio',
+                        child: Text('TikTok LIVE Studio')),
+                    DropdownMenuItem(
+                        value: 'PRISM Live Studio',
+                        child: Text('PRISM Live Studio')),
+                    DropdownMenuItem(
+                        value: 'XSplit / vMix', child: Text('XSplit / vMix')),
+                    DropdownMenuItem(
+                        value: 'Facebook Live / Gaming',
+                        child: Text('Facebook Live / Gaming')),
+                    DropdownMenuItem(
+                        value: 'Live Direta (Telemóvel / Tablet)',
+                        child: Text('Live Direta (Telemóvel / Tablet)')),
                   ],
-                  onChanged: (v) => setDialogState(
-                      () =>  = v ?? 'OBS Studio / PC'),
+                  onChanged: (v) =>
+                      setDialogState(() => _selectedEncoder = v ?? ''),
                 ),
               ],
             ],
@@ -1025,6 +1039,7 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
+
   Widget _buildFourPlatformsGrid({required bool isDesktop}) {
     final platforms = [
       {'id': 'tiktok', 'name': 'TikTok', 'glow': const Color(0xFF38BDF8)},
@@ -1186,7 +1201,8 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-     final modules = [
+  Widget _buildMobileOfficialHome() {
+    final modules = [
       {
         'icon': Icons.dashboard_customize_rounded,
         'title': 'Centro de Comando',
@@ -1245,7 +1261,7 @@ class _MainShellState extends State<MainShell> {
               const Icon(Icons.forum_rounded,
                   color: Color(0xFF818CF8), size: 28),
               const SizedBox(width: 12),
-              Expanded(
+              const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1357,8 +1373,7 @@ class _MainShellState extends State<MainShell> {
       ],
     );
   }
-
-   Widget _buildBroadcasterBridgeChip() {
+  Widget _buildBroadcasterBridgeChip() {
     final online = LocalObsServer.isBroadcasterConnected;
     final suites = <String>[
       'OBS Studio',
@@ -1489,7 +1504,291 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-   List<Map<String, dynamic>> get _allNavigationSections => [
+  List<Map<String, dynamic>> get _allNavigationSections => [
+        {'idx': 0, 'icon': Icons.home_rounded, 'label': 'Início / Hub'},
+        {
+          'idx': 1,
+          'icon': Icons.dashboard_customize_rounded,
+          'label': 'Centro de Comando'
+        },
+        {'idx': 2, 'icon': Icons.grid_view_rounded, 'label': 'Stream Deck'},
+        {
+          'idx': 3,
+          'icon': Icons.auto_awesome_rounded,
+          'label': 'Overlays Studio'
+        },
+        {'idx': 4, 'icon': Icons.bolt_rounded, 'label': 'Automações & Apoios'},
+        {
+          'idx': 5,
+          'icon': Icons.record_voice_over_rounded,
+          'label': 'Vozes Neurais & TTS'
+        },
+        {'idx': 6, 'icon': Icons.music_note_rounded, 'label': 'Música DMCA-Free'},
+      ];
+
+  Widget _buildUnifiedNavigationMenu({required bool isDrawer}) {
+    return Container(
+      width: 242,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF08122E), Color(0xFF04091A)],
+        ),
+        border: Border(
+          right: BorderSide(color: Color(0xFF182A5A)),
+        ),
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: TopLeftProfileAvatarButton(
+                    user: widget.user,
+                    onUserUpdated: (updated) {
+                      setState(() {
+                        widget.user.clear();
+                        widget.user.addAll(updated);
+                      });
+                    },
+                    onAccountDeletedOrSuspended: () {
+                      if (mounted) {
+                        Navigator.of(context)
+                            .pushNamedAndRemoveUntil('/', (route) => false);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'HELL',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 17,
+                          letterSpacing: 3,
+                          color: Colors.white,
+                          height: 1.0,
+                        ),
+                      ),
+                      Text(
+                        'CREATOR',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 9.5,
+                          letterSpacing: 2.2,
+                          color: Color(0xFF38BDF8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFF182A5A)),
+          const SizedBox(height: 8),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              children: _allNavigationSections.map((item) {
+                final idx = item['idx'] as int;
+                final selected = _selectedIndex == idx;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: selected
+                          ? BorderSide(
+                              color: const Color(0xFF38BDF8).withOpacity(0.55))
+                          : BorderSide.none,
+                    ),
+                    tileColor: selected
+                        ? const Color(0xFF102559)
+                        : Colors.transparent,
+                    leading: Icon(
+                      item['icon'] as IconData,
+                      size: 19,
+                      color: selected
+                          ? const Color(0xFF38BDF8)
+                          : Colors.white60,
+                    ),
+                    title: Text(
+                      item['label'] as String,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight:
+                            selected ? FontWeight.w900 : FontWeight.w700,
+                        color: selected ? Colors.white : Colors.white70,
+                      ),
+                    ),
+                    onTap: () {
+                      setState(() => _selectedIndex = idx);
+                      if (isDrawer) Navigator.of(context).pop();
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF5865F2),
+                    ),
+                    icon: const Icon(Icons.forum_rounded, size: 16),
+                    label: const Text(
+                      'Discord Oficial',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
+                    ),
+  Widget _buildBroadcasterBridgeChip() {
+    final online = LocalObsServer.isBroadcasterConnected;
+    final suites = <String>[
+      'OBS Studio',
+      'Streamlabs Desktop',
+      'TikTok LIVE Studio',
+      'PRISM Live Studio',
+      'XSplit / vMix',
+      'Facebook Live / Gaming',
+      'Live Direta (Telemóvel / Tablet)',
+    ];
+
+    final String currentLabel = online
+        ? LocalObsServer.detectedBroadcaster
+        : (_selectedEncoder.isNotEmpty
+            ? _selectedEncoder
+            : 'Software de Transmissão');
+
+    final bool hasSelection = online || _selectedEncoder.isNotEmpty;
+
+    return PopupMenuButton<String>(
+      tooltip: 'Escolher Software de Transmissão',
+      color: const Color(0xFF0A1535),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.55)),
+      ),
+      onSelected: (val) async {
+        setState(() => _selectedEncoder = val);
+        final p = await SharedPreferences.getInstance();
+        await p.setString('hell_selected_encoder', val);
+        _showSnack('Software selecionado: $val');
+      },
+      itemBuilder: (ctx) => <PopupMenuEntry<String>>[
+        const PopupMenuItem<String>(
+          enabled: false,
+          height: 28,
+          child: Text(
+            'SOFTWARE DE TRANSMISSÃO',
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.1,
+              color: Color(0xFF38BDF8),
+            ),
+          ),
+        ),
+        const PopupMenuDivider(height: 6),
+        ...suites.map((s) {
+          final selected = _selectedEncoder == s;
+          return PopupMenuItem<String>(
+            value: s,
+            height: 36,
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  size: 16,
+                  color: selected ? const Color(0xFF38BDF8) : Colors.white38,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  s,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+                    color: selected ? Colors.white : Colors.white70,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0A1535),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: online
+                ? const Color(0xFF10B981)
+                : (hasSelection
+                    ? const Color(0xFF38BDF8)
+                    : const Color(0xFF38BDF8).withOpacity(0.45)),
+            width: 1.2,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: online
+                    ? const Color(0xFF10B981)
+                    : (hasSelection
+                        ? const Color(0xFF38BDF8)
+                        : Colors.white38),
+              ),
+            ),
+            const SizedBox(width: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 175),
+              child: Text(
+                currentLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: hasSelection ? Colors.white : Colors.white70,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 16,
+              color: Color(0xFF38BDF8),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> get _allNavigationSections => [
         {'idx': 0, 'icon': Icons.home_rounded, 'label': 'Início / Hub'},
         {
           'idx': 1,
@@ -1660,6 +1959,7 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
+
   Widget _buildDesktopOfficialHome() {
     final baseUrl = 'http://${LocalObsServer.localIp}:${LocalObsServer.port}';
     final sources = [
@@ -2000,10 +2300,31 @@ class _MainShellState extends State<MainShell> {
             );
           },
         ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF07102B),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFF182A5A)),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.verified_user_rounded,
+                  size: 16, color: Color(0xFF10B981)),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Conformidade Legal & Privacidade: Processamento 100% local no dispositivo. Utiliza apenas conteúdos e áudios licenciados para transmissão pública conforme os termos de cada plataforma.',
+                  style: TextStyle(fontSize: 11, color: Colors.white60),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
-
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
@@ -2011,9 +2332,9 @@ class _MainShellState extends State<MainShell> {
     final activeRoom = _channelCtrl.text.trim().isEmpty
         ? 'default'
         : _channelCtrl.text.trim();
-final List<Widget> screens = <Widget>[
-      isWideDesktop ? _buildDesktopOfficialHome() : _buildMobileOfficialHome(),
 
+    final List<Widget> screens = <Widget>[
+      isWideDesktop ? _buildDesktopOfficialHome() : _buildMobileOfficialHome(),
       ControlCenterScreen(
         user: widget.user,
         onUserUpdated: widget.onUserUpdated,
@@ -2093,29 +2414,6 @@ final List<Widget> screens = <Widget>[
           bgPlayer: bgMusicPlayer,
         ),
       ),
-      LiveChatFeedScreen(
-        chatFeed: _chatFeed,
-        activePlatforms: _activePlatforms,
-        onSendMessage: (txt) {
-          setState(() {
-            _chatFeed.insert(0, {
-              'platform': 'creator',
-              'user': 'TU (Criador)',
-              'msg': txt,
-              'type': 'chat',
-            });
-            LocalObsServer.liveChatFeed.add({
-              'platform': 'creator',
-              'user': 'TU (Criador)',
-              'message': txt,
-              'type': 'chat',
-            });
-          });
-        },
-        onOpenPlatformSetup: () {
-          _openPlatformSetupDialog('tiktok', 'TikTok LIVE');
-        },
-      ),
       StreamDeckScreen(
         socket: socket,
         activeRoom: activeRoom,
@@ -2164,6 +2462,7 @@ final List<Widget> screens = <Widget>[
         bgPlayer: bgMusicPlayer,
       ),
     ];
+
     if (isWideDesktop) {
       return Scaffold(
         body: Column(
@@ -2309,3 +2608,4 @@ final List<Widget> screens = <Widget>[
     );
   }
 }
+
