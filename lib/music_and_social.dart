@@ -396,6 +396,178 @@ class _FloatingMusicEdgeHandleState extends State<FloatingMusicEdgeHandle> {
     );
   }
 }
+class MusicBackgroundScreen extends StatefulWidget {
+  final AudioPlayer bgPlayer;
+  const MusicBackgroundScreen({super.key, required this.bgPlayer});
+
+  @override
+  State<MusicBackgroundScreen> createState() => _MusicBackgroundScreenState();
+}
+
+class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
+    with AutomaticKeepAliveClientMixin {
+  final TextEditingController _ytTitleCtrl = TextEditingController();
+  final TextEditingController _ytUrlCtrl = TextEditingController();
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  double _volume = 0.80;
+  String _selectedCategory = 'Todas';
+  bool _isResolvingYoutube = false;
+
+  static const List<String> _categories = <String>[
+    'Todas',
+    'Minha Lista YT / MP3',
+    'Just Chatting / Lo-Fi',
+    'Gaming FPS & Ação',
+    'Sci-Fi & Cyberpunk',
+    'Corridas & Phonk',
+    'RPG & Épico Medieval',
+    'Terror & Suspense',
+    'Retro 8-Bit',
+    'Intro & Já Volto (BRB)',
+    'Natureza & Relaxamento',
+    'Motivacional & Vitória',
+    'Alegria & Festa',
+    'Drama & Tristeza',
+    'Épocas Festivas',
+  ];
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    MusicDeckController.sharedPlayer = widget.bgPlayer;
+    MusicDeckController.loadCustomRadios().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ytTitleCtrl.dispose();
+    _ytUrlCtrl.dispose();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  String? _extractYoutubeVideoId(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null) return null;
+    if (uri.host.contains('youtu.be') && uri.pathSegments.isNotEmpty) {
+      return uri.pathSegments.first;
+    }
+    if (uri.queryParameters.containsKey('v')) {
+      return uri.queryParameters['v'];
+    }
+    if (uri.pathSegments.contains('shorts') && uri.pathSegments.length >= 2) {
+      final idx = uri.pathSegments.indexOf('shorts');
+      if (idx + 1 < uri.pathSegments.length) return uri.pathSegments[idx + 1];
+    }
+    return null;
+  }
+
+  Future<String?> _resolveYoutubeDirectAudio(String videoId) async {
+    final instances = <String>[
+      'pipedapi.kavin.rocks',
+      'pipedapi.tokhmi.xyz',
+      'api.piped.projectsegfau.lt',
+    ];
+    for (final host in instances) {
+      try {
+        final client = HttpClient()
+          ..connectionTimeout = const Duration(seconds: 6);
+        final req = await client.getUrl(Uri.https(host, '/streams/$videoId'));
+        final res = await req.close();
+        if (res.statusCode == 200) {
+          final raw = await res.transform(utf8.decoder).join();
+          final data = jsonDecode(raw) as Map<String, dynamic>;
+          final streams = (data['audioStreams'] as List?) ?? [];
+          if (streams.isNotEmpty) {
+            final best = streams.first as Map;
+            final audioUrl = (best['url'] ?? '').toString();
+            client.close();
+            if (audioUrl.startsWith('http')) return audioUrl;
+          }
+        }
+        client.close();
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  Future<void> _addAndSaveYoutubeOrMp3() async {
+    final rawUrl = _ytUrlCtrl.text.trim();
+    if (!rawUrl.startsWith('http')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Cola um link válido do YouTube ou stream MP3.')),
+      );
+      return;
+    }
+
+    setState(() => _isResolvingYoutube = true);
+    String finalAudioUrl = rawUrl;
+    String defaultTitle = _ytTitleCtrl.text.trim();
+
+    final ytId = _extractYoutubeVideoId(rawUrl);
+    if (ytId != null) {
+      final resolved = await _resolveYoutubeDirectAudio(ytId);
+      if (resolved != null) {
+        finalAudioUrl = resolved;
+        if (defaultTitle.isEmpty) defaultTitle = 'YouTube ($ytId)';
+      } else {
+        if (mounted) {
+          setState(() => _isResolvingYoutube = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                  'Não foi possível obter o áudio deste vídeo agora. Tenta outro link ou stream direto.'),
+            ),
+          );
+        }
+        return;
+      }
+    } else if (defaultTitle.isEmpty) {
+      defaultTitle = 'Faixa Personalizada';
+    }
+
+    setState(() {
+      MusicDeckController.radioStations.insert(0, {
+        'title': defaultTitle,
+        'category': 'Minha Lista YT / MP3',
+        'genre': ytId != null ? 'YouTube · Guardado na Lista' : 'Stream Direto',
+        'safeForLive': 'false',
+        'url': finalAudioUrl,
+        'ytSource': rawUrl,
+      });
+      _selectedCategory = 'Todas';
+      _isResolvingYoutube = false;
+    });
+
+    await MusicDeckController.saveCustomRadios();
+    _ytTitleCtrl.clear();
+    _ytUrlCtrl.clear();
+    await MusicDeckController.playIndex(0);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _playStationSafe(int realIdx) async {
+    final st = MusicDeckController.radioStations[realIdx];
+    final ytSource = (st['ytSource'] ?? '').toString();
+    if (ytSource.isNotEmpty) {
+      final ytId = _extractYoutubeVideoId(ytSource);
+      if (ytId != null) {
+        final freshUrl = await _resolveYoutubeDirectAudio(ytId);
+        if (freshUrl != null) {
+          st['url'] = freshUrl;
+        }
+      }
+    }
+    await MusicDeckController.playIndex(realIdx);
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
