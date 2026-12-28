@@ -374,6 +374,110 @@ class _MainShellState extends State<MainShell> {
     String _selectedEncoder = '';
 
   bool _isMuted = false;
+  bool _isSidebarCollapsed = false;
+  String _activeProfileName = 'Gaming Noturno';
+  Map<String, dynamic> _savedLiveProfiles = <String, dynamic>{};
+
+  Future<void> _loadLiveProfiles() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('hell_live_profiles_v1');
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        _savedLiveProfiles = Map<String, dynamic>.from(jsonDecode(raw));
+      } catch (_) {}
+    }
+    _activeProfileName =
+        prefs.getString('hell_active_profile_name') ?? 'Gaming Noturno';
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _saveCurrentAsProfile(String profileName) async {
+    final clean = profileName.trim();
+    if (clean.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    _savedLiveProfiles[clean] = <String, dynamic>{
+      'encoder': _selectedEncoder,
+      'handles': Map<String, String>.from(_platformHandles),
+      'radar': _radarMonitoredPlatforms.toList(),
+      'muted': _isMuted,
+      'allGifts': _allGiftsEnabled,
+      'savedAt': DateTime.now().toIso8601String(),
+    };
+    _activeProfileName = clean;
+    await prefs.setString(
+        'hell_live_profiles_v1', jsonEncode(_savedLiveProfiles));
+    await prefs.setString('hell_active_profile_name', clean);
+    if (mounted) setState(() {});
+    _showSnack('Perfil "$clean" guardado com todas as configurações!');
+  }
+
+  Future<void> _applySavedProfile(String profileName) async {
+    final prefs = await SharedPreferences.getInstance();
+    _activeProfileName = profileName;
+    await prefs.setString('hell_active_profile_name', profileName);
+    final data = _savedLiveProfiles[profileName];
+    if (data is Map) {
+      setState(() {
+        _selectedEncoder = (data['encoder'] ?? _selectedEncoder).toString();
+        final h = data['handles'];
+        if (h is Map) {
+          _platformHandles
+            ..clear()
+            ..addAll(h.map((k, v) => MapEntry(k.toString(), v.toString())));
+        }
+        final r = data['radar'];
+        if (r is List) {
+          _radarMonitoredPlatforms
+            ..clear()
+            ..addAll(r.map((e) => e.toString()));
+        }
+        if (data['muted'] is bool) _isMuted = data['muted'] as bool;
+        if (data['allGifts'] is bool) {
+          _allGiftsEnabled = data['allGifts'] as bool;
+        }
+      });
+    } else {
+      if (mounted) setState(() {});
+    }
+    _showSnack('Perfil "$profileName" carregado!');
+  }
+
+  Future<void> _promptNewProfileDialog() async {
+    final ctrl = TextEditingController();
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF0A1535),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.55)),
+        ),
+        title: const Text('Guardar Novo Perfil de Live',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Nome do Perfil (ex: Torneio FPS, Just Chatting)',
+            isDense: true,
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () {
+              final name = ctrl.text.trim();
+              Navigator.pop(ctx);
+              if (name.isNotEmpty) _saveCurrentAsProfile(name);
+            },
+            child: const Text('Guardar Perfil'),
+          ),
+        ],
+      ),
+    );
+  }
 
   bool _allGiftsEnabled = true;
   late String _syncCode;
@@ -1005,6 +1109,23 @@ class _MainShellState extends State<MainShell> {
               ),
             ),
           ),
+                      IconButton(
+            tooltip: _isSidebarCollapsed
+                ? 'Mostrar Barra Lateral'
+                : 'Ocultar Barra Lateral (Modo Amplo)',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            icon: Icon(
+              _isSidebarCollapsed
+                  ? Icons.menu_open_rounded
+                  : Icons.view_sidebar_rounded,
+              size: 16,
+              color: const Color(0xFF38BDF8),
+            ),
+            onPressed: () =>
+                setState(() => _isSidebarCollapsed = !_isSidebarCollapsed),
+          ),
+
           IconButton(
             tooltip: 'Minimizar',
             padding: EdgeInsets.zero,
@@ -1201,50 +1322,269 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _buildMobileOfficialHome() {
-    final modules = [
-      {
-        'icon': Icons.dashboard_customize_rounded,
-        'title': 'Centro de Comando',
-        'pill': 'LIVE & CHAT',
-        'idx': 1,
-      },
-      {
-        'icon': Icons.grid_view_rounded,
-        'title': 'Stream Deck HELL',
-        'pill': 'CONTROLADOR',
-        'idx': 2,
-      },
-      {
-        'icon': Icons.auto_awesome_rounded,
-        'title': 'Overlays Studio',
-        'pill': 'OBS & TIKTOK',
-        'idx': 3,
-      },
-      {
-        'icon': Icons.bolt_rounded,
-        'title': 'Automações & Apoios',
-        'pill': 'PRESENTES',
-        'idx': 4,
-      },
-      {
-        'icon': Icons.record_voice_over_rounded,
-        'title': 'Vozes Neurais & TTS',
-        'pill': 'VOZ IA',
-        'idx': 5,
-      },
-      {
-        'icon': Icons.music_note_rounded,
-        'title': 'Música DMCA-Free',
-        'pill': 'STREAM SAFE',
-        'idx': 6,
-      },
-    ];
+   Widget _buildMobileOfficialHome() {
+    final profileNames = <String>{
+      'Gaming Noturno',
+      'Just Chatting & Podcast',
+      'Torneio Competitivo',
+      ..._savedLiveProfiles.keys,
+    }.toList();
+
+    final activeCount =
+        _activePlatforms.values.where((v) => v == true).length;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
       children: [
         _buildFourPlatformsGrid(isDesktop: false),
+        const SizedBox(height: 10),
+        Center(child: _buildBroadcasterBridgeChip()),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF112459), Color(0xFF07102B)],
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+                color: const Color(0xFF38BDF8).withOpacity(0.55), width: 1.3),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.sports_esports_rounded,
+                      color: Color(0xFF38BDF8), size: 19),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: profileNames.contains(_activeProfileName)
+                            ? _activeProfileName
+                            : profileNames.first,
+                        dropdownColor: const Color(0xFF0A1535),
+                        isDense: true,
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                            color: Color(0xFF38BDF8)),
+                        style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white),
+                        items: profileNames
+                            .map((p) => DropdownMenuItem(
+                                value: p, child: Text('Perfil: $p')))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) _applySavedProfile(v);
+                        },
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Guardar Configuração no Perfil',
+                    icon: const Icon(Icons.save_rounded,
+                        size: 18, color: Color(0xFF10B981)),
+                    onPressed: () =>
+                        _saveCurrentAsProfile(_activeProfileName),
+                  ),
+                  IconButton(
+                    tooltip: 'Novo Perfil',
+                    icon: const Icon(Icons.add_circle_outline_rounded,
+                        size: 18, color: Color(0xFF38BDF8)),
+                    onPressed: _promptNewProfileDialog,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withOpacity(0.16),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                          color: const Color(0xFF10B981).withOpacity(0.55)),
+                    ),
+                    child: const Text(
+                      '● PRONTO PARA TRANSMISSÃO',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF10B981),
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    'PC: ${LocalObsServer.localIp}:${LocalObsServer.port}',
+                    style: const TextStyle(
+                        fontSize: 10.5,
+                        fontFamily: 'monospace',
+                        color: Colors.white60),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${_alertsList.length} Alertas · ${_goalsList.length} Metas · ${activeCount > 0 ? "$activeCount Plataforma(s) Live" : "Radar em Espera"}',
+                style: const TextStyle(fontSize: 11.5, color: Colors.white70),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1E78FF),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                  label: const Text(
+                    'INICIAR MODO LIVE',
+                    style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.8),
+                  ),
+                  onPressed: () => setState(() => _selectedIndex = 1),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0A1535),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFF182A5A)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.sensors_rounded,
+                      color: Color(0xFF38BDF8), size: 18),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Atividade em Tempo Real',
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _selectedIndex = 1),
+                    child: const Text('Ver Todos >',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF38BDF8))),
+                  ),
+                ],
+              ),
+              if (_liveAlertsFeed.isEmpty && _chatFeed.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'Sem eventos recentes. Liga uma plataforma ou inicia o Modo Live.',
+                    style: TextStyle(fontSize: 11.5, color: Colors.white54),
+                  ),
+                )
+              else
+                ..._liveAlertsFeed.take(3).map((a) => Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.bolt_rounded,
+                              size: 14, color: Color(0xFFF59E0B)),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '@${a['user']} · ${a['detail']}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 12, color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0A1535),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFF182A5A)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Servidor',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white70)),
+                    Text(
+                      '● ${LocalObsServer.port}',
+                      style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF10B981)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0A1535),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFF182A5A)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Eventos',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white70)),
+                    Text(
+                      '${_liveAlertsFeed.length + _chatFeed.length}',
+                      style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF38BDF8)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1258,15 +1598,12 @@ class _MainShellState extends State<MainShell> {
           ),
           child: Row(
             children: [
-              const Icon(Icons.forum_rounded,
-                  color: Color(0xFF818CF8), size: 28),
-              const SizedBox(width: 12),
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Comunidade Oficial Discord',
+                      'Novidades & Comunidade',
                       style: TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 13,
@@ -1274,105 +1611,32 @@ class _MainShellState extends State<MainShell> {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Suporte, packs de teclas e novidades HELL CREATOR',
+                      'v$_currentAppVersion · Suporte e packs oficiais',
                       style: TextStyle(fontSize: 10.5, color: Colors.white70),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              ElevatedButton(
+              ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF5865F2),
                   shape: const StadiumBorder(),
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 ),
-                onPressed: _openOfficialDiscordDirect,
-                child: const Text('Entrar',
+                icon: const Icon(Icons.forum_rounded, size: 15),
+                label: const Text('Discord Oficial · Entrar',
                     style:
-                        TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                        TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
+                onPressed: _openOfficialDiscordDirect,
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        ...modules.map((m) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: InkWell(
-              onTap: () => setState(() => _selectedIndex = m['idx'] as int),
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF0E1D47), Color(0xFF07102B)],
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                      color: const Color(0xFF1E78FF).withOpacity(0.42),
-                      width: 1.2),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: const Color(0xFF132963),
-                        border: Border.all(
-                            color: const Color(0xFF38BDF8).withOpacity(0.5)),
-                      ),
-                      child: Icon(m['icon'] as IconData,
-                          color: const Color(0xFF38BDF8), size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        m['title'] as String,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 14,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF102559),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(
-                            color: const Color(0xFF38BDF8).withOpacity(0.55)),
-                      ),
-                      child: Text(
-                        m['pill'] as String,
-                        style: const TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.6,
-                          color: Color(0xFF38BDF8),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const Icon(Icons.chevron_right_rounded,
-                        color: Colors.white54, size: 20),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }),
       ],
     );
   }
+
   Widget _buildBroadcasterBridgeChip() {
     final online = LocalObsServer.isBroadcasterConnected;
     final suites = <String>[
@@ -1718,6 +1982,179 @@ class _MainShellState extends State<MainShell> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+              if (isWideDesktop) {
+      return Scaffold(
+        body: Column(
+          children: [
+            _buildDesktopTitleBar(),
+            Expanded(
+              child: Row(
+                children: [
+                  if (!_isSidebarCollapsed)
+                    _buildUnifiedNavigationMenu(isDrawer: false),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        if (_selectedIndex == 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 9),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF060C1F),
+                              border: Border(
+                                bottom: BorderSide(color: Color(0xFF182A5A)),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                _buildFourPlatformsGrid(isDesktop: true),
+                                const Spacer(),
+                                _buildBroadcasterBridgeChip(),
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  tooltip: _isMuted
+                                      ? 'Ativar Som & TTS'
+                                      : 'Silenciar Som & TTS',
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: const Color(0xFF0A1535),
+                                    side: BorderSide(
+                                        color: const Color(0xFF38BDF8)
+                                            .withOpacity(0.4)),
+                                  ),
+                                  icon: Icon(
+                                    _isMuted
+                                        ? Icons.volume_off_rounded
+                                        : Icons.volume_up_rounded,
+                                    color: _isMuted
+                                        ? Colors.redAccent
+                                        : const Color(0xFF38BDF8),
+                                    size: 18,
+                                  ),
+                                  onPressed: _toggleMuteState,
+                                ),
+                              ],
+                            ),
+                          ),
+                        Expanded(
+                          child: IndexedStack(
+                            index: _selectedIndex.clamp(0, screens.length - 1),
+                            children: screens,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      key: _mobileScaffoldKey,
+      drawer: Drawer(
+        backgroundColor: const Color(0xFF04091A),
+        child: _buildUnifiedNavigationMenu(isDrawer: true),
+      ),
+      appBar: _selectedIndex == 0
+          ? AppBar(
+              toolbarHeight: 60,
+              leading: IconButton(
+                tooltip: 'Menu Completo',
+                icon: const Icon(Icons.menu_rounded,
+                    color: Color(0xFF38BDF8), size: 26),
+                onPressed: () => _mobileScaffoldKey.currentState?.openDrawer(),
+              ),
+              centerTitle: true,
+              title: const Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'HELL CREATOR',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 17,
+                      letterSpacing: 3.0,
+                      color: Colors.white,
+                      height: 1.05,
+                    ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'O CONTROLO ESTÁ NAS TUAS MÃOS',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 8.5,
+                      letterSpacing: 1.2,
+                      color: Color(0xFF38BDF8),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Center(
+                    child: SizedBox(
+                      width: 38,
+                      height: 38,
+                      child: TopLeftProfileAvatarButton(
+                        user: widget.user,
+                        onUserUpdated: (updated) {
+                          setState(() {
+                            widget.user.clear();
+                            widget.user.addAll(updated);
+                          });
+                        },
+                        onAccountDeletedOrSuspended: () {
+                          if (mounted) {
+                            Navigator.of(context)
+                                .pushNamedAndRemoveUntil('/', (route) => false);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : AppBar(
+              toolbarHeight: 50,
+              leading: IconButton(
+                tooltip: 'Voltar ao Início',
+                icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                    size: 18, color: Color(0xFF38BDF8)),
+                onPressed: () => setState(() => _selectedIndex = 0),
+              ),
+              title: Text(
+                (_allNavigationSections.firstWhere(
+                  (e) => e['idx'] == _selectedIndex,
+                  orElse: () => {'label': 'HELL CREATOR'},
+                )['label'])
+                    .toString(),
+                style:
+                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+              ),
+              actions: [
+                IconButton(
+                  tooltip: 'Menu Completo',
+                  icon:
+                      const Icon(Icons.menu_rounded, color: Color(0xFF38BDF8)),
+                  onPressed: () =>
+                      _mobileScaffoldKey.currentState?.openDrawer(),
+                ),
+              ],
+            ),
+      body: IndexedStack(
+        index: _selectedIndex.clamp(0, screens.length - 1),
+        children: screens,
+      ),
+    );
+  }
+}
+
         Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
