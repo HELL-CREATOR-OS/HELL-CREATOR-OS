@@ -1629,53 +1629,57 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                                 label: 'Rotador Patrocinadores',
                                                 maxW: box.maxWidth,
                                                 maxH: box.maxHeight,
-                                                child: MetallicGlassCard(
-                                                  skinId: _widgetSkins[
-                                                          'sponsor_rotator'] ??
-                                                      'cyber_neon',
-                                                  customImagePath:
-                                                      _widgetCustomImages[
-                                                          'sponsor_rotator'],
-                                                  accentColor:
-                                                      const Color(0xFFA855F7),
-                                                  monochrome: _monochromeMode,
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      const StudioVectorBadge(
-                                                        kind: 'sponsor',
-                                                        color:
-                                                            Color(0xFFA855F7),
-                                                        size: 18,
-                                                      ),
-                                                      const SizedBox(width: 6),
-                                                      Text(
-                                                        '${currentSponsor['brand']}',
-                                                        style: const TextStyle(
-                                                            fontSize: 9.5,
-                                                            fontWeight:
-                                                                FontWeight.w900,
-                                                            color:
-                                                                                                                     color: Colors.white),
+                                                                                                 child: MetallicGlassCard(
+                                                    skinId: _widgetSkins[
+                                                            'sponsor_rotator'] ??
+                                                        'cyber_neon',
+                                                    customImagePath:
+                                                        _widgetCustomImages[
+                                                            'sponsor_rotator'],
+                                                    accentColor:
+                                                        const Color(0xFFA855F7),
+                                                    monochrome: _monochromeMode,
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        const StudioVectorBadge(
+                                                          kind: 'sponsor',
+                                                          color:
+                                                              Color(0xFFA855F7),
+                                                          size: 18,
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 6),
+                                                        Text(
+                                                          '${currentSponsor['brand']}',
+                                                          style:
+                                                              const TextStyle(
+                                                                  fontSize: 9.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w900,
+                                                                  color: Colors
+                                                                      .white),
+                                                        ),
+                                                      ],
                                                     ),
-                                                  ],
+                                                  ),
                                                 ),
-                                              ),
-                                            ),
-                                        ],
+                                            ],
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                );
-                              },
+                                  );
+                                },
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
 
                 Container(
                   margin: const EdgeInsets.symmetric(horizontal: 12),
