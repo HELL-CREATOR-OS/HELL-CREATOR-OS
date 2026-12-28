@@ -1657,21 +1657,18 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                                             fontWeight:
                                                                 FontWeight.w900,
                                                             color:
-                                                                Colors.white),
-                                                      ),
-                                                    ],
-                                                  ),
+                                                                                                                     color: Colors.white),
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
-                                          ],
-                                        ),
+                                            ),
+                                        ],
                                       ),
                                     ),
-                                  );
-                                },
-                                                                   ),
-   
-                              ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         ),
@@ -1679,6 +1676,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                     ),
                   ),
                 ),
+
                 Container(
                   margin: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
