@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'deck_media_search.dart';
 import 'live_connectors.dart';
 
 class LiveSupporter {
@@ -46,12 +48,104 @@ class JarBallParticle {
   });
 }
 
+class OverlaySkinSpec {
+  final String id;
+  final String name;
+  final List<Color> bgColors;
+  final Color defaultAccent;
+  final double radius;
+  final double borderWidth;
+
+  const OverlaySkinSpec({
+    required this.id,
+    required this.name,
+    required this.bgColors,
+    required this.defaultAccent,
+    this.radius = 14,
+    this.borderWidth = 1.5,
+  });
+}
+
+const List<OverlaySkinSpec> kOverlaySkins = <OverlaySkinSpec>[
+  OverlaySkinSpec(
+    id: 'metallic_3d',
+    name: 'Vidro Metálico 3D',
+    bgColors: [Color(0xEB182848), Color(0xF20A1128), Color(0xFA040814)],
+    defaultAccent: Color(0xFF38BDF8),
+  ),
+  OverlaySkinSpec(
+    id: 'cyber_neon',
+    name: 'Cyberpunk Neon',
+    bgColors: [Color(0xEE1E1B4B), Color(0xF5090D16)],
+    defaultAccent: Color(0xFFD946EF),
+    radius: 6,
+    borderWidth: 2.0,
+  ),
+  OverlaySkinSpec(
+    id: 'gold_champ',
+    name: 'Ouro Championship',
+    bgColors: [Color(0xEE451A03), Color(0xF51C0A00)],
+    defaultAccent: Color(0xFFF59E0B),
+    radius: 12,
+    borderWidth: 2.0,
+  ),
+  OverlaySkinSpec(
+    id: 'tiktok_pulse',
+    name: 'TikTok Pulse',
+    bgColors: [Color(0xEE0F172A), Color(0xF5020617)],
+    defaultAccent: Color(0xFFF43F5E),
+    radius: 18,
+    borderWidth: 1.8,
+  ),
+  OverlaySkinSpec(
+    id: 'esports_carbon',
+    name: 'Esports Carbon',
+    bgColors: [Color(0xF0111827), Color(0xFA030712)],
+    defaultAccent: Color(0xFF10B981),
+    radius: 4,
+    borderWidth: 1.8,
+  ),
+  OverlaySkinSpec(
+    id: 'arctic_ice',
+    name: 'Gelo Ártico',
+    bgColors: [Color(0xE60C4A6E), Color(0xF0082F49)],
+    defaultAccent: Color(0xFF7DD3FC),
+    radius: 16,
+  ),
+  OverlaySkinSpec(
+    id: 'lava_fire',
+    name: 'Fogo & Lava',
+    bgColors: [Color(0xEE450A0A), Color(0xF51A0303)],
+    defaultAccent: Color(0xFFEF4444),
+    radius: 10,
+    borderWidth: 1.8,
+  ),
+  OverlaySkinSpec(
+    id: 'gothic_horror',
+    name: 'Terror Gótico',
+    bgColors: [Color(0xF218181B), Color(0xFA09090B)],
+    defaultAccent: Color(0xFFA855F7),
+    radius: 2,
+    borderWidth: 1.6,
+  ),
+  OverlaySkinSpec(
+    id: 'crystal_clear',
+    name: 'Cristal Transparente',
+    bgColors: [Color(0x550F172A), Color(0x77020617)],
+    defaultAccent: Color(0xFFFFFFFF),
+    radius: 14,
+    borderWidth: 1.0,
+  ),
+];
+
 class MetallicGlassCard extends StatelessWidget {
   final Widget child;
   final Color accentColor;
   final EdgeInsetsGeometry padding;
   final double borderRadius;
   final bool monochrome;
+  final String skinId;
+  final String? customImagePath;
 
   const MetallicGlassCard({
     super.key,
@@ -60,29 +154,42 @@ class MetallicGlassCard extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
     this.borderRadius = 14,
     this.monochrome = false,
+    this.skinId = 'metallic_3d',
+    this.customImagePath,
   });
 
   @override
   Widget build(BuildContext context) {
-    final effectiveAccent = monochrome ? const Color(0xFFE2E8F0) : accentColor;
+    final spec = kOverlaySkins.firstWhere(
+      (s) => s.id == skinId,
+      orElse: () => kOverlaySkins.first,
+    );
+    final effectiveAccent =
+        monochrome ? const Color(0xFFE2E8F0) : accentColor;
+    final hasCustomImg = customImagePath != null &&
+        customImagePath!.isNotEmpty &&
+        File(customImagePath!).existsSync();
 
     final card = Container(
       padding: padding,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(borderRadius),
+        borderRadius: BorderRadius.circular(spec.radius),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            const Color(0xFF182848).withOpacity(0.92),
-            const Color(0xFF0A1128).withOpacity(0.95),
-            const Color(0xFF040814).withOpacity(0.98),
-          ],
-          stops: const [0.0, 0.55, 1.0],
+          colors: spec.bgColors,
         ),
+        image: hasCustomImg
+            ? DecorationImage(
+                image: FileImage(File(customImagePath!)),
+                fit: BoxFit.cover,
+                colorFilter: ColorFilter.mode(
+                    Colors.black.withOpacity(0.32), BlendMode.darken),
+              )
+            : null,
         border: Border.all(
-          color: effectiveAccent.withOpacity(0.75),
-          width: 1.4,
+          color: effectiveAccent.withOpacity(0.82),
+          width: spec.borderWidth,
         ),
         boxShadow: [
           BoxShadow(
@@ -91,7 +198,7 @@ class MetallicGlassCard extends StatelessWidget {
             offset: const Offset(0, 7),
           ),
           BoxShadow(
-            color: effectiveAccent.withOpacity(0.22),
+            color: effectiveAccent.withOpacity(0.25),
             blurRadius: 12,
             spreadRadius: -2,
           ),
@@ -106,7 +213,7 @@ class MetallicGlassCard extends StatelessWidget {
         0.2126, 0.7152, 0.0722, 0, 0,
         0.2126, 0.7152, 0.0722, 0, 0,
         0.2126, 0.7152, 0.0722, 0, 0,
-        0,      0,      0,      1, 0,
+        0, 0, 0, 1, 0,
       ]),
       child: card,
     );
@@ -170,13 +277,14 @@ class StudioVectorBadge extends StatelessWidget {
         return Icons.track_changes_rounded;
       case 'poll':
         return Icons.bar_chart_rounded;
+      case 'webcam':
+        return Icons.videocam_rounded;
       case 'sponsor':
       default:
         return Icons.verified_rounded;
     }
   }
 }
-
 class LiveOverlaysStudioScreen extends StatefulWidget {
   final Function(String, dynamic)? onSendDeckCommand;
 
@@ -194,8 +302,10 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
 
   bool _isVerticalStage = true;
   bool _monochromeMode = false;
+  String? _selectedWidgetKey;
 
   final Map<String, Offset> _widgetPositions = <String, Offset>{
+    'webcam_frame': const Offset(0.55, 0.22),
     'top_gift': const Offset(0.05, 0.06),
     'top_streak': const Offset(0.52, 0.06),
     'gift_counter': const Offset(0.05, 0.23),
@@ -205,7 +315,35 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     'sponsor_rotator': const Offset(0.05, 0.82),
   };
 
+  final Map<String, double> _widgetScales = <String, double>{
+    'webcam_frame': 1.0,
+    'top_gift': 1.0,
+    'top_streak': 1.0,
+    'gift_counter': 1.0,
+    'live_poll': 1.0,
+    'multi_goal': 1.0,
+    'gift_jar': 1.0,
+    'sponsor_rotator': 1.0,
+  };
+
+  final Map<String, bool> _widgetLocked = <String, bool>{};
+
+  final Map<String, String> _widgetSkins = <String, String>{
+    'webcam_frame': 'cyber_neon',
+    'top_gift': 'gold_champ',
+    'top_streak': 'tiktok_pulse',
+    'gift_counter': 'metallic_3d',
+    'live_poll': 'esports_carbon',
+    'multi_goal': 'metallic_3d',
+    'gift_jar': 'arctic_ice',
+    'sponsor_rotator': 'cyber_neon',
+  };
+
+  final Map<String, String> _widgetCustomImages = <String, String>{};
+  final Map<String, String> _widgetCustomTitles = <String, String>{};
+
   final Map<String, bool> _enabledOverlays = <String, bool>{
+    'webcam_frame': true,
     'top_gift': true,
     'top_streak': true,
     'gift_counter': true,
@@ -216,6 +354,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     'tts_chat': true,
   };
 
+  bool _webcamCircular = false;
   String _topGiftUser = 'Aguardar Presente';
   String _topGiftName = '—';
   int _topGiftCoins = 0;
@@ -262,6 +401,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
   int _goalLevel = 1;
   int _goalCurrent = 0;
   int _goalTarget = 50;
+
   @override
   void initState() {
     super.initState();
@@ -269,9 +409,85 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
         AnimationController(vsync: this, duration: const Duration(seconds: 3))
           ..repeat();
     _loadSponsors();
+    _loadStageLayout();
     _startJarPhysics();
     _startSponsorRotation();
     _syncOverlayStateToServer();
+  }
+
+  Future<void> _loadStageLayout() async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString('hell_overlay_stage_layout_v2');
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        final pos = data['pos'];
+        if (pos is Map) {
+          pos.forEach((k, v) {
+            if (v is List && v.length == 2) {
+              _widgetPositions[k.toString()] = Offset(
+                  (v[0] as num).toDouble(), (v[1] as num).toDouble());
+            }
+          });
+        }
+        final sc = data['scales'];
+        if (sc is Map) {
+          sc.forEach((k, v) {
+            if (v is num) _widgetScales[k.toString()] = v.toDouble();
+          });
+        }
+        final lk = data['locked'];
+        if (lk is Map) {
+          lk.forEach((k, v) {
+            if (v is bool) _widgetLocked[k.toString()] = v;
+          });
+        }
+        final sk = data['skins'];
+        if (sk is Map) {
+          sk.forEach((k, v) => _widgetSkins[k.toString()] = v.toString());
+        }
+        final imgs = data['imgs'];
+        if (imgs is Map) {
+          imgs.forEach(
+              (k, v) => _widgetCustomImages[k.toString()] = v.toString());
+        }
+        final titles = data['titles'];
+        if (titles is Map) {
+          titles.forEach(
+              (k, v) => _widgetCustomTitles[k.toString()] = v.toString());
+        }
+        final en = data['enabled'];
+        if (en is Map) {
+          en.forEach((k, v) {
+            if (v is bool) _enabledOverlays[k.toString()] = v;
+          });
+        }
+        if (data['webcamCircular'] is bool) {
+          _webcamCircular = data['webcamCircular'] as bool;
+        }
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveStageLayout() async {
+    final p = await SharedPreferences.getInstance();
+    final posMap = _widgetPositions
+        .map((k, v) => MapEntry(k, <double>[v.dx, v.dy]));
+    await p.setString(
+      'hell_overlay_stage_layout_v2',
+      jsonEncode({
+        'pos': posMap,
+        'scales': _widgetScales,
+        'locked': _widgetLocked,
+        'skins': _widgetSkins,
+        'imgs': _widgetCustomImages,
+        'titles': _widgetCustomTitles,
+        'enabled': _enabledOverlays,
+        'webcamCircular': _webcamCircular,
+      }),
+    );
   }
 
   Future<void> _loadSponsors() async {
@@ -403,13 +619,157 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     } catch (_) {}
   }
 
+  Future<void> _openOverlayLibrariesSearch({String? applyToKey}) async {
+    final picked = await DeckMediaHub.openMediaPickerSheet(
+      context,
+      initialType: 'overlay',
+    );
+    if (picked != null && mounted) {
+      final path = picked.localPath ?? '';
+      if (path.isNotEmpty && applyToKey != null) {
+        setState(() {
+          _widgetCustomImages[applyToKey] = path;
+          _enabledOverlays[applyToKey] = true;
+        });
+        await _saveStageLayout();
+      }
+    }
+  }
+
+  void _openWidgetTotalConfigDialog(String keyId, String defaultLabel) {
+    final titleCtrl =
+        TextEditingController(text: _widgetCustomTitles[keyId] ?? '');
+    String selectedSkin = _widgetSkins[keyId] ?? 'metallic_3d';
+    double currentScale = _widgetScales[keyId] ?? 1.0;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setM) => AlertDialog(
+          backgroundColor: const Color(0xFF0A1535),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: const Color(0xFF38BDF8).withOpacity(0.55)),
+          ),
+          title: Text('Configurar: $defaultLabel',
+              style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF38BDF8))),
+          content: SizedBox(
+            width: 390,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: titleCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Título / Etiqueta Personalizada (opcional)',
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Estilo Visual (Skin do Overlay):',
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white70)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: kOverlaySkins.map((s) {
+                      final isSel = selectedSkin == s.id;
+                      return ChoiceChip(
+                        label: Text(s.name, style: const TextStyle(fontSize: 11)),
+                        selected: isSel,
+                        selectedColor: const Color(0xFF1E78FF),
+                        backgroundColor: const Color(0xFF07102B),
+                        onSelected: (_) => setM(() => selectedSkin = s.id),
+                      );
+                    }).toList(),
+                  ),
+                  if (keyId == 'webcam_frame') ...[
+                    const SizedBox(height: 10),
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Moldura Circular (Redonda)',
+                          style: TextStyle(fontSize: 12)),
+                      value: _webcamCircular,
+                      onChanged: (v) => setM(() => _webcamCircular = v),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Text('Tamanho no Ecrã: ${(currentScale * 100).round()}%',
+                      style: const TextStyle(
+                          fontSize: 11.5, color: Colors.white70)),
+                  Slider(
+                    min: 0.6,
+                    max: 1.8,
+                    value: currentScale.clamp(0.6, 1.8),
+                    activeColor: const Color(0xFF38BDF8),
+                    onChanged: (v) => setM(() => currentScale = v),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.search_rounded, size: 16),
+                      label: const Text(
+                          'Procurar Moldura/Fundo nas Bibliotecas ou PC'),
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await _openOverlayLibrariesSearch(applyToKey: keyId);
+                      },
+                    ),
+                  ),
+                  if ((_widgetCustomImages[keyId] ?? '').isNotEmpty)
+                    Center(
+                      child: TextButton(
+                        onPressed: () {
+                          setM(() => _widgetCustomImages.remove(keyId));
+                        },
+                        child: const Text('Remover Imagem/Moldura Externa',
+                            style: TextStyle(
+                                fontSize: 11, color: Colors.redAccent)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancelar')),
+            ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  _widgetCustomTitles[keyId] = titleCtrl.text.trim();
+                  _widgetSkins[keyId] = selectedSkin;
+                  _widgetScales[keyId] = currentScale;
+                });
+                _saveStageLayout();
+                Navigator.pop(ctx);
+              },
+              child: const Text('Aplicar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _openGiftCounterConfigDialog() {
     final giftCtrl = TextEditingController(text: _counterGiftName);
     final targetCtrl = TextEditingController(text: '$_counterTarget');
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF11151F),
+        backgroundColor: const Color(0xFF0A1535),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: Color(0xFF38BDF8)),
@@ -481,7 +841,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF11151F),
+        backgroundColor: const Color(0xFF0A1535),
         title: const Text('Novo Banner / Código',
             style: TextStyle(
                 fontSize: 15,
@@ -542,6 +902,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
       _jarBalls.clear();
       _syncOverlayStateToServer();
     });
+    _saveStageLayout();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Contadores da sessão reiniciados a zero.'),
@@ -680,6 +1041,21 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                     setState(() => _isVerticalStage = s.first),
                               ),
                               const SizedBox(width: 8),
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF1E78FF),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 6),
+                                ),
+                                onPressed: () => _openOverlayLibrariesSearch(
+                                    applyToKey: _selectedWidgetKey),
+                                icon: const Icon(Icons.search_rounded, size: 15),
+                                label: const Text('Bibliotecas & Molduras',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900)),
+                              ),
+                              const SizedBox(width: 8),
                               FilterChip(
                                 selected: _monochromeMode,
                                 selectedColor: Colors.white24,
@@ -725,193 +1101,303 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                   _isVerticalStage ? 9 / 15.5 : 16 / 9,
                               child: LayoutBuilder(
                                 builder: (ctx, box) {
-                                  return Container(
-                                    padding: EdgeInsets.all(
-                                        _isVerticalStage ? 7 : 5),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF1A1F2E),
-                                      borderRadius: BorderRadius.circular(
-                                          _isVerticalStage ? 28 : 14),
-                                      border: Border.all(
-                                        color: const Color(0xFF334155),
-                                        width: _isVerticalStage ? 2.4 : 2.0,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.75),
-                                          blurRadius: 20,
-                                          offset: const Offset(0, 8),
+                                  return GestureDetector(
+                                    onTap: () => setState(
+                                        () => _selectedWidgetKey = null),
+                                    child: Container(
+                                      padding: EdgeInsets.all(
+                                          _isVerticalStage ? 7 : 5),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF1A1F2E),
+                                        borderRadius: BorderRadius.circular(
+                                            _isVerticalStage ? 28 : 14),
+                                        border: Border.all(
+                                          color: const Color(0xFF334155),
+                                          width: _isVerticalStage ? 2.4 : 2.0,
                                         ),
-                                      ],
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(
-                                          _isVerticalStage ? 21 : 9),
-                                      child: Container(
-                                        decoration: const BoxDecoration(
-                                          gradient: RadialGradient(
-                                            center: Alignment(0, -0.15),
-                                            radius: 1.15,
-                                            colors: [
-                                              Color(0xFF131B2E),
-                                              Color(0xFF070A12),
-                                            ],
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color:
+                                                Colors.black.withOpacity(0.75),
+                                            blurRadius: 20,
+                                            offset: const Offset(0, 8),
                                           ),
-                                        ),
-                                        child: Stack(
-                                          children: [
-                                            Positioned.fill(
-                                              child: CustomPaint(
-                                                painter:
-                                                    _StudioHardwareFramePainter(
-                                                  isVertical: _isVerticalStage,
-                                                ),
-                                              ),
+                                        ],
+                                      ),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(
+                                            _isVerticalStage ? 21 : 9),
+                                        child: Container(
+                                          decoration: const BoxDecoration(
+                                            gradient: RadialGradient(
+                                              center: Alignment(0, -0.15),
+                                              radius: 1.15,
+                                              colors: [
+                                                Color(0xFF131B2E),
+                                                Color(0xFF070A12),
+                                              ],
                                             ),
-                                            if (_enabledOverlays['top_gift'] ==
-                                                true)
-                                              _buildDraggableStageItem(
-                                                keyId: 'top_gift',
-                                                maxW: box.maxWidth,
-                                                maxH: box.maxHeight,
-                                                child: MetallicGlassCard(
-                                                  accentColor:
-                                                      const Color(0xFFF59E0B),
-                                                  monochrome: _monochromeMode,
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      const StudioVectorBadge(
-                                                        kind: 'trophy',
-                                                        color:
-                                                            Color(0xFFF59E0B),
-                                                        size: 22,
-                                                      ),
-                                                      const SizedBox(width: 6),
-                                                      Column(
-                                                        crossAxisAlignment:
-                                                            CrossAxisAlignment
-                                                                .start,
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
+                                          ),
+                                          child: Stack(
+                                            children: [
+                                              Positioned.fill(
+                                                child: CustomPaint(
+                                                  painter:
+                                                      _StudioHardwareFramePainter(
+                                                    isVertical:
+                                                        _isVerticalStage,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (_enabledOverlays[
+                                                      'webcam_frame'] ==
+                                                  true)
+                                                _buildDraggableStageItem(
+                                                  keyId: 'webcam_frame',
+                                                  label: 'Moldura Webcam',
+                                                  maxW: box.maxWidth,
+                                                  maxH: box.maxHeight,
+                                                  child: MetallicGlassCard(
+                                                    skinId: _widgetSkins[
+                                                            'webcam_frame'] ??
+                                                        'cyber_neon',
+                                                    customImagePath:
+                                                        _widgetCustomImages[
+                                                            'webcam_frame'],
+                                                    accentColor: const Color(
+                                                        0xFF38BDF8),
+                                                    monochrome: _monochromeMode,
+                                                    padding:
+                                                        const EdgeInsets.all(6),
+                                                    child: SizedBox(
+                                                      width: _webcamCircular
+                                                          ? 92
+                                                          : 132,
+                                                      height: _webcamCircular
+                                                          ? 92
+                                                          : 78,
+                                                      child: Column(
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .center,
                                                         children: [
-                                                          const Text(
-                                                            'TOP GIFT',
-                                                            style: TextStyle(
-                                                              fontSize: 8,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w900,
-                                                              color: Color(
-                                                                  0xFFFBBF24),
-                                                            ),
-                                                          ),
+                                                          const Icon(
+                                                              Icons
+                                                                  .videocam_rounded,
+                                                              color: Colors
+                                                                  .white70,
+                                                              size: 20),
+                                                          const SizedBox(
+                                                              height: 3),
                                                           Text(
-                                                            '$_topGiftUser · $_topGiftCoins',
+                                                            (_widgetCustomTitles[
+                                                                            'webcam_frame'] ??
+                                                                        '')
+                                                                    .isNotEmpty
+                                                                ? _widgetCustomTitles[
+                                                                    'webcam_frame']!
+                                                                : 'WEBCAM LIVE',
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
                                                             style:
                                                                 const TextStyle(
-                                                              fontSize: 9.5,
+                                                              fontSize: 8.5,
                                                               fontWeight:
                                                                   FontWeight
                                                                       .w900,
-                                                              color:
-                                                                  Colors.white,
+                                                              color: Colors
+                                                                  .white70,
                                                             ),
                                                           ),
                                                         ],
                                                       ),
-                                                    ],
+                                                    ),
                                                   ),
                                                 ),
-                                              ),
-                                            if (_enabledOverlays[
-                                                    'top_streak'] ==
-                                                true)
-                                              _buildDraggableStageItem(
-                                                keyId: 'top_streak',
-                                                maxW: box.maxWidth,
-                                                maxH: box.maxHeight,
-                                                child: MetallicGlassCard(
-                                                  accentColor:
-                                                      const Color(0xFFEC4899),
-                                                  monochrome: _monochromeMode,
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      const StudioVectorBadge(
-                                                        kind: 'streak',
-                                                        color:
-                                                            Color(0xFFEC4899),
-                                                        size: 22,
-                                                      ),
-                                                      const SizedBox(width: 6),
-                                                      Column(
-                                                        crossAxisAlignment:
-                                                            CrossAxisAlignment
-                                                                .start,
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        children: [
-                                                          const Text(
-                                                            'TOP STREAK',
-                                                            style: TextStyle(
-                                                              fontSize: 8,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w900,
-                                                              color: Color(
-                                                                  0xFFF472B6),
-                                                            ),
-                                                          ),
-                                                          Text(
-                                                            '$_topStreakUser x$_topStreakCount',
-                                                            style:
-                                                                const TextStyle(
-                                                              fontSize: 9.5,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w900,
-                                                              color:
-                                                                  Colors.white,
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                            if (_enabledOverlays[
-                                                    'gift_counter'] ==
-                                                true)
-                                              _buildDraggableStageItem(
-                                                keyId: 'gift_counter',
-                                                maxW: box.maxWidth,
-                                                maxH: box.maxHeight,
-                                                child: MetallicGlassCard(
-                                                  accentColor:
-                                                      const Color(0xFF38BDF8),
-                                                  monochrome: _monochromeMode,
-                                                  child: SizedBox(
-                                                    width: 155,
-                                                    child: Column(
-                                                      crossAxisAlignment:
-                                                          CrossAxisAlignment
-                                                              .start,
+                                              if (_enabledOverlays[
+                                                      'top_gift'] ==
+                                                  true)
+                                                _buildDraggableStageItem(
+                                                  keyId: 'top_gift',
+                                                  label: 'Top Gift',
+                                                  maxW: box.maxWidth,
+                                                  maxH: box.maxHeight,
+                                                  child: MetallicGlassCard(
+                                                    skinId: _widgetSkins[
+                                                            'top_gift'] ??
+                                                        'gold_champ',
+                                                    customImagePath:
+                                                        _widgetCustomImages[
+                                                            'top_gift'],
+                                                    accentColor:
+                                                        const Color(0xFFF59E0B),
+                                                    monochrome: _monochromeMode,
+                                                    child: Row(
                                                       mainAxisSize:
                                                           MainAxisSize.min,
                                                       children: [
-                                                        Row(
+                                                        const StudioVectorBadge(
+                                                          kind: 'trophy',
+                                                          color:
+                                                              Color(0xFFF59E0B),
+                                                          size: 22,
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 6),
+                                                        Column(
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .start,
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
                                                           children: [
-                                                            const StudioVectorBadge(
-                                                              kind: 'gift',
-                                                              color: Color(
-                                                                  0xFF38BDF8),
-                                                              size: 18,
+                                                            Text(
+                                                              (_widgetCustomTitles[
+                                                                              'top_gift'] ??
+                                                                          '')
+                                                                      .isNotEmpty
+                                                                  ? _widgetCustomTitles[
+                                                                      'top_gift']!
+                                                                  : 'TOP GIFT',
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontSize: 8,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w900,
+                                                                color: Color(
+                                                                    0xFFFBBF24),
+                                                              ),
                                                             ),
-                                                            const SizedBox(
+                                                            Text(
+                                                              '$_topGiftUser · $_topGiftCoins',
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontSize: 9.5,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w900,
+                                                                color: Colors
+                                                                    .white,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (_enabledOverlays[
+                                                      'top_streak'] ==
+                                                  true)
+                                                _buildDraggableStageItem(
+                                                  keyId: 'top_streak',
+                                                  label: 'Top Streak',
+                                                  maxW: box.maxWidth,
+                                                  maxH: box.maxHeight,
+                                                  child: MetallicGlassCard(
+                                                    skinId: _widgetSkins[
+                                                            'top_streak'] ??
+                                                        'tiktok_pulse',
+                                                    customImagePath:
+                                                        _widgetCustomImages[
+                                                            'top_streak'],
+                                                    accentColor:
+                                                        const Color(0xFFEC4899),
+                                                    monochrome: _monochromeMode,
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        const StudioVectorBadge(
+                                                          kind: 'streak',
+                                                          color:
+                                                              Color(0xFFEC4899),
+                                                          size: 22,
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 6),
+                                                        Column(
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .start,
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            Text(
+                                                              (_widgetCustomTitles[
+                                                                              'top_streak'] ??
+                                                                          '')
+                                                                      .isNotEmpty
+                                                                  ? _widgetCustomTitles[
+                                                                      'top_streak']!
+                                                                  : 'TOP STREAK',
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontSize: 8,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w900,
+                                                                color: Color(
+                                                                    0xFFF472B6),
+                                                              ),
+                                                            ),
+                                                            Text(
+                                                              '$_topStreakUser x$_topStreakCount',
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontSize: 9.5,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w900,
+                                                                color: Colors
+                                                                    .white,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (_enabledOverlays[
+                                                      'gift_counter'] ==
+                                                  true)
+                                                _buildDraggableStageItem(
+                                                  keyId: 'gift_counter',
+                                                  label: 'Contador Presentes',
+                                                  maxW: box.maxWidth,
+                                                  maxH: box.maxHeight,
+                                                  child: MetallicGlassCard(
+                                                    skinId: _widgetSkins[
+                                                            'gift_counter'] ??
+                                                        'metallic_3d',
+                                                    customImagePath:
+                                                        _widgetCustomImages[
+                                                            'gift_counter'],
+                                                    accentColor:
+                                                        const Color(0xFF38BDF8),
+                                                    monochrome: _monochromeMode,
+                                                    child: SizedBox(
+                                                      width: 155,
+                                                      child: Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          Row(
+                                                            children: [
+                                                              const StudioVectorBadge(
+                                                                kind: 'gift',
+                                                                color: Color(
+                                                                    0xFF38BDF8),
+                                                                size: 18,
+                                                              ),
+                                                              const SizedBox(
                                                                 width: 5),
                                                             Expanded(
                                                               child: Text(
@@ -963,9 +1449,16 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                                 true)
                                               _buildDraggableStageItem(
                                                 keyId: 'live_poll',
+                                                label: 'Votação ao Vivo',
                                                 maxW: box.maxWidth,
                                                 maxH: box.maxHeight,
                                                 child: MetallicGlassCard(
+                                                  skinId: _widgetSkins[
+                                                          'live_poll'] ??
+                                                      'esports_carbon',
+                                                  customImagePath:
+                                                      _widgetCustomImages[
+                                                          'live_poll'],
                                                   accentColor:
                                                       const Color(0xFF22C55E),
                                                   monochrome: _monochromeMode,
@@ -1047,9 +1540,16 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                                 true)
                                               _buildDraggableStageItem(
                                                 keyId: 'multi_goal',
+                                                label: 'Meta Multi-Nível',
                                                 maxW: box.maxWidth,
                                                 maxH: box.maxHeight,
                                                 child: MetallicGlassCard(
+                                                  skinId: _widgetSkins[
+                                                          'multi_goal'] ??
+                                                      'metallic_3d',
+                                                  customImagePath:
+                                                      _widgetCustomImages[
+                                                          'multi_goal'],
                                                   accentColor:
                                                       const Color(0xFF10B981),
                                                   monochrome: _monochromeMode,
@@ -1063,97 +1563,120 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                                           MainAxisSize.min,
                                                       children: [
                                                         Text(
-                                                      'META NV.$_goalLevel · $_goalCurrent/$_goalTarget',
-                                                      style: const TextStyle(
-                                                          fontSize: 9,
-                                                          fontWeight:
-                                                              FontWeight.w900,
-                                                          color: Colors.white),
+                                                          'META NV.$_goalLevel · $_goalCurrent/$_goalTarget',
+                                                          style:
+                                                              const TextStyle(
+                                                                  fontSize: 9,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w900,
+                                                                  color: Colors
+                                                                      .white),
+                                                        ),
+                                                        const SizedBox(
+                                                            height: 3),
+                                                        LinearProgressIndicator(
+                                                          value: (_goalCurrent /
+                                                                  max(
+                                                                      1,
+                                                                      _goalTarget))
+                                                              .clamp(0.0, 1.0),
+                                                          minHeight: 5,
+                                                          color: const Color(
+                                                              0xFF22C55E),
+                                                          backgroundColor:
+                                                              Colors.white12,
+                                                        ),
+                                                      ],
                                                     ),
-                                                    const SizedBox(height: 3),
-                                                    LinearProgressIndicator(
-                                                      value: (_goalCurrent /
-                                                              max(1,
-                                                                  _goalTarget))
-                                                          .clamp(0.0, 1.0),
-                                                      minHeight: 5,
-                                                      color: const Color(
-                                                          0xFF22C55E),
-                                                      backgroundColor:
-                                                          Colors.white12,
-                                                    ),
-                                                  ],
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                          ),
-                                        if (_enabledOverlays['gift_jar'] ==
-                                            true)
-                                          _buildDraggableStageItem(
-                                            keyId: 'gift_jar',
-                                            maxW: box.maxWidth,
-                                            maxH: box.maxHeight,
-                                            child: MetallicGlassCard(
-                                              padding: EdgeInsets.zero,
-                                              accentColor:
-                                                  const Color(0xFF38BDF8),
-                                              monochrome: _monochromeMode,
-                                              child: SizedBox(
-                                                width: 66,
-                                                height: 74,
-                                                child: CustomPaint(
-                                                    painter: _GiftJarPainter(
-                                                        _jarBalls)),
-                                              ),
-                                            ),
-                                          ),
-                                        if (_enabledOverlays[
-                                                    'sponsor_rotator'] ==
-                                                true &&
-                                            currentSponsor != null)
-                                          _buildDraggableStageItem(
-                                            keyId: 'sponsor_rotator',
-                                            maxW: box.maxWidth,
-                                            maxH: box.maxHeight,
-                                            child: MetallicGlassCard(
-                                              accentColor:
-                                                  const Color(0xFFA855F7),
-                                              monochrome: _monochromeMode,
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  const StudioVectorBadge(
-                                                    kind: 'sponsor',
-                                                    color: Color(0xFFA855F7),
-                                                    size: 18,
+                                            if (_enabledOverlays['gift_jar'] ==
+                                                true)
+                                              _buildDraggableStageItem(
+                                                keyId: 'gift_jar',
+                                                label: 'Jarro de Presentes',
+                                                maxW: box.maxWidth,
+                                                maxH: box.maxHeight,
+                                                child: MetallicGlassCard(
+                                                  skinId: _widgetSkins[
+                                                          'gift_jar'] ??
+                                                      'arctic_ice',
+                                                  customImagePath:
+                                                      _widgetCustomImages[
+                                                          'gift_jar'],
+                                                  padding: EdgeInsets.zero,
+                                                  accentColor:
+                                                      const Color(0xFF38BDF8),
+                                                  monochrome: _monochromeMode,
+                                                  child: SizedBox(
+                                                    width: 66,
+                                                    height: 74,
+                                                    child: CustomPaint(
+                                                        painter:
+                                                            _GiftJarPainter(
+                                                                _jarBalls)),
                                                   ),
-                                                  const SizedBox(width: 6),
-                                                  Text(
-                                                    '${currentSponsor['brand']}',
-                                                    style: const TextStyle(
-                                                        fontSize: 9.5,
-                                                        fontWeight:
-                                                            FontWeight.w900,
-                                                        color: Colors.white),
-                                                  ),
-                                                ],
+                                                ),
                                               ),
-                                            ),
-                                          ),
-                                      ],
+                                            if (_enabledOverlays[
+                                                        'sponsor_rotator'] ==
+                                                    true &&
+                                                currentSponsor != null)
+                                              _buildDraggableStageItem(
+                                                keyId: 'sponsor_rotator',
+                                                label: 'Rotador Patrocinadores',
+                                                maxW: box.maxWidth,
+                                                maxH: box.maxHeight,
+                                                child: MetallicGlassCard(
+                                                  skinId: _widgetSkins[
+                                                          'sponsor_rotator'] ??
+                                                      'cyber_neon',
+                                                  customImagePath:
+                                                      _widgetCustomImages[
+                                                          'sponsor_rotator'],
+                                                  accentColor:
+                                                      const Color(0xFFA855F7),
+                                                  monochrome: _monochromeMode,
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      const StudioVectorBadge(
+                                                        kind: 'sponsor',
+                                                        color:
+                                                            Color(0xFFA855F7),
+                                                        size: 18,
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      Text(
+                                                        '${currentSponsor['brand']}',
+                                                        style: const TextStyle(
+                                                            fontSize: 9.5,
+                                                            fontWeight:
+                                                                FontWeight.w900,
+                                                            color:
+                                                                Colors.white),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              );
-                            },
+                                  );
+                                },
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                       ),   
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
                 Container(
                   margin: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
@@ -1168,7 +1691,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                     labelStyle:
                         TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
                     tabs: [
-                      Tab(text: 'Widgets 3D'),
+                      Tab(text: 'Widgets & Skins'),
                       Tab(text: 'Patrocínios'),
                       Tab(text: 'Pré-visualizar'),
                     ],
@@ -1181,6 +1704,9 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                       ListView(
                         padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
                         children: [
+                          _compactSwitch(
+                              'Moldura de Webcam (16:9 / Circular)',
+                              'webcam_frame'),
                           _compactSwitch(
                               'Top Gift (Maior Presente)', 'top_gift'),
                           _compactSwitch(
@@ -1197,16 +1723,28 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
+                                  tooltip: 'Meta do Contador',
+                                  icon: const Icon(Icons.pin_rounded,
+                                      size: 18, color: Color(0xFF10B981)),
+                                  onPressed: _openGiftCounterConfigDialog,
+                                ),
+                                IconButton(
+                                  tooltip: 'Estilo & Skin',
                                   icon: const Icon(Icons.tune_rounded,
                                       size: 18, color: Color(0xFF38BDF8)),
-                                  onPressed: _openGiftCounterConfigDialog,
+                                  onPressed: () =>
+                                      _openWidgetTotalConfigDialog(
+                                          'gift_counter', 'Contador Presentes'),
                                 ),
                                 Switch(
                                   activeColor: const Color(0xFF38BDF8),
                                   value:
                                       _enabledOverlays['gift_counter'] ?? true,
-                                  onChanged: (v) => setState(() =>
-                                      _enabledOverlays['gift_counter'] = v),
+                                  onChanged: (v) {
+                                    setState(() =>
+                                        _enabledOverlays['gift_counter'] = v);
+                                    _saveStageLayout();
+                                  },
                                 ),
                               ],
                             ),
@@ -1348,32 +1886,161 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
       dense: true,
       contentPadding: EdgeInsets.zero,
       activeColor: const Color(0xFF38BDF8),
+      secondary: IconButton(
+        tooltip: 'Personalizar Skin, Tamanho & Moldura',
+        icon: const Icon(Icons.tune_rounded,
+            size: 18, color: Color(0xFF38BDF8)),
+        onPressed: () => _openWidgetTotalConfigDialog(keyId, label),
+      ),
       title: Text(label,
           style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
       value: _enabledOverlays[keyId] ?? true,
-      onChanged: (v) => setState(() => _enabledOverlays[keyId] = v),
+      onChanged: (v) {
+        setState(() => _enabledOverlays[keyId] = v);
+        _saveStageLayout();
+      },
     );
   }
 
   Widget _buildDraggableStageItem({
     required String keyId,
+    required String label,
     required double maxW,
     required double maxH,
     required Widget child,
   }) {
     final pos = _widgetPositions[keyId] ?? const Offset(0.1, 0.1);
+    final scale = (_widgetScales[keyId] ?? 1.0).clamp(0.6, 1.8);
+    final locked = _widgetLocked[keyId] == true;
+    final selected = _selectedWidgetKey == keyId;
+
     return Positioned(
-      left: (pos.dx * maxW).clamp(4.0, (maxW - 100).clamp(4.0, maxW)),
-      top: (pos.dy * maxH).clamp(4.0, (maxH - 36).clamp(4.0, maxH)),
+      left: (pos.dx * maxW).clamp(2.0, (maxW - 60).clamp(2.0, maxW)),
+      top: (pos.dy * maxH).clamp(2.0, (maxH - 30).clamp(2.0, maxH)),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _selectedWidgetKey = keyId),
+        onPanStart: (_) => setState(() => _selectedWidgetKey = keyId),
         onPanUpdate: (details) {
+          if (locked) return;
           setState(() {
-            final nx = (pos.dx + details.delta.dx / maxW).clamp(0.02, 0.72);
-            final ny = (pos.dy + details.delta.dy / maxH).clamp(0.02, 0.85);
+            final nx = (pos.dx + details.delta.dx / maxW).clamp(0.0, 0.85);
+            final ny = (pos.dy + details.delta.dy / maxH).clamp(0.0, 0.88);
             _widgetPositions[keyId] = Offset(nx, ny);
           });
         },
-        child: child,
+        onPanEnd: (_) => _saveStageLayout(),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              decoration: selected
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: locked
+                              ? Colors.amberAccent
+                              : const Color(0xFF38BDF8),
+                          width: 1.8),
+                    )
+                  : null,
+              child: Transform.scale(
+                scale: scale,
+                alignment: Alignment.topLeft,
+                child: child,
+              ),
+            ),
+            if (selected)
+              Positioned(
+                top: -28,
+                left: 0,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0A1535),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFF38BDF8)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          setState(() => _widgetLocked[keyId] = !locked);
+                          _saveStageLayout();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Icon(
+                            locked
+                                ? Icons.lock_rounded
+                                : Icons.lock_open_rounded,
+                            size: 13,
+                            color: locked
+                                ? Colors.amberAccent
+                                : const Color(0xFF38BDF8),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      InkWell(
+                        onTap: () => _openWidgetTotalConfigDialog(keyId, label),
+                        child: const Padding(
+                          padding: EdgeInsets.all(2),
+                          child: Icon(Icons.settings_rounded,
+                              size: 13, color: Colors.white),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            _enabledOverlays[keyId] = false;
+                            _selectedWidgetKey = null;
+                          });
+                          _saveStageLayout();
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.all(2),
+                          child: Icon(Icons.delete_outline_rounded,
+                              size: 13, color: Colors.redAccent),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (selected && !locked)
+              Positioned(
+                right: -8,
+                bottom: -8,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanUpdate: (d) {
+                    setState(() {
+                      final delta = (d.delta.dx + d.delta.dy) * 0.008;
+                      _widgetScales[keyId] =
+                          ((_widgetScales[keyId] ?? 1.0) + delta)
+                              .clamp(0.6, 1.8);
+                    });
+                  },
+                  onPanEnd: (_) => _saveStageLayout(),
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E78FF),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                    child: const Icon(Icons.open_in_full_rounded,
+                        size: 10, color: Colors.white),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
