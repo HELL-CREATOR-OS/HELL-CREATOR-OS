@@ -1,15 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class DeckMediaItem {
   final String id;
   final String title;
-  final String type; // 'icon', 'sound', 'gif'
+  final String type; // 'icon', 'sound', 'gif', 'overlay'
   final String remoteUrl;
   final String? localPath;
   final DateTime usedAt;
@@ -38,7 +40,8 @@ class DeckMediaItem {
         type: (map['type'] ?? 'icon').toString(),
         remoteUrl: (map['remoteUrl'] ?? '').toString(),
         localPath: map['localPath']?.toString(),
-        usedAt: DateTime.tryParse((map['usedAt'] ?? '').toString()) ?? DateTime.now(),
+        usedAt: DateTime.tryParse((map['usedAt'] ?? '').toString()) ??
+            DateTime.now(),
       );
 }
 
@@ -51,7 +54,10 @@ class DeckMediaHub {
     if (raw == null || raw.isEmpty) return [];
     try {
       final list = jsonDecode(raw) as List;
-      return list.map((e) => DeckMediaItem.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      return list
+          .map((e) =>
+              DeckMediaItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     } catch (_) {
       return [];
     }
@@ -59,31 +65,39 @@ class DeckMediaHub {
 
   static Future<void> _saveHistory(List<DeckMediaItem> items) async {
     final p = await SharedPreferences.getInstance();
-    final trimmed = items.take(80).toList(); // Máximo 80 registos leves (~10 KB)
-    await p.setString(_historyKey, jsonEncode(trimmed.map((e) => e.toJson()).toList()));
+    final trimmed = items.take(80).toList();
+    await p.setString(
+        _historyKey, jsonEncode(trimmed.map((e) => e.toJson()).toList()));
   }
 
   static Future<DeckMediaItem> recordAndOptionallyDownload({
     required String title,
     required String type,
     required String remoteUrl,
+    String? existingLocalPath,
     bool downloadOffline = true,
   }) async {
-    String? savedLocalPath;
-    if (downloadOffline && remoteUrl.startsWith('http')) {
+    String? savedLocalPath = existingLocalPath;
+    if (savedLocalPath == null &&
+        downloadOffline &&
+        remoteUrl.startsWith('http')) {
       try {
         final dir = await getApplicationDocumentsDirectory();
         final mediaDir = Directory('${dir.path}/hell_deck_cache');
         if (!await mediaDir.exists()) await mediaDir.create(recursive: true);
 
-        final ext = type == 'sound' ? 'ogg' : (remoteUrl.contains('.gif') ? 'gif' : 'png');
+        final ext = type == 'sound'
+            ? 'ogg'
+            : (remoteUrl.contains('.gif') ? 'gif' : 'png');
         final safeName = '${type}_${remoteUrl.hashCode.abs()}.$ext';
         final file = File('${mediaDir.path}/$safeName');
 
         if (await file.exists()) {
           savedLocalPath = file.path;
         } else {
-          final resp = await http.get(Uri.parse(remoteUrl)).timeout(const Duration(seconds: 12));
+          final resp = await http
+              .get(Uri.parse(remoteUrl))
+              .timeout(const Duration(seconds: 12));
           if (resp.statusCode == 200 && resp.bodyBytes.isNotEmpty) {
             await file.writeAsBytes(resp.bodyBytes);
             savedLocalPath = file.path;
@@ -93,7 +107,7 @@ class DeckMediaHub {
     }
 
     final item = DeckMediaItem(
-      id: '${type}_${remoteUrl.hashCode.abs()}',
+      id: '${type}_${(savedLocalPath ?? remoteUrl).hashCode.abs()}',
       title: title,
       type: type,
       remoteUrl: remoteUrl,
@@ -102,7 +116,8 @@ class DeckMediaHub {
     );
 
     final history = await getHistory();
-    history.removeWhere((e) => e.remoteUrl == remoteUrl);
+    history.removeWhere((e) =>
+        e.remoteUrl == remoteUrl && (e.localPath ?? '') == (savedLocalPath ?? ''));
     history.insert(0, item);
     await _saveHistory(history);
     return item;
@@ -146,11 +161,11 @@ class DeckMediaHub {
     }
   }
 
-   /// Pesquisa +200.000 ícones e logótipos oficiais reais (TikTok, Twitch, Ko-fi, PayPal, OBS, Steam...)
   static Future<List<Map<String, String>>> searchRealIcons(String query) async {
     final q = query.trim().isEmpty ? 'gaming' : query.trim();
     try {
-      final uri = Uri.https('api.iconify.design', '/search', {'query': q, 'limit': '48'});
+      final uri =
+          Uri.https('api.iconify.design', '/search', {'query': q, 'limit': '48'});
       final res = await http.get(uri).timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -160,7 +175,8 @@ class DeckMediaHub {
           final parts = idStr.split(':');
           final prefix = parts.first;
           final name = parts.length > 1 ? parts[1] : idStr;
-          final pngUrl = Uri.https('api.iconify.design', '/$prefix/$name.png', {'height': '128', 'color': '#ffffff'}).toString();
+          final pngUrl = Uri.https('api.iconify.design', '/$prefix/$name.png',
+              {'height': '128', 'color': '#ffffff'}).toString();
           return {'title': name, 'url': pngUrl};
         }).toList();
       }
@@ -168,8 +184,8 @@ class DeckMediaHub {
     return [];
   }
 
-  /// Pesquisa milhares de sons reais de estúdio, memes e efeitos (Wikimedia Commons Audio API)
-  static Future<List<Map<String, String>>> searchRealSounds(String query) async {
+  static Future<List<Map<String, String>>> searchRealSounds(
+      String query) async {
     final q = query.trim().isEmpty ? 'applause' : query.trim();
     final List<Map<String, String>> results = <Map<String, String>>[];
     try {
@@ -184,15 +200,24 @@ class DeckMediaHub {
         'format': 'json',
         'origin': '*',
       });
-      final res = await http.get(uri, headers: {'User-Agent': 'HellCreatorOS/1.0'}).timeout(const Duration(seconds: 9));
+      final res = await http
+          .get(uri, headers: {'User-Agent': 'HellCreatorOS/1.0'}).timeout(
+              const Duration(seconds: 9));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
-        final pages = (data['query']?['pages'] as Map<String, dynamic>?) ?? {};
+        final pages =
+            (data['query']?['pages'] as Map<String, dynamic>?) ?? {};
         for (final entry in pages.values) {
           final info = (entry['imageinfo'] as List?)?.firstOrNull;
           final url = info?['url']?.toString() ?? '';
-          if (url.isNotEmpty && (url.endsWith('.ogg') || url.endsWith('.mp3') || url.endsWith('.wav'))) {
-            final cleanTitle = (entry['title'] ?? 'Som').toString().replaceFirst('File:', '').replaceAll('_', ' ');
+          if (url.isNotEmpty &&
+              (url.endsWith('.ogg') ||
+                  url.endsWith('.mp3') ||
+                  url.endsWith('.wav'))) {
+            final cleanTitle = (entry['title'] ?? 'Som')
+                .toString()
+                .replaceFirst('File:', '')
+                .replaceAll('_', ' ');
             results.add({'title': cleanTitle, 'url': url});
           }
         }
@@ -209,15 +234,17 @@ class DeckMediaHub {
 
   static Future<DeckMediaItem?> openMediaPickerSheet(
     BuildContext context, {
-    required String initialType, // 'icon', 'sound', 'gif'
+    required String initialType, // 'icon', 'sound', 'gif', 'overlay'
     AudioPlayer? previewPlayer,
   }) async {
     return showModalBottomSheet<DeckMediaItem>(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF060C1F),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => _DeckMediaPickerModal(initialType: initialType, previewPlayer: previewPlayer),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => _DeckMediaPickerModal(
+          initialType: initialType, previewPlayer: previewPlayer),
     );
   }
 }
@@ -233,7 +260,7 @@ class _DeckMediaPickerModal extends StatefulWidget {
 
 class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
   final TextEditingController _searchCtrl = TextEditingController();
-  late String _activeTab; // 'search' ou 'history'
+  late String _activeTab; // 'search', 'libraries', 'history'
   List<Map<String, String>> _results = [];
   List<DeckMediaItem> _history = [];
   String _cacheSize = '0.0 MB';
@@ -241,23 +268,255 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
   bool _downloading = false;
   late final AudioPlayer _player;
 
-  static String get _sfxBase => 'https://${['actions.', 'google.', 'com'].join()}/sounds/v1';
+  static String get _sfxBase =>
+      'https://${['actions.', 'google.', 'com'].join()}/sounds/v1';
 
   static final List<Map<String, String>> _featuredStudioSounds = [
-    {'title': '👏 Aplausos Plateia Real', 'url': '$_sfxBase/crowds/applause.ogg'},
-    {'title': '🎉 Celebração & Gritos Estádio', 'url': '$_sfxBase/crowds/battle_crowd_celebrate_stutter.ogg'},
-    {'title': '📯 Buzina Air Horn Real', 'url': '$_sfxBase/alarms/air_horn.ogg'},
-    {'title': '🔔 Campainha VIP Cristal', 'url': '$_sfxBase/bells/bell_ring.ogg'},
-    {'title': '🚨 Alarme Alerta Live', 'url': '$_sfxBase/alarms/beep_short.ogg'},
-    {'title': '💨 Transição Whoosh Cena', 'url': '$_sfxBase/foley/whoosh_medium.ogg'},
-    {'title': '📸 Obturador Clipe 4K', 'url': '$_sfxBase/cameras/camera_shutter_click.ogg'},
-    {'title': '🔫 Laser Sci-Fi Estúdio', 'url': '$_sfxBase/science_fiction/sci_fi_laser.ogg'},
-    {'title': '💥 Explosão Bass Cinema', 'url': '$_sfxBase/explosions/explosion_distant.ogg'},
-    {'title': '🏁 Apito de Árbitro Real', 'url': '$_sfxBase/sports/referee_whistle.ogg'},
-    {'title': '🤪 Efeito Cómico Boing', 'url': '$_sfxBase/cartoon/cartoon_boing.ogg'},
-    {'title': '🍾 Pop Garrafa Estúdio', 'url': '$_sfxBase/cartoon/pop.ogg'},
+    {'title': 'Aplausos Plateia Real', 'url': '$_sfxBase/crowds/applause.ogg'},
+    {
+      'title': 'Celebração & Gritos Estádio',
+      'url': '$_sfxBase/crowds/battle_crowd_celebrate_stutter.ogg'
+    },
+    {
+      'title': 'Buzina Air Horn Real',
+      'url': '$_sfxBase/alarms/air_horn.ogg'
+    },
+    {
+      'title': 'Campainha VIP Cristal',
+      'url': '$_sfxBase/bells/bell_ring.ogg'
+    },
+    {
+      'title': 'Alarme Alerta Live',
+      'url': '$_sfxBase/alarms/beep_short.ogg'
+    },
+    {
+      'title': 'Transição Whoosh Cena',
+      'url': '$_sfxBase/foley/whoosh_medium.ogg'
+    },
+    {
+      'title': 'Obturador Clipe 4K',
+      'url': '$_sfxBase/cameras/camera_shutter_click.ogg'
+    },
+    {
+      'title': 'Laser Sci-Fi Estúdio',
+      'url': '$_sfxBase/science_fiction/sci_fi_laser.ogg'
+    },
+    {
+      'title': 'Explosão Bass Cinema',
+      'url': '$_sfxBase/explosions/explosion_distant.ogg'
+    },
+    {
+      'title': 'Apito de Árbitro Real',
+      'url': '$_sfxBase/sports/referee_whistle.ogg'
+    },
+    {
+      'title': 'Efeito Cómico Boing',
+      'url': '$_sfxBase/cartoon/cartoon_boing.ogg'
+    },
+    {'title': 'Pop Garrafa Estúdio', 'url': '$_sfxBase/cartoon/pop.ogg'},
   ];
 
+  static final List<Map<String, String>> _soundLibraries = [
+    {
+      'cat': 'Alertas & Notificações (Sem Direitos de Autor)',
+      'name': 'Pixabay Sound Effects (+130.000 SFX)',
+      'desc': 'Toques, dings, transições e alertas gratuitos sem atribuição obrigatória.',
+      'host': 'pixabay.com',
+      'path': '/sound-effects/'
+    },
+    {
+      'cat': 'Alertas & Notificações (Sem Direitos de Autor)',
+      'name': 'Mixkit · Alertas Gratuitos (WAV/MP3)',
+      'desc': '60 efeitos sonoros de alerta isentos de royalties sem registo.',
+      'host': 'mixkit.co',
+      'path': '/free-sound-effects/alerts/'
+    },
+    {
+      'cat': 'Alertas & Notificações (Sem Direitos de Autor)',
+      'name': 'Biblioteca de Sons Streamlabs',
+      'desc': 'Sons oficiais seguros para uso comercial em alertas e introduções.',
+      'host': 'streamlabs.com',
+      'path': '/'
+    },
+    {
+      'cat': 'Alertas & Notificações (Sem Direitos de Autor)',
+      'name': 'Uppbeat SFX',
+      'desc': 'Efeitos de som nítidos para notificações e alertas digitais.',
+      'host': 'uppbeat.io',
+      'path': '/sfx'
+    },
+    {
+      'cat': 'Soundboards Online & Sons de Memes',
+      'name': 'Myinstants (Memes & Virais)',
+      'desc': 'Milhares de botões sonoros virais, memes e sons populares na Twitch.',
+      'host': 'https://myinstants.com',
+      'path': '/'
+    },
+    {
+      'cat': 'Soundboards Online & Sons de Memes',
+      'name': 'Lots of Sounds (Licença CC0)',
+      'desc': 'Aplausos, buzinas, rufos de tambores e campainhas em domínio público.',
+      'host': 'lotsofsounds.com',
+      'path': '/'
+    },
+    {
+      'cat': 'Soundboards Online & Sons de Memes',
+      'name': 'Online Soundboard',
+      'desc': 'Milhares de sons da comunidade diretamente no browser sem conta.',
+      'host': 'https://onlinesoundboard.com',
+      'path': '/'
+    },
+    {
+      'cat': 'Soundboards Online & Sons de Memes',
+      'name': 'TunePocket Soundboard',
+      'desc': 'Mesa de som gratuita dedicada a streaming, podcasts e jogos.',
+      'host': 'https://tunepocket.com',
+      'path': '/free-online-soundboard/'
+    },
+    {
+      'cat': 'Bancos Extensos (+100.000 Sons)',
+      'name': 'Zapsplat (+160.000 SFX)',
+      'desc': 'Efeitos sonoros profissionais gratuitos para uso comercial e lives.',
+      'host': 'https://zapsplat.com',
+      'path': '/'
+    },
+    {
+      'cat': 'Bancos Extensos (+100.000 Sons)',
+      'name': "Isaiah Creati's Bot (+117.000 Alertas)",
+      'desc': 'Biblioteca comunitária massiva de alertas sonoros de streamers.',
+      'host': 'isaiahcreati.com',
+      'path': '/'
+    },
+  ];
+
+  static final List<Map<String, String>> _visualLibraries = [
+    {
+      'cat': 'Ícones Gratuitos para Stream Deck (144×144 px)',
+      'name': 'Elgato Marketplace (Secção Gratuita)',
+      'desc': 'Pacotes oficiais gratuitos (Pixel, Dark, Mac Style, Admirer).',
+      'host': 'https://elgato.com',
+      'path': '/'
+    },
+    {
+      'cat': 'Ícones Gratuitos para Stream Deck (144×144 px)',
+      'name': 'Elgato Key Creator (Editor Online)',
+      'desc': 'Desenha teclas personalizadas no navegador sem criar conta.',
+      'host': 'https://elgato.com',
+      'path': '/keycreator'
+    },
+    {
+      'cat': 'Ícones Gratuitos para Stream Deck (144×144 px)',
+      'name': 'Nerd or Die · Stream Deck Icons',
+      'desc': 'Pacotes gratuitos minimalistas e coloridos (Aurora e Clarity Free).',
+      'host': 'nerdordie.com',
+      'path': '/free-resources/'
+    },
+    {
+      'cat': 'Ícones Gratuitos para Stream Deck (144×144 px)',
+      'name': 'Icons8 · Stream Deck Set (+6.000 Ícones)',
+      'desc': 'Ícones PNG e SVG em estilos iOS, Material, Windows e Néon.',
+      'host': 'icons8.com',
+      'path': '/icons'
+    },
+    {
+      'cat': 'Ícones Gratuitos para Stream Deck (144×144 px)',
+      'name': 'IconCity · Pacotes Temáticos',
+      'desc': 'Conjuntos gratuitos criados especificamente para teclas de Stream Deck.',
+      'host': 'iconcity.com',
+      'path': '/'
+    },
+    {
+      'cat': 'Avatares Reativos para Live (PNGTubers)',
+      'name': 'itch.io · Tag PNGTuber',
+      'desc': 'Centenas de personagens e mascotes gratuitos com poses de fala.',
+      'host': 'itch.io',
+      'path': '/game-assets/free/tag-pngtuber'
+    },
+    {
+      'cat': 'Avatares Reativos para Live (PNGTubers)',
+      'name': 'PNGTuber Maker',
+      'desc': 'Cria e personaliza o teu avatar reativo no navegador com créditos grátis.',
+      'host': 'pngtubermaker.com',
+      'path': '/'
+    },
+    {
+      'cat': 'Avatares Reativos para Live (PNGTubers)',
+      'name': 'FugiTech Reactive Images',
+      'desc': 'Anima qualquer imagem ou avatar quando falas no canal de voz Discord.',
+      'host': 'reactive.fugi.tech',
+      'path': '/'
+    },
+    {
+      'cat': 'Avatares Reativos para Live (PNGTubers)',
+      'name': 'veadotube mini',
+      'desc': 'Programa leve e gratuito (Windows/macOS/Linux) para avatar reativo.',
+      'host': 'olmewe.itch.io',
+      'path': '/veadotube-mini'
+    },
+    {
+      'cat': 'Molduras de Webcam & Pacotes de Stream',
+      'name': 'Nerd or Die · Webcam & Stream Overlays',
+      'desc': 'Mais de 50 templates e molduras gratuitas (Clean Cut, Arc, Simple).',
+      'host': 'nerdordie.com',
+      'path': '/free-resources/'
+    },
+    {
+      'cat': 'Molduras de Webcam & Pacotes de Stream',
+      'name': 'OWN3D · Free Webcam Overlays (1080p)',
+      'desc': 'Molduras gratuitas transparentes em alta resolução.',
+      'host': 'www.own3d.tv',
+      'path': '/en/shop/free-overlays/'
+    },
+    {
+      'cat': 'Molduras de Webcam & Pacotes de Stream',
+      'name': 'StreamSpell · Free Webcam Borders',
+      'desc': 'Molduras animadas e estáticas temáticas de jogos, néon e fantasia.',
+      'host': 'https://streamspell.com',
+      'path': '/'
+    },
+    {
+      'cat': 'Molduras de Webcam & Pacotes de Stream',
+      'name': 'Visuals by Impulse · Free Stream Designs',
+      'desc': 'Molduras minimalistas e animadas (pacotes Carbon e Ascend).',
+      'host': 'visualsbyimpulse.com',
+      'path': '/'
+    },
+    {
+      'cat': 'Molduras de Webcam & Pacotes de Stream',
+      'name': 'Hexeum (~100 Pacotes Gratuitos)',
+      'desc': 'Coleção extensa de pacotes completos e animados para OBS/Streamlabs.',
+      'host': 'hexeum.net',
+      'path': '/free-twitch-overlays/'
+    },
+    {
+      'cat': 'Ecrãs de Cena & Editores Online',
+      'name': 'Gael LEVEL · Freebies (Starting Soon / BRB)',
+      'desc': 'Cenas animadas gratuitas, stingers e fundos Synthwave/Pixel Art.',
+      'host': 'ko-fi.com',
+      'path': '/gaellevel'
+    },
+    {
+      'cat': 'Ecrãs de Cena & Editores Online',
+      'name': 'Canva · Twitch & Stream Screens',
+      'desc': 'Centenas de modelos gratuitos editáveis para Starting Soon, BRB e Offline.',
+      'host': 'https://canva.com',
+      'path': '/'
+    },
+    {
+      'cat': 'Ecrãs de Cena & Editores Online',
+      'name': 'Placeit · Stream Screens & Geradores',
+      'desc': 'Fundos animados, temporizadores e caixas de chat personalizáveis.',
+      'host': 'placeit.net',
+      'path': '/'
+    },
+    {
+      'cat': 'Ecrãs de Cena & Editores Online',
+      'name': 'Pixabay (+2.000 Texturas & Sobreposições CC0)',
+      'desc': 'Partículas, glitches, molduras e fundos isentos de direitos de autor.',
+      'host': 'pixabay.com',
+      'path': '/'
+    },
+  ];
   @override
   void initState() {
     super.initState();
@@ -280,12 +539,14 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
 
   Future<void> _runSearch(String query) async {
     setState(() => _loading = true);
-    if (widget.initialType == 'icon') {
-      final list = await DeckMediaHub.searchRealIcons(query.isEmpty ? 'gift' : query);
-      if (mounted) setState(() { _results = list; _loading = false; });
-    } else if (widget.initialType == 'sound') {
+    if (widget.initialType == 'sound') {
       if (query.trim().isEmpty) {
-        if (mounted) setState(() { _results = _featuredStudioSounds; _loading = false; });
+        if (mounted) {
+          setState(() {
+            _results = _featuredStudioSounds;
+            _loading = false;
+          });
+        }
       } else {
         final list = await DeckMediaHub.searchRealSounds(query);
         if (mounted) {
@@ -296,78 +557,175 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
         }
       }
     } else {
-      final list = await DeckMediaHub.searchRealIcons(query.isEmpty ? 'neon' : query);
-      if (mounted) setState(() { _results = list; _loading = false; });
+      final defaultQ = widget.initialType == 'overlay' ? 'frame' : 'gift';
+      final list = await DeckMediaHub.searchRealIcons(
+          query.trim().isEmpty ? defaultQ : query);
+      if (mounted) {
+        setState(() {
+          _results = list;
+          _loading = false;
+        });
+      }
     }
   }
 
+  Future<void> _pickLocalFile() async {
+    final isSound = widget.initialType == 'sound';
+    final res = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: isSound
+          ? ['mp3', 'wav', 'ogg', 'm4a']
+          : ['png', 'jpg', 'jpeg', 'gif', 'webp'],
+    );
+    final path = res?.files.single.path;
+    final name = res?.files.single.name ?? 'Ficheiro Local';
+    if (path != null && path.isNotEmpty) {
+      final saved = await DeckMediaHub.recordAndOptionallyDownload(
+        title: name,
+        type: widget.initialType,
+        remoteUrl: path,
+        existingLocalPath: path,
+        downloadOffline: false,
+      );
+      if (mounted) Navigator.pop(context, saved);
+    }
+  }
+
+  Future<void> _openLibraryUrl(String rawHost, String path) async {
+    final cleanHost = rawHost.replaceFirst('https://', '').replaceFirst('http://', '');
+    final uri = Uri.https(cleanHost, path);
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
   @override
   Widget build(BuildContext context) {
     final isSound = widget.initialType == 'sound';
+    final libs = isSound ? _soundLibraries : _visualLibraries;
+
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 14, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+        padding: EdgeInsets.fromLTRB(
+            16, 14, 16, MediaQuery.of(context).viewInsets.bottom + 16),
         child: SizedBox(
-          height: 460,
+          height: 510,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    isSound ? '🔊 Biblioteca Real de Sons & Memes' : '🎨 Biblioteca Real de Logos & Ícones 4K',
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8)),
+                  Expanded(
+                    child: Text(
+                      isSound
+                          ? 'Central de Sons, Alertas & Soundboards'
+                          : 'Central de Ícones, PNGTubers, Molduras & Overlays',
+                      style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF38BDF8)),
+                    ),
                   ),
-                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white70)),
+                  OutlinedButton.icon(
+                    onPressed: _pickLocalFile,
+                    icon: const Icon(Icons.upload_file_rounded, size: 15),
+                    label: Text(
+                      isSound ? 'Importar Áudio' : 'Importar Imagem/GIF',
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, color: Colors.white70)),
                 ],
               ),
-              Row(
-                children: [
-                  ChoiceChip(
-                    label: const Text('🌐 Pesquisar Online', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                    selected: _activeTab == 'search',
-                    selectedColor: const Color(0xFF1E78FF),
-                    onSelected: (_) => setState(() => _activeTab = 'search'),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text('🕘 Histórico & Cache ($_cacheSize)', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                    selected: _activeTab == 'history',
-                    selectedColor: const Color(0xFF1E78FF),
-                    onSelected: (_) {
-                      setState(() => _activeTab = 'history');
-                      _refreshHistoryAndCache();
-                    },
-                  ),
-                ],
+              const SizedBox(height: 6),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Pesquisar Online',
+                          style: TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      selected: _activeTab == 'search',
+                      selectedColor: const Color(0xFF1E78FF),
+                      onSelected: (_) => setState(() => _activeTab = 'search'),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: Text(
+                          'Bibliotecas Gratuitas (${libs.length})',
+                          style: const TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      selected: _activeTab == 'libraries',
+                      selectedColor: const Color(0xFF1E78FF),
+                      onSelected: (_) =>
+                          setState(() => _activeTab = 'libraries'),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: Text('Histórico ($_cacheSize)',
+                          style: const TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      selected: _activeTab == 'history',
+                      selectedColor: const Color(0xFF1E78FF),
+                      onSelected: (_) {
+                        setState(() => _activeTab = 'history');
+                        _refreshHistoryAndCache();
+                      },
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 10),
               if (_activeTab == 'search') ...[
                 TextField(
                   controller: _searchCtrl,
                   decoration: InputDecoration(
-                    hintText: isSound ? 'Pesquisar sons (ex: applause, airhorn, drum, laser)...' : 'Pesquisar logos (ex: steam, tiktok, obs, twitch, mic)...',
+                    hintText: isSound
+                        ? 'Pesquisar sons (ex: applause, airhorn, drum, laser)...'
+                        : 'Pesquisar ícones/molduras (ex: steam, tiktok, obs, frame, crown)...',
                     isDense: true,
                     suffixIcon: IconButton(
-                      icon: const Icon(Icons.search_rounded, color: Color(0xFF38BDF8)),
+                      icon: const Icon(Icons.search_rounded,
+                          color: Color(0xFF38BDF8)),
                       onPressed: () => _runSearch(_searchCtrl.text),
                     ),
                   ),
                   onSubmitted: _runSearch,
                 ),
-                                const SizedBox(height: 8),
+                const SizedBox(height: 8),
                 SizedBox(
                   height: 30,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     children: (isSound
-                            ? ['applause', 'airhorn', 'laugh', 'drum', 'laser', 'explosion', 'bell']
-                            : ['tiktok', 'kofi', 'paypal', 'gift', 'crown', 'fire', 'obs', 'twitch'])
+                            ? [
+                                'applause',
+                                'airhorn',
+                                'laugh',
+                                'drum',
+                                'laser',
+                                'explosion',
+                                'bell'
+                              ]
+                            : [
+                                'tiktok',
+                                'frame',
+                                'crown',
+                                'gift',
+                                'fire',
+                                'obs',
+                                'twitch',
+                                'discord'
+                              ])
                         .map((tag) => Padding(
                               padding: const EdgeInsets.only(right: 6),
                               child: ActionChip(
-                                label: Text(tag.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+                                label: Text(tag.toUpperCase(),
+                                    style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800)),
                                 onPressed: () {
                                   _searchCtrl.text = tag;
                                   _runSearch(tag);
@@ -377,15 +735,16 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
                         .toList(),
                   ),
                 ),
-
                 const SizedBox(height: 10),
                 if (_loading || _downloading)
-                  const Expanded(child: Center(child: CircularProgressIndicator()))
+                  const Expanded(
+                      child: Center(child: CircularProgressIndicator()))
                 else if (isSound)
                   Expanded(
                     child: ListView.separated(
                       itemCount: _results.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1, color: Colors.white12),
+                      separatorBuilder: (_, __) =>
+                          const Divider(height: 1, color: Colors.white12),
                       itemBuilder: (ctx, i) {
                         final item = _results[i];
                         return ListTile(
@@ -393,17 +752,23 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
                           contentPadding: EdgeInsets.zero,
                           leading: IconButton(
                             tooltip: 'Ouvir Som',
-                            icon: const Icon(Icons.play_circle_fill_rounded, color: Colors.greenAccent, size: 28),
+                            icon: const Icon(Icons.play_circle_fill_rounded,
+                                color: Colors.greenAccent, size: 28),
                             onPressed: () async {
                               await _player.stop();
                               await _player.play(UrlSource(item['url']!));
                             },
                           ),
-                          title: Text(item['title']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                          title: Text(item['title']!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w700)),
                           trailing: ElevatedButton(
                             onPressed: () async {
                               setState(() => _downloading = true);
-                              final saved = await DeckMediaHub.recordAndOptionallyDownload(
+                              final saved = await DeckMediaHub
+                                  .recordAndOptionallyDownload(
                                 title: item['title']!,
                                 type: 'sound',
                                 remoteUrl: item['url']!,
@@ -411,7 +776,8 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
                               );
                               if (mounted) Navigator.pop(context, saved);
                             },
-                            child: const Text('Baixar & Usar', style: TextStyle(fontSize: 11)),
+                            child: const Text('Baixar & Usar',
+                                style: TextStyle(fontSize: 11)),
                           ),
                         );
                       },
@@ -421,15 +787,20 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
                   Expanded(
                     child: GridView.builder(
                       itemCount: _results.length,
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, crossAxisSpacing: 8, mainAxisSpacing: 8),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 4,
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8),
                       itemBuilder: (ctx, i) {
                         final item = _results[i];
                         return InkWell(
                           onTap: () async {
                             setState(() => _downloading = true);
-                            final saved = await DeckMediaHub.recordAndOptionallyDownload(
+                            final saved =
+                                await DeckMediaHub.recordAndOptionallyDownload(
                               title: item['title']!,
-                              type: 'icon',
+                              type: widget.initialType,
                               remoteUrl: item['url']!,
                               downloadOffline: true,
                             );
@@ -445,9 +816,17 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Expanded(child: Image.network(item['url']!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.image))),
+                                Expanded(
+                                    child: Image.network(item['url']!,
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (_, __, ___) =>
+                                            const Icon(Icons.image))),
                                 const SizedBox(height: 4),
-                                                                Text(item['title']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9.5, color: Colors.white70)),
+                                Text(item['title']!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 9.5, color: Colors.white70)),
                               ],
                             ),
                           ),
@@ -455,45 +834,136 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
                       },
                     ),
                   ),
+              ] else if (_activeTab == 'libraries') ...[
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: libs.length,
+                    itemBuilder: (ctx, i) {
+                      final lib = libs[i];
+                      final showHeader =
+                          i == 0 || libs[i - 1]['cat'] != lib['cat'];
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (showHeader)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8, bottom: 6),
+                              child: Text(
+                                (lib['cat'] ?? '').toUpperCase(),
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.0,
+                                  color: Color(0xFF38BDF8),
+                                ),
+                              ),
+                            ),
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 7),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0A1535),
+                              borderRadius: BorderRadius.circular(12),
+                              border:
+                                  Border.all(color: const Color(0xFF182A5A)),
+                            ),
+                            child: ListTile(
+                              dense: true,
+                              leading: Icon(
+                                isSound
+                                    ? Icons.library_music_rounded
+                                    : Icons.collections_bookmark_rounded,
+                                color: const Color(0xFF38BDF8),
+                                size: 20,
+                              ),
+                              title: Text(lib['name'] ?? '',
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900)),
+                              subtitle: Text(lib['desc'] ?? '',
+                                  style: const TextStyle(
+                                      fontSize: 10.5, color: Colors.white60)),
+                              trailing: OutlinedButton.icon(
+                                onPressed: () => _openLibraryUrl(
+                                    lib['host'] ?? '', lib['path'] ?? '/'),
+                                icon: const Icon(Icons.open_in_new_rounded,
+                                    size: 13),
+                                label: const Text('Explorar',
+                                    style: TextStyle(fontSize: 10.5)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
               ] else ...[
                 Expanded(
                   child: _history.isEmpty
-                      ? const Center(child: Text('Nenhum item no histórico ainda.', style: TextStyle(color: Colors.white54, fontSize: 12)))
+                      ? const Center(
+                          child: Text('Nenhum item no histórico ainda.',
+                              style: TextStyle(
+                                  color: Colors.white54, fontSize: 12)))
                       : ListView.separated(
                           itemCount: _history.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1, color: Colors.white12),
+                          separatorBuilder: (_, __) =>
+                              const Divider(height: 1, color: Colors.white12),
                           itemBuilder: (ctx, i) {
                             final h = _history[i];
-                            final bool isDownloaded = h.localPath != null && File(h.localPath!).existsSync();
+                            final bool isDownloaded = h.localPath != null &&
+                                File(h.localPath!).existsSync();
                             return ListTile(
                               dense: true,
                               contentPadding: EdgeInsets.zero,
-                              leading: Icon(isDownloaded ? Icons.offline_pin_rounded : Icons.cloud_outlined, color: isDownloaded ? Colors.greenAccent : Colors.white54),
-                              title: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
-                              subtitle: Text(isDownloaded ? 'Guardado offline no aparelho' : 'Apenas no histórico (0 MB)', style: const TextStyle(fontSize: 10, color: Colors.white54)),
+                              leading: Icon(
+                                  isDownloaded
+                                      ? Icons.offline_pin_rounded
+                                      : Icons.cloud_outlined,
+                                  color: isDownloaded
+                                      ? Colors.greenAccent
+                                      : Colors.white54),
+                              title: Text(h.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12)),
+                              subtitle: Text(
+                                  isDownloaded
+                                      ? 'Guardado offline no aparelho'
+                                      : 'Apenas no histórico (0 MB)',
+                                  style: const TextStyle(
+                                      fontSize: 10, color: Colors.white54)),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   if (isDownloaded)
                                     IconButton(
-                                      tooltip: 'Excluir ficheiro para libertar espaço',
-                                      icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),
+                                      tooltip:
+                                          'Excluir ficheiro para libertar espaço',
+                                      icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          color: Colors.redAccent,
+                                          size: 20),
                                       onPressed: () async {
-                                        await DeckMediaHub.deleteLocalFileKeepHistory(h.id);
+                                        await DeckMediaHub
+                                            .deleteLocalFileKeepHistory(h.id);
                                         _refreshHistoryAndCache();
                                       },
                                     ),
                                   TextButton(
                                     onPressed: () async {
-                                      final restored = await DeckMediaHub.recordAndOptionallyDownload(
+                                      final restored = await DeckMediaHub
+                                          .recordAndOptionallyDownload(
                                         title: h.title,
                                         type: h.type,
                                         remoteUrl: h.remoteUrl,
                                         downloadOffline: true,
                                       );
-                                      if (mounted) Navigator.pop(context, restored);
+                                      if (mounted) {
+                                        Navigator.pop(context, restored);
+                                      }
                                     },
-                                    child: const Text('Usar', style: TextStyle(fontSize: 11)),
+                                    child: const Text('Usar',
+                                        style: TextStyle(fontSize: 11)),
                                   ),
                                 ],
                               ),
@@ -509,4 +979,3 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
     );
   }
 }
-
