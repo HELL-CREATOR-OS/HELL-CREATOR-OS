@@ -1551,7 +1551,7 @@ class _MainShellState extends State<MainShell> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
                         _isAssistCardExpanded
@@ -1562,6 +1562,7 @@ class _MainShellState extends State<MainShell> {
                           fontWeight: FontWeight.w800,
                           color: Color(0xFF38BDF8),
                         ),
+                      ),
                       const SizedBox(width: 4),
                       Icon(
                         _isAssistCardExpanded
@@ -1574,6 +1575,7 @@ class _MainShellState extends State<MainShell> {
                   ),
                 ),
               ),
+
               if (_isAssistCardExpanded) ...[
                 const Divider(height: 12, color: Colors.white12),
                 ...moduleLabels.map((m) {
