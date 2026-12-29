@@ -179,6 +179,14 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
     ],
   };
 
+  final Map<String, bool> _platformGiftsEnabled = <String, bool>{
+    'TikTok': true,
+    'Twitch': true,
+    'YouTube': true,
+    'Kick': true,
+  };
+
+  String _activeGiftFilterTab = 'TikTok';
   String _selectedCatalogPlatform = 'TikTok';
   String _giftSearchQuery = '';
   bool _singleGlobalSoundMode = false;
@@ -224,13 +232,48 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
       'soundLabel': 'Fanfarra HELL',
       'msg': 'Bem-vindo aos subscritores {user}!',
     },
+    {
+      'platform': 'YouTube',
+      'iconUrl': '',
+      'name': 'Super Chat Azul / Verde',
+      'coins': 2,
+      'unit': 'EUR',
+      'enabled': true,
+      'sound': 'sounds/tap_glass.wav',
+      'soundLabel': 'Cristal HD',
+      'msg': 'Obrigado pelo Super Chat {user}!',
+    },
+    {
+      'platform': 'Kick',
+      'iconUrl': '',
+      'name': 'Subscrição Kick',
+      'coins': 1,
+      'unit': 'Sub',
+      'enabled': true,
+      'sound': 'sounds/tap_cyber.wav',
+      'soundLabel': 'Sinal Cyber',
+      'msg': 'Obrigado pela subscrição na Kick {user}!',
+    },
   ];
 
   bool _goalEnabled = true;
-  String _goalType = 'Moedas / Bits';
+  String _goalType = 'Seguidores';
   String _goalTitle = 'Meta da Live';
-  int _goalTarget = 1000;
+  String _goalVisualStyle = 'Barra Horizontal Neon';
+  String _goalIconUrl = '';
+  String _goalSound = 'sounds/hell_startup.wav';
+  String _goalSoundLabel = 'Fanfarra HELL';
+  int _goalTarget = 100;
   int _goalCurrent = 0;
+
+  static const List<String> _goalVisualStyles = <String>[
+    'Barra Horizontal Neon',
+    'Círculo Radial Progresso',
+    'Barra Vertical Lateral',
+    'Termómetro Gamer',
+    'Cápsula Minimalista',
+    'Barra Épica Dourada',
+  ];
 
   final List<Map<String, dynamic>> _eventAlerts = [
     {
@@ -238,6 +281,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
       'icon': Icons.person_add_alt_1_rounded,
       'title': 'Novo Seguidor (TikTok / Twitch / Kick)',
       'enabled': true,
+      'iconUrl': '',
       'sound': 'sounds/tap_glass.wav',
       'soundLabel': 'Cristal HD',
       'msg': 'Obrigado por seguires {user}!'
@@ -247,6 +291,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
       'icon': Icons.favorite_rounded,
       'title': 'Gostos / Likes em Massa (TikTok)',
       'enabled': true,
+      'iconUrl': '',
       'sound': 'sounds/tap_pulse.wav',
       'soundLabel': 'Pulso Studio',
       'msg': 'Obrigado pelos gostos {user}!'
@@ -256,6 +301,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
       'icon': Icons.share_rounded,
       'title': 'Partilha da Live',
       'enabled': true,
+      'iconUrl': '',
       'sound': 'sounds/tap_cyber.wav',
       'soundLabel': 'Sinal Cyber',
       'msg': 'Valeu pela partilha {user}!'
@@ -265,11 +311,20 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
       'icon': Icons.star_rounded,
       'title': 'Subscritor / Membro Oficial',
       'enabled': true,
+      'iconUrl': '',
       'sound': 'sounds/hell_startup.wav',
       'soundLabel': 'Fanfarra HELL',
       'msg': 'Novo membro na família: {user}!'
     },
   ];
+
+  String _donationCurrency = 'EUR';
+  double _donationTestAmount = 0.20;
+  String _donationSound = 'sounds/hell_startup.wav';
+  String _donationSoundLabel = 'Fanfarra HELL';
+  final TextEditingController _donationMsgCtrl = TextEditingController(
+    text: 'Muito obrigado {user} pela doação de {valor}!',
+  );
 
   final List<Map<String, dynamic>> _supportMethods = [
     {
@@ -327,11 +382,45 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
   @override
   void dispose() {
     _defaultGiftMsgCtrl.dispose();
+    _donationMsgCtrl.dispose();
     for (final m in _supportMethods) {
       (m['labelCtrl'] as TextEditingController).dispose();
       (m['valueCtrl'] as TextEditingController).dispose();
     }
     super.dispose();
+  }
+
+  String _formatSpokenCurrency(double amount, String currency) {
+    final int whole = amount.floor();
+    final int cents = ((amount - whole) * 100).round();
+    String unitSingular = 'euro';
+    String unitPlural = 'euros';
+    String subSingular = 'cêntimo';
+    String subPlural = 'cêntimos';
+
+    if (currency == 'BRL') {
+      unitSingular = 'real';
+      unitPlural = 'reais';
+      subSingular = 'centavo';
+      subPlural = 'centavos';
+    } else if (currency == 'USD') {
+      unitSingular = 'dólar';
+      unitPlural = 'dólares';
+      subSingular = 'cêntimo';
+      subPlural = 'cêntimos';
+    } else if (currency == 'GBP') {
+      unitSingular = 'libra';
+      unitPlural = 'libras';
+      subSingular = 'pence';
+      subPlural = 'pence';
+    }
+
+    if (whole == 0 && cents > 0) {
+      return '$cents ${cents == 1 ? subSingular : subPlural} de $unitSingular';
+    }
+    final mainPart = '$whole ${whole == 1 ? unitSingular : unitPlural}';
+    if (cents == 0) return mainPart;
+    return '$mainPart e $cents ${cents == 1 ? subSingular : subPlural}';
   }
 
   Future<void> _playSoundSource(String source) async {
@@ -366,8 +455,10 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
       ),
     );
   }
-
   void _openOfficialGiftPicker() {
+    _selectedCatalogPlatform = _activeGiftFilterTab == 'Todas'
+        ? 'TikTok'
+        : _activeGiftFilterTab;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -407,9 +498,9 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                       TextButton(
                           onPressed: () => Navigator.pop(ctx),
                           child: const Text('Cancelar')),
-                      const Text(
-                        'Escolher Presente / Evento Oficial',
-                        style: TextStyle(
+                      Text(
+                        'Presentes $_selectedCatalogPlatform',
+                        style: const TextStyle(
                             fontWeight: FontWeight.w900, fontSize: 14.5),
                       ),
                       const SizedBox(width: 60),
@@ -483,6 +574,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                               'soundLabel': 'Cristal HD',
                               'msg': 'Obrigado {user} por ${it['name']}!',
                             });
+                            _activeGiftFilterTab = _selectedCatalogPlatform;
                           });
                           Navigator.pop(ctx);
                         },
@@ -497,7 +589,9 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
       ),
     );
   }
+
   void _openGoalEditorModal() {
+    final titleCtrl = TextEditingController(text: _goalTitle);
     final targetCtrl = TextEditingController(text: _goalTarget.toString());
     showModalBottomSheet(
       context: context,
@@ -510,106 +604,185 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
         builder: (ctx, setModalState) => Padding(
           padding: EdgeInsets.fromLTRB(
               16, 14, 16, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Voltar')),
-                  const Text('Configurar Meta da Live',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-                  TextButton(
-                    onPressed: () {
-                      final parsed = int.tryParse(targetCtrl.text.trim()) ?? 1000;
-                      setState(() {
-                        _goalTarget = parsed > 0 ? parsed : 1000;
-                        LocalObsServer.latestGoal = {
-                          'title': '$_goalTitle ($_goalType)',
-                          'current': _goalCurrent,
-                          'target': _goalTarget,
-                        };
-                      });
-                      Navigator.pop(ctx);
-                    },
-                    child: const Text('Guardar',
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Voltar')),
+                    const Text('Personalizar Meta da Live',
                         style: TextStyle(
-                            color: Color(0xFF38BDF8),
-                            fontWeight: FontWeight.w900)),
+                            fontWeight: FontWeight.w900, fontSize: 15)),
+                    TextButton(
+                      onPressed: () {
+                        final parsed =
+                            int.tryParse(targetCtrl.text.trim()) ?? 100;
+                        setState(() {
+                          if (titleCtrl.text.trim().isNotEmpty) {
+                            _goalTitle = titleCtrl.text.trim();
+                          }
+                          _goalTarget = parsed > 0 ? parsed : 100;
+                          LocalObsServer.latestGoal = {
+                            'title': '$_goalTitle ($_goalType)',
+                            'style': _goalVisualStyle,
+                            'current': _goalCurrent,
+                            'target': _goalTarget,
+                          };
+                        });
+                        Navigator.pop(ctx);
+                      },
+                      child: const Text('Guardar',
+                          style: TextStyle(
+                              color: Color(0xFF38BDF8),
+                              fontWeight: FontWeight.w900)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Título da Meta (escreve o que quiseres)',
+                    border: OutlineInputBorder(),
+                    isDense: true,
                   ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text('O que esta meta deve contar?',
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.white70,
-                      fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  'Moedas / Bits',
-                  'Seguidores',
-                  'Subscritores / Membros',
-                  'Presente Específico'
-                ].map((t) {
-                  return ChoiceChip(
-                    label: Text(t,
-                        style: const TextStyle(
-                            fontSize: 11.5, fontWeight: FontWeight.w800)),
-                    selected: _goalType == t,
-                    selectedColor: const Color(0xFF0284C7),
-                    onSelected: (_) => setModalState(() => _goalType = t),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: targetCtrl,
-                keyboardType: TextInputType.number,
-                style:
-                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-                decoration: const InputDecoration(
-                    labelText: 'Objetivo Numérico',
-                    border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                children: [100, 500, 1000, 5000, 10000].map((preset) {
-                  return ActionChip(
-                    label: Text('$preset'),
-                    onPressed: () {
-                      targetCtrl.text = preset.toString();
-                      setModalState(() {});
-                    },
-                  );
-                }).toList(),
-              ),
-            ],
+                ),
+                const SizedBox(height: 12),
+                const Text('Estilo Visual da Barra (Tipo Tikfinity):',
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white70,
+                        fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _goalVisualStyles.map((st) {
+                    return ChoiceChip(
+                      label: Text(st,
+                          style: const TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w800)),
+                      selected: _goalVisualStyle == st,
+                      selectedColor: const Color(0xFF1E78FF),
+                      onSelected: (_) =>
+                          setModalState(() => _goalVisualStyle = st),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                const Text('O que esta meta deve contar?',
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white70,
+                        fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    'Seguidores',
+                    'Gostos / Likes',
+                    'Partilhas',
+                    'Moedas / Bits',
+                    'Subscritores / Membros',
+                    'Meta Personalizada'
+                  ].map((t) {
+                    return ChoiceChip(
+                      label: Text(t,
+                          style: const TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w800)),
+                      selected: _goalType == t,
+                      selectedColor: const Color(0xFF0284C7),
+                      onSelected: (_) => setModalState(() => _goalType = t),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: targetCtrl,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w900),
+                  decoration: const InputDecoration(
+                      labelText: 'Valor Objetivo (ex: 100, 1000, 10000)',
+                      border: OutlineInputBorder(),
+                      isDense: true),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.image_search_rounded, size: 15),
+                        label: const Text('Imagem / GIF Online',
+                            style: TextStyle(fontSize: 11)),
+                        onPressed: () async {
+                          final picked =
+                              await DeckMediaHub.openMediaPickerSheet(context,
+                                  initialType: 'icon');
+                          if (picked != null && mounted) {
+                            setModalState(() => _goalIconUrl =
+                                picked.localPath ?? picked.remoteUrl);
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.music_note_rounded, size: 15),
+                        label: Text('Som: $_goalSoundLabel',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11)),
+                        onPressed: () async {
+                          final picked =
+                              await DeckMediaHub.openMediaPickerSheet(context,
+                                  initialType: 'sound',
+                                  previewPlayer: widget.sfxPlayer);
+                          if (picked != null && mounted) {
+                            setModalState(() {
+                              _goalSound =
+                                  picked.localPath ?? picked.remoteUrl;
+                              _goalSoundLabel = picked.title;
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-
   Widget _buildGiftsTab() {
+    final alertsUrl =
+        'http://${LocalObsServer.localIp}:${LocalObsServer.port}/overlay/alerts';
+    final filteredGifts = _configuredGifts
+        .where((g) =>
+            _activeGiftFilterTab == 'Todas' ||
+            (g['platform'] ?? '') == _activeGiftFilterTab)
+        .toList();
+
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
         _StudioActionCard(
-          title: 'ALERTAS DE PRESENTES · CONTROLO MESTRE',
+          title: 'PRESENTES POR PLATAFORMA · ATIVAÇÃO REAL',
           icon: Icons.card_giftcard_rounded,
           accent: const Color(0xFFF43F5E),
           badge: widget.allGiftsEnabled ? 'ATIVO' : 'DESLIGADO',
           onTestPressed: () => _triggerPreview(
-            title: 'Presente Oficial (Rosa · 1 moeda)',
+            title: 'Presente Real ($_activeGiftFilterTab)',
             sound: _defaultGiftSound,
             voice: _defaultGiftsVoice
                 ? _defaultGiftMsgCtrl.text
@@ -618,33 +791,75 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                 : '',
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                activeColor: const Color(0xFFF43F5E),
-                title: const Text('Ativar Alertas de Presentes na Live',
+                activeColor: const Color(0xFF10B981),
+                title: const Text('Motor Geral de Presentes na Live',
                     style:
                         TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
                 subtitle: const Text(
-                    'Dispara som, overlay e voz para presentes reais recebidos.',
+                    'Ativa ou desativa alertas e animações de presentes reais.',
                     style: TextStyle(fontSize: 11, color: Colors.white60)),
                 value: widget.allGiftsEnabled,
                 onChanged: widget.onToggleAllGifts,
               ),
+              const Divider(height: 14, color: Colors.white12),
+              const Text(
+                'ATIVAR PRESENTES POR PLATAFORMA:',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.8,
+                  color: Color(0xFF38BDF8),
+                ),
+              ),
+              const SizedBox(height: 6),
+              ..._platformGiftsEnabled.keys.map((plat) {
+                final isOn = _platformGiftsEnabled[plat] ?? true;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.live_tv_rounded,
+                        size: 16,
+                        color: isOn ? const Color(0xFF10B981) : Colors.white38,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Ativar Presentes $plat',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: isOn ? Colors.white : Colors.white54,
+                          ),
+                        ),
+                      ),
+                      Switch(
+                        value: isOn,
+                        activeColor: const Color(0xFF10B981),
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        onChanged: (v) =>
+                            setState(() => _platformGiftsEnabled[plat] = v),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+              const Divider(height: 14, color: Colors.white12),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 activeColor: const Color(0xFF38BDF8),
-                title: const Text('Usar o mesmo som para todos os presentes',
+                title: const Text('Som único para todos os presentes',
                     style:
                         TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
-                subtitle: const Text(
-                    'Desliga para personalizar som e mensagem em cada presente.',
-                    style: TextStyle(fontSize: 11, color: Colors.white54)),
                 value: _singleGlobalSoundMode,
                 onChanged: (v) => setState(() => _singleGlobalSoundMode = v),
               ),
               if (_singleGlobalSoundMode) ...[
-                const SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
@@ -677,33 +892,63 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 6),
               ],
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeColor: const Color(0xFFA855F7),
-                title: const Text('Repetir em sequências (Gift Streaks)',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
-                value: _repeatOnStreaks,
-                onChanged: (v) => setState(() => _repeatOnStreaks = v),
-              ),
-              const SizedBox(height: 6),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _openOfficialGiftPicker,
-                  icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
-                  label: const Text(
-                      'Adicionar Presente Oficial (TikTok / Twitch / YT / Kick)',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w800, fontSize: 11.5)),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.link_rounded, size: 16),
+                      label: const Text('Copiar URL Overlay Presentes',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 11)),
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: alertsUrl));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                              content: Text(
+                                  'URL Browser Source copiado: $alertsUrl')),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton.icon(
+                    onPressed: _openOfficialGiftPicker,
+                    icon: const Icon(Icons.add_rounded, size: 17),
+                    label: const Text('Nova Regra',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 11.5)),
+                  ),
+                ],
               ),
             ],
           ),
         ),
         const SizedBox(height: 12),
-        ..._configuredGifts.map((g) {
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: ['TikTok', 'Twitch', 'YouTube', 'Kick', 'Todas']
+                .map((tab) {
+              final sel = _activeGiftFilterTab == tab;
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  label: Text(tab,
+                      style: const TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w900)),
+                  selected: sel,
+                  selectedColor: const Color(0xFF1E78FF),
+                  onSelected: (_) =>
+                      setState(() => _activeGiftFilterTab = tab),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        ...filteredGifts.map((g) {
           final enabled = g['enabled'] == true;
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -727,10 +972,10 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                 children: [
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    activeColor: const Color(0xFFA855F7),
+                    activeColor: const Color(0xFF10B981),
                     title: const Text('Ativar regra para este presente',
                         style: TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 12.5)),
+                            fontWeight: FontWeight.w800, fontSize: 12.5)),
                     value: enabled,
                     onChanged: (v) => setState(() => g['enabled'] = v),
                   ),
@@ -752,7 +997,8 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                               await DeckMediaHub.openMediaPickerSheet(context,
                                   initialType: 'icon');
                           if (picked != null && mounted) {
-                            setState(() => g['iconUrl'] = picked.remoteUrl);
+                            setState(() => g['iconUrl'] =
+                                picked.localPath ?? picked.remoteUrl);
                           }
                         },
                         icon: const Icon(Icons.image_search_rounded, size: 15),
@@ -802,39 +1048,63 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
   }
 
   Widget _buildGoalsAndEventsTab() {
+    final goalsUrl =
+        'http://${LocalObsServer.localIp}:${LocalObsServer.port}/overlay/goals';
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
         _StudioActionCard(
-          title: 'METAS DA LIVE · OBS & TIKTOK STUDIO',
+          title: 'METAS DA LIVE · ESTILOS TIPO TIKFINITY',
           icon: Icons.track_changes_rounded,
           accent: const Color(0xFFF59E0B),
           badge: _goalEnabled ? 'ATIVA' : 'OCULTA',
-          onTestPressed: _openGoalEditorModal,
+          onTestPressed: () => _triggerPreview(
+            title: '$_goalTitle ($_goalVisualStyle)',
+            sound: _goalSound,
+            voice: 'Meta atualizada: $_goalTitle! $_goalCurrent de $_goalTarget!',
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                activeColor: const Color(0xFFF59E0B),
-                title: Text('Meta de $_goalType ($_goalCurrent / $_goalTarget)',
+                activeColor: const Color(0xFF10B981),
+                title: Text('$_goalTitle ($_goalCurrent / $_goalTarget)',
                     style: const TextStyle(
                         fontWeight: FontWeight.w900, fontSize: 13)),
-                subtitle: const Text(
-                    'Sincroniza em tempo real com /overlay/goals.',
-                    style: TextStyle(fontSize: 11, color: Colors.white60)),
+                subtitle: Text(
+                    'Tipo: $_goalType · Estilo: $_goalVisualStyle',
+                    style: const TextStyle(fontSize: 11, color: Colors.white60)),
                 value: _goalEnabled,
                 onChanged: (v) => setState(() => _goalEnabled = v),
               ),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _openGoalEditorModal,
-                  icon: const Icon(Icons.edit_rounded, size: 16),
-                  label: const Text('Configurar Tipo & Objetivo da Meta',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w800, fontSize: 12)),
-                ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _openGoalEditorModal,
+                      icon: const Icon(Icons.tune_rounded, size: 16),
+                      label: const Text('Estilo & Valores da Meta',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 11.5)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: goalsUrl));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                            content:
+                                Text('URL Browser Source copiado: $goalsUrl')),
+                      );
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 15),
+                    label: const Text('URL Meta',
+                        style: TextStyle(fontSize: 11.5)),
+                  ),
+                ],
               ),
             ],
           ),
@@ -858,7 +1128,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                 children: [
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    activeColor: const Color(0xFF38BDF8),
+                    activeColor: const Color(0xFF10B981),
                     title: const Text('Ativar alerta para este evento',
                         style: TextStyle(
                             fontWeight: FontWeight.w800, fontSize: 12.5)),
@@ -867,6 +1137,21 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                   ),
                   Row(
                     children: [
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.image_search_rounded, size: 15),
+                        label: const Text('GIF / Ícone',
+                            style: TextStyle(fontSize: 11)),
+                        onPressed: () async {
+                          final picked =
+                              await DeckMediaHub.openMediaPickerSheet(context,
+                                  initialType: 'icon');
+                          if (picked != null && mounted) {
+                            setState(() => ev['iconUrl'] =
+                                picked.localPath ?? picked.remoteUrl);
+                          }
+                        },
+                      ),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.music_note_rounded, size: 15),
@@ -910,33 +1195,139 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
     );
   }
   Widget _buildDonationsTab() {
+    final alertsUrl =
+        'http://${LocalObsServer.localIp}:${LocalObsServer.port}/overlay/alerts';
+    final spokenExample =
+        _formatSpokenCurrency(_donationTestAmount, _donationCurrency);
+
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: const Color(0xFF10B981).withOpacity(0.12),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF10B981).withOpacity(0.45)),
-          ),
-          child: const Row(
+        _StudioActionCard(
+          title: 'ALERTAS DE DONATIONS & KO-FI · LEITURA REAL DE MOEDAS',
+          icon: Icons.volunteer_activism_rounded,
+          accent: const Color(0xFF10B981),
+          badge: '$_donationCurrency ATIVO',
+          onTestPressed: () {
+            final spoken =
+                _formatSpokenCurrency(_donationTestAmount, _donationCurrency);
+            final voiceText = _donationMsgCtrl.text
+                .replaceAll('{user}', 'Martim')
+                .replaceAll('{valor}', spoken);
+            LocalObsServer.pushAlert('Martim', 'Doação ($spoken)', '');
+            _triggerPreview(
+              title: 'Donation ($spoken)',
+              sound: _donationSound,
+              voice: voiceText,
+            );
+          },
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.verified_user_rounded,
-                  color: Color(0xFF10B981), size: 20),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'PRIVACIDADE & CONTROLO TOTAL: Todos os dados ficam guardados apenas no teu aparelho. Cada método começa PRIVADO por defeito — ativa "Público no Overlay" apenas nos links que quiseres exibir na live (recomendado: Ko-fi).',
-                  style: TextStyle(
-                      fontSize: 11, color: Colors.white70, height: 1.35),
+              const Text(
+                'Moeda Principal & Simulação de Leitura Vocal:',
+                style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white70),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  {'code': 'EUR', 'label': 'Euro (€)'},
+                  {'code': 'BRL', 'label': 'Real (R\$)'},
+                  {'code': 'USD', 'label': 'Dólar (\$)'},
+                  {'code': 'GBP', 'label': 'Libra (£)'},
+                ].map((c) {
+                  return ChoiceChip(
+                    label: Text(c['label']!,
+                        style: const TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w800)),
+                    selected: _donationCurrency == c['code'],
+                    selectedColor: const Color(0xFF10B981),
+                    onSelected: (_) =>
+                        setState(() => _donationCurrency = c['code']!),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                children: [0.10, 0.20, 1.00, 5.00, 20.00].map((val) {
+                  return ActionChip(
+                    label: Text(val < 1
+                        ? '0,${(val * 100).round()}'
+                        : '${val.toStringAsFixed(0)}'),
+                    onPressed: () =>
+                        setState(() => _donationTestAmount = val),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Leitura automática: "$spokenExample"',
+                style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF38BDF8)),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _donationMsgCtrl,
+                style: const TextStyle(fontSize: 12),
+                decoration: const InputDecoration(
+                  labelText: 'Mensagem Vocal ({user}, {valor})',
+                  border: OutlineInputBorder(),
+                  isDense: true,
                 ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.music_note_rounded, size: 15),
+                      label: Text('Som: $_donationSoundLabel',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11)),
+                      onPressed: () async {
+                        final picked =
+                            await DeckMediaHub.openMediaPickerSheet(context,
+                                initialType: 'sound',
+                                previewPlayer: widget.sfxPlayer);
+                        if (picked != null && mounted) {
+                          setState(() {
+                            _donationSound =
+                                picked.localPath ?? picked.remoteUrl;
+                            _donationSoundLabel = picked.title;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.copy_rounded, size: 15),
+                    label: const Text('URL Overlay',
+                        style: TextStyle(fontSize: 11)),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: alertsUrl));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                            content:
+                                Text('URL Browser Source copiado: $alertsUrl')),
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),
         ),
+        const SizedBox(height: 12),
         ..._supportMethods.map((m) {
           final isPublic = m['isPublic'] == true;
           final iconUrl = (m['iconUrl'] ?? '').toString();
@@ -949,15 +1340,15 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
               title: m['platform'].toString().toUpperCase(),
               icon: m['fallbackIcon'] as IconData,
               accent: isPublic ? const Color(0xFF10B981) : Colors.blueGrey,
-              badge: isPublic ? 'PÚBLICO NO OVERLAY' : 'PRIVADO (OCULTO)',
+              badge: isPublic ? 'ATIVO NO OVERLAY' : 'DESATIVADO (PRIVADO)',
               onTestPressed: () {
-                final val = valueCtrl.text.trim();
+                final spoken = _formatSpokenCurrency(
+                    _donationTestAmount, _donationCurrency);
                 _triggerPreview(
-                  title: 'Apoio · ${labelCtrl.text}',
-                  sound: 'sounds/hell_startup.wav',
-                  voice: val.isEmpty
-                      ? 'Obrigado pelo apoio ao canal através de ${labelCtrl.text}!'
-                      : 'Obrigado pelo apoio! Link ativo: ${labelCtrl.text}.',
+                  title: '${labelCtrl.text} ($spoken)',
+                  sound: _donationSound,
+                  voice:
+                      'Obrigado pelo apoio de $spoken em ${labelCtrl.text}!',
                 );
               },
               child: Column(
@@ -971,7 +1362,8 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                               await DeckMediaHub.openMediaPickerSheet(context,
                                   initialType: 'icon');
                           if (picked != null && mounted) {
-                            setState(() => m['iconUrl'] = picked.remoteUrl);
+                            setState(() => m['iconUrl'] =
+                                picked.localPath ?? picked.remoteUrl);
                           }
                         },
                         child: Container(
@@ -981,7 +1373,8 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                             color: const Color(0xFF090B10),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                                color: const Color(0xFF38BDF8).withOpacity(0.45)),
+                                color:
+                                    const Color(0xFF38BDF8).withOpacity(0.45)),
                           ),
                           child: iconUrl.isNotEmpty
                               ? Padding(
@@ -1022,8 +1415,8 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                     activeColor: const Color(0xFF10B981),
                     title: Text(
                       isPublic
-                          ? 'Visível no Overlay da Live (Público)'
-                          : 'Manter Privado (Oculto da Live)',
+                          ? 'Ativo & Visível no Overlay da Live'
+                          : 'Desativado (Privado / Oculto)',
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
@@ -1065,7 +1458,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
               tabs: [
                 Tab(text: 'Presentes & Sons'),
                 Tab(text: 'Metas & Eventos'),
-                Tab(text: 'Apoios & Ko-fi'),
+                Tab(text: 'Donations & Ko-fi'),
               ],
             ),
           ),
