@@ -161,27 +161,63 @@ class DeckMediaHub {
     }
   }
 
+   static String _ico(String prefix, String name) =>
+      Uri.https('api.iconify.design', '/$prefix/$name.png', {'height': '128'})
+          .toString();
+
+  static final List<Map<String, String>> featuredStudioVisuals = [
+    {'title': 'Troféu Ouro', 'url': _ico('twemoji', 'trophy')},
+    {'title': 'Coroa VIP', 'url': _ico('twemoji', 'crown')},
+    {'title': 'Fogo Streak', 'url': _ico('twemoji', 'fire')},
+    {'title': 'Coração Brilhante', 'url': _ico('twemoji', 'sparkling-heart')},
+    {'title': 'Foguetão Live', 'url': _ico('twemoji', 'rocket')},
+    {'title': 'Diamante Top', 'url': _ico('twemoji', 'gem-stone')},
+    {'title': 'Comando Gaming', 'url': _ico('twemoji', 'video-game')},
+    {'title': 'Microfone Estúdio', 'url': _ico('twemoji', 'studio-microphone')},
+    {'title': 'Auscultadores', 'url': _ico('twemoji', 'headphone')},
+    {'title': 'Raio Energia', 'url': _ico('twemoji', 'high-voltage')},
+    {'title': 'Estrela Dourada', 'url': _ico('twemoji', 'star')},
+    {'title': 'Presente Surpresa', 'url': _ico('twemoji', 'wrapped-gift')},
+    {'title': 'Megafone Alerta', 'url': _ico('twemoji', 'loudspeaker')},
+    {'title': 'Câmara Live', 'url': _ico('twemoji', 'movie-camera')},
+    {'title': 'Alvo Meta', 'url': _ico('twemoji', 'direct-hit')},
+    {'title': 'Medalha 1.º Lugar', 'url': _ico('twemoji', '1st-place-medal')},
+    {'title': 'Festa Confetti', 'url': _ico('twemoji', 'party-popper')},
+    {'title': 'Caveira Hardcore', 'url': _ico('twemoji', 'skull')},
+    {'title': 'Robot IA', 'url': _ico('twemoji', 'robot')},
+    {'title': 'Fantasma Terror', 'url': _ico('twemoji', 'ghost')},
+    {'title': 'Dinheiro / Apoio', 'url': _ico('twemoji', 'money-bag')},
+    {'title': 'Sino Notificação', 'url': _ico('twemoji', 'bell')},
+    {'title': 'Aplausos', 'url': _ico('twemoji', 'clapping-hands')},
+    {'title': 'Escudo Mod', 'url': _ico('twemoji', 'shield')},
+  ];
+
   static Future<List<Map<String, String>>> searchRealIcons(String query) async {
-    final q = query.trim().isEmpty ? 'gaming' : query.trim();
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty || q == 'gift' || q == 'frame') {
+      return featuredStudioVisuals;
+    }
+    final localMatches = featuredStudioVisuals
+        .where((e) => e['title']!.toLowerCase().contains(q))
+        .toList();
     try {
-      final uri =
-          Uri.https('api.iconify.design', '/search', {'query': q, 'limit': '48'});
-      final res = await http.get(uri).timeout(const Duration(seconds: 8));
+      final uri = Uri.https('api.iconify.design', '/search',
+          {'query': q, 'prefix': 'twemoji,fluent-emoji,noto', 'limit': '36'});
+      final res = await http.get(uri).timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final icons = (data['icons'] as List?) ?? [];
-        return icons.map((iconId) {
+        final remote = icons.map((iconId) {
           final idStr = iconId.toString();
           final parts = idStr.split(':');
           final prefix = parts.first;
           final name = parts.length > 1 ? parts[1] : idStr;
-          final pngUrl = Uri.https('api.iconify.design', '/$prefix/$name.png',
-              {'height': '128', 'color': '#ffffff'}).toString();
-          return {'title': name, 'url': pngUrl};
+          return {'title': name.replaceAll('-', ' '), 'url': _ico(prefix, name)};
         }).toList();
+        if (remote.isNotEmpty) return [...localMatches, ...remote];
       }
     } catch (_) {}
-    return [];
+    return localMatches.isNotEmpty ? localMatches : featuredStudioVisuals;
   }
 
   static Future<List<Map<String, String>>> searchRealSounds(
@@ -816,11 +852,38 @@ class _DeckMediaPickerModalState extends State<_DeckMediaPickerModal> {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Expanded(
-                                    child: Image.network(item['url']!,
-                                        fit: BoxFit.contain,
-                                        errorBuilder: (_, __, ___) =>
-                                            const Icon(Icons.image))),
+                                                               Expanded(
+                                  child: Image.network(
+                                    item['url']!,
+                                    fit: BoxFit.contain,
+                                    loadingBuilder: (ctx, child, progress) {
+                                      if (progress == null) return child;
+                                      return const Center(
+                                        child: SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Color(0xFF38BDF8),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    errorBuilder: (_, __, ___) => Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: const BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: Color(0xFF102559),
+                                      ),
+                                      child: const Icon(
+                                        Icons.auto_awesome_rounded,
+                                        color: Color(0xFF38BDF8),
+                                        size: 24,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+
                                 const SizedBox(height: 4),
                                 Text(item['title']!,
                                     maxLines: 1,
