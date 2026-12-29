@@ -299,17 +299,19 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
   late AnimationController _animCtrl;
   final FlutterTts _tts = FlutterTts();
 
-  bool _isVerticalStage = true;
+   bool _isVerticalStage = true;
+  bool _isFullScreenStage = false;
   bool _monochromeMode = false;
   String? _selectedWidgetKey;
+  double _pinchBaseScale = 1.0;
 
   final Map<String, Offset> _widgetPositions = <String, Offset>{
     'webcam_frame': const Offset(0.55, 0.22),
     'top_gift': const Offset(0.05, 0.06),
+    'multi_goal': const Offset(0.05, 0.22),
     'top_streak': const Offset(0.52, 0.06),
-    'gift_counter': const Offset(0.05, 0.23),
-    'live_poll': const Offset(0.05, 0.40),
-    'multi_goal': const Offset(0.05, 0.62),
+    'gift_counter': const Offset(0.05, 0.40),
+    'live_poll': const Offset(0.05, 0.56),
     'gift_jar': const Offset(0.68, 0.58),
     'sponsor_rotator': const Offset(0.05, 0.82),
   };
@@ -317,10 +319,10 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
   final Map<String, double> _widgetScales = <String, double>{
     'webcam_frame': 1.0,
     'top_gift': 1.0,
+    'multi_goal': 1.0,
     'top_streak': 1.0,
     'gift_counter': 1.0,
     'live_poll': 1.0,
-    'multi_goal': 1.0,
     'gift_jar': 1.0,
     'sponsor_rotator': 1.0,
   };
@@ -330,10 +332,10 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
   final Map<String, String> _widgetSkins = <String, String>{
     'webcam_frame': 'cyber_neon',
     'top_gift': 'gold_champ',
+    'multi_goal': 'metallic_3d',
     'top_streak': 'tiktok_pulse',
     'gift_counter': 'metallic_3d',
     'live_poll': 'esports_carbon',
-    'multi_goal': 'metallic_3d',
     'gift_jar': 'arctic_ice',
     'sponsor_rotator': 'cyber_neon',
   };
@@ -344,12 +346,12 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
   final Map<String, bool> _enabledOverlays = <String, bool>{
     'webcam_frame': true,
     'top_gift': true,
-    'top_streak': true,
-    'gift_counter': true,
-    'live_poll': true,
     'multi_goal': true,
-    'gift_jar': true,
-    'sponsor_rotator': true,
+    'top_streak': false,
+    'gift_counter': false,
+    'live_poll': false,
+    'gift_jar': false,
+    'sponsor_rotator': false,
     'tts_chat': true,
   };
 
@@ -1009,88 +1011,85 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                     ),
                     child: Column(
                       children: [
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              SegmentedButton<bool>(
-                                segments: const [
-                                  ButtonSegment<bool>(
-                                    value: true,
-                                    icon: Icon(Icons.smartphone_rounded,
-                                        size: 14),
-                                    label: Text('Smartphone 9:16',
-                                        style: TextStyle(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w800)),
-                                  ),
-                                  ButtonSegment<bool>(
-                                    value: false,
-                                    icon: Icon(Icons.desktop_windows_rounded,
-                                        size: 14),
-                                    label: Text('Monitor PC 16:9',
-                                        style: TextStyle(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w800)),
-                                  ),
-                                ],
-                                selected: {_isVerticalStage},
-                                onSelectionChanged: (s) =>
-                                    setState(() => _isVerticalStage = s.first),
-                              ),
-                              const SizedBox(width: 8),
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF1E78FF),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 6),
+                                               Row(
+                          children: [
+                            SegmentedButton<bool>(
+                              showSelectedIcon: false,
+                              segments: const [
+                                ButtonSegment<bool>(
+                                  value: true,
+                                  icon: Icon(Icons.stay_current_portrait_rounded,
+                                      size: 15),
+                                  label: Text('Vertical',
+                                      style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800)),
                                 ),
-                                onPressed: () => _openOverlayLibrariesSearch(
-                                    applyToKey: _selectedWidgetKey),
-                                icon: const Icon(Icons.search_rounded, size: 15),
-                                label: const Text('Bibliotecas & Molduras',
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w900)),
-                              ),
-                              const SizedBox(width: 8),
-                              FilterChip(
-                                selected: _monochromeMode,
-                                selectedColor: Colors.white24,
-                                label: Text(
-                                  _monochromeMode ? 'P&B Ativo' : 'Cor HD',
-                                  style: const TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800),
+                                ButtonSegment<bool>(
+                                  value: false,
+                                  icon: Icon(
+                                      Icons.stay_current_landscape_rounded,
+                                      size: 15),
+                                  label: Text('Horizontal',
+                                      style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800)),
                                 ),
-                                onSelected: (v) =>
-                                    setState(() => _monochromeMode = v),
+                              ],
+                              selected: {_isVerticalStage},
+                              onSelectionChanged: (s) =>
+                                  setState(() => _isVerticalStage = s.first),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              tooltip: _isFullScreenStage
+                                  ? 'Sair do Ecrã Completo'
+                                  : 'Ecrã Completo do Palco',
+                              style: IconButton.styleFrom(
+                                backgroundColor: const Color(0xFF1E293B),
                               ),
-                              const SizedBox(width: 8),
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0284C7),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 6),
-                                ),
-                                onPressed: () {
-                                  Clipboard.setData(
-                                      ClipboardData(text: obsAllUrl));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                        content: Text(
-                                            'URL OBS / TikTok Studio copiado: $obsAllUrl')),
-                                  );
-                                },
-                                icon: const Icon(Icons.copy_rounded, size: 14),
-                                label: const Text('Copiar URL Geral',
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800)),
+                              icon: Icon(
+                                _isFullScreenStage
+                                    ? Icons.fullscreen_exit_rounded
+                                    : Icons.fullscreen_rounded,
+                                color: const Color(0xFF38BDF8),
+                                size: 20,
                               ),
-                            ],
-                          ),
+                              onPressed: () => setState(() =>
+                                  _isFullScreenStage = !_isFullScreenStage),
+                            ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              tooltip: 'Bibliotecas & Molduras',
+                              style: IconButton.styleFrom(
+                                backgroundColor: const Color(0xFF1E78FF),
+                              ),
+                              icon: const Icon(Icons.search_rounded,
+                                  color: Colors.white, size: 19),
+                              onPressed: () => _openOverlayLibrariesSearch(
+                                  applyToKey: _selectedWidgetKey),
+                            ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              tooltip: 'Copiar URL Geral (/overlay)',
+                              style: IconButton.styleFrom(
+                                backgroundColor: const Color(0xFF0284C7),
+                              ),
+                              icon: const Icon(Icons.copy_rounded,
+                                  color: Colors.white, size: 18),
+                              onPressed: () {
+                                Clipboard.setData(
+                                    ClipboardData(text: obsAllUrl));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                      content: Text(
+                                          'URL Geral copiado: $obsAllUrl')),
+                                );
+                              },
+                            ),
+                          ],
                         ),
+
                         const SizedBox(height: 8),
                         Expanded(
                           child: Center(
@@ -1112,6 +1111,8 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                     ),
                   ),
                 ),
+                                if (!_isFullScreenStage) ...[
+
                 Container(
                   margin: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
@@ -1261,6 +1262,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                     ],
                   ),
                 ),
+                         ],
               ],
             ),
             if (_activeBannerType != null)
@@ -1621,7 +1623,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     );
   }
 
-  Widget _buildDraggableStageItem({
+    Widget _buildDraggableStageItem({
     required String keyId,
     required String label,
     required double maxW,
@@ -1629,43 +1631,53 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     required Widget child,
   }) {
     final pos = _widgetPositions[keyId] ?? const Offset(0.1, 0.1);
-    final scale = (_widgetScales[keyId] ?? 1.0).clamp(0.6, 1.8);
+    final scale = (_widgetScales[keyId] ?? 1.0).clamp(0.55, 1.9);
     final locked = _widgetLocked[keyId] == true;
     final selected = _selectedWidgetKey == keyId;
 
     return Positioned(
-      left: (pos.dx * maxW).clamp(2.0, (maxW - 60).clamp(2.0, maxW)),
-      top: (pos.dy * maxH).clamp(2.0, (maxH - 30).clamp(2.0, maxH)),
+      left: (pos.dx * maxW).clamp(2.0, (maxW - 50).clamp(2.0, maxW)),
+      top: (pos.dy * maxH).clamp(2.0, (maxH - 28).clamp(2.0, maxH)),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _selectedWidgetKey = keyId),
-        onPanStart: (_) => setState(() => _selectedWidgetKey = keyId),
-        onPanUpdate: (details) {
+        onScaleStart: (_) {
+          setState(() => _selectedWidgetKey = keyId);
+          _pinchBaseScale = scale;
+        },
+        onScaleUpdate: (details) {
           if (locked) return;
           setState(() {
-            final nx = (pos.dx + details.delta.dx / maxW).clamp(0.0, 0.85);
-            final ny = (pos.dy + details.delta.dy / maxH).clamp(0.0, 0.88);
+            if (details.scale != 1.0) {
+              _widgetScales[keyId] =
+                  (_pinchBaseScale * details.scale).clamp(0.55, 1.9);
+            }
+            final nx =
+                (pos.dx + details.focalPointDelta.dx / maxW).clamp(0.0, 0.85);
+            final ny =
+                (pos.dy + details.focalPointDelta.dy / maxH).clamp(0.0, 0.88);
             _widgetPositions[keyId] = Offset(nx, ny);
           });
         },
-        onPanEnd: (_) => _saveStageLayout(),
+        onScaleEnd: (_) => _saveStageLayout(),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            Container(
-              decoration: selected
-                  ? BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
+            Transform.scale(
+              scale: scale,
+              alignment: Alignment.topLeft,
+              child: Container(
+                decoration: selected
+                    ? BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
                           color: locked
                               ? Colors.amberAccent
                               : const Color(0xFF38BDF8),
-                          width: 1.8),
-                    )
-                  : null,
-              child: Transform.scale(
-                scale: scale,
-                alignment: Alignment.topLeft,
+                          width: 1.8 / scale,
+                        ),
+                      )
+                    : null,
                 child: child,
               ),
             ),
@@ -1741,7 +1753,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                       final delta = (d.delta.dx + d.delta.dy) * 0.008;
                       _widgetScales[keyId] =
                           ((_widgetScales[keyId] ?? 1.0) + delta)
-                              .clamp(0.6, 1.8);
+                              .clamp(0.55, 1.9);
                     });
                   },
                   onPanEnd: (_) => _saveStageLayout(),
@@ -1763,7 +1775,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
       ),
     );
   }
-}
+
 
 class _GiftJarPainter extends CustomPainter {
   final List<JarBallParticle> balls;
