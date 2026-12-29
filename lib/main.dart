@@ -377,6 +377,18 @@ class _MainShellState extends State<MainShell> {
   bool _isSidebarCollapsed = false;
   String _activeProfileName = 'Gaming Noturno';
   Map<String, dynamic> _savedLiveProfiles = <String, dynamic>{};
+  bool _isLiveAssistActive = false;
+  bool _isAssistCardExpanded = false;
+  DateTime? _lastBackPressAt;
+
+  final Map<String, bool> _assistModules = <String, bool>{
+    'chat': true,
+    'gifts': true,
+    'tts': true,
+    'donations': true,
+    'goals': true,
+    'overlays': true,
+  };
 
   Future<void> _loadLiveProfiles() async {
     final prefs = await SharedPreferences.getInstance();
@@ -1322,7 +1334,7 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-   Widget _buildMobileOfficialHome() {
+    Widget _buildMobileOfficialHome() {
     final profileNames = <String>{
       'Gaming Noturno',
       'Just Chatting & Podcast',
@@ -1333,6 +1345,15 @@ class _MainShellState extends State<MainShell> {
     final activeCount =
         _activePlatforms.values.where((v) => v == true).length;
 
+    final moduleLabels = <Map<String, dynamic>>[
+      {'key': 'chat', 'label': 'Chat Multiplataforma', 'icon': Icons.chat_bubble_outline_rounded},
+      {'key': 'gifts', 'label': 'Presentes & Gifts', 'icon': Icons.redeem_rounded},
+      {'key': 'tts', 'label': 'Voz TTS nos Fones', 'icon': Icons.record_voice_over_rounded},
+      {'key': 'donations', 'label': 'Donations & Ko-fi', 'icon': Icons.volunteer_activism_rounded},
+      {'key': 'goals', 'label': 'Metas da Live', 'icon': Icons.track_changes_rounded},
+      {'key': 'overlays', 'label': 'Overlays & Alertas', 'icon': Icons.layers_rounded},
+    ];
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
       children: [
@@ -1340,6 +1361,7 @@ class _MainShellState extends State<MainShell> {
         const SizedBox(height: 10),
         Center(child: _buildBroadcasterBridgeChip()),
         const SizedBox(height: 12),
+        // CARTÃO MESTRE: PERFIL + CÁPSULA ATIVAR AUXÍLIO DA LIVE + EXPANSÃO DE MÓDULOS
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1350,7 +1372,11 @@ class _MainShellState extends State<MainShell> {
             ),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-                color: const Color(0xFF38BDF8).withOpacity(0.55), width: 1.3),
+              color: _isLiveAssistActive
+                  ? const Color(0xFF10B981).withOpacity(0.75)
+                  : const Color(0xFF38BDF8).withOpacity(0.45),
+              width: 1.4,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1406,17 +1432,22 @@ class _MainShellState extends State<MainShell> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withOpacity(0.16),
+                      color: (_isLiveAssistActive
+                              ? const Color(0xFF10B981)
+                              : Colors.white54)
+                          .withOpacity(0.16),
                       borderRadius: BorderRadius.circular(99),
-                      border: Border.all(
-                          color: const Color(0xFF10B981).withOpacity(0.55)),
                     ),
-                    child: const Text(
-                      '● PRONTO PARA TRANSMISSÃO',
+                    child: Text(
+                      _isLiveAssistActive
+                          ? '● AUXÍLIO DA LIVE ATIVO'
+                          : '○ AUXÍLIO EM ESPERA',
                       style: TextStyle(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF10B981),
+                        color: _isLiveAssistActive
+                            ? const Color(0xFF10B981)
+                            : Colors.white70,
                       ),
                     ),
                   ),
@@ -1430,32 +1461,157 @@ class _MainShellState extends State<MainShell> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                '${_alertsList.length} Alertas · ${_goalsList.length} Metas · ${activeCount > 0 ? "$activeCount Plataforma(s) Live" : "Radar em Espera"}',
-                style: const TextStyle(fontSize: 11.5, color: Colors.white70),
-              ),
               const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1E78FF),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+              // BOTÃO CÁPSULA MESTRE (VERDE ATIVO / ARDÓSIA DESATIVO)
+              InkWell(
+                borderRadius: BorderRadius.circular(99),
+                onTap: () {
+                  setState(() {
+                    _isLiveAssistActive = !_isLiveAssistActive;
+                  });
+                  _showSnack(_isLiveAssistActive
+                      ? 'Auxílio da Live ATIVADO (Alertas, Overlays & Voz prontos)!'
+                      : 'Auxílio da Live pausado.');
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  width: double.infinity,
+                  height: 46,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(99),
+                    color: _isLiveAssistActive
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFF1E293B),
+                    border: Border.all(
+                      color: _isLiveAssistActive
+                          ? const Color(0xFF34D399)
+                          : const Color(0xFF334155),
+                      width: 1.5,
+                    ),
                   ),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 22),
-                  label: const Text(
-                    'INICIAR MODO LIVE',
-                    style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            _isLiveAssistActive
+                                ? Icons.power_settings_new_rounded
+                                : Icons.power_off_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            _isLiveAssistActive
+                                ? 'AUXÍLIO DA LIVE ATIVO'
+                                : 'ATIVAR AUXÍLIO DA LIVE',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.7,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        width: 44,
+                        height: 24,
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(99),
+                          color: Colors.black26,
+                        ),
+                        child: AnimatedAlign(
+                          duration: const Duration(milliseconds: 200),
+                          alignment: _isLiveAssistActive
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Container(
+                            width: 18,
+                            height: 18,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  onPressed: () => setState(() => _selectedIndex = 1),
                 ),
               ),
+              const SizedBox(height: 8),
+              // BOTÃO EXPANDIR PARA CONFIGURAR MÓDULOS DO AUXÍLIO
+              InkWell(
+                onTap: () => setState(
+                    () => _isAssistCardExpanded = !_isAssistCardExpanded),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        _isAssistCardExpanded
+                            ? 'Ocultar Módulos de Auxílio'
+                            : 'Personalizar Módulos Ativos (${_assistModules.values.where((v) => v).length}/6)',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF38BDF8),
+                        ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        _isAssistCardExpanded
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        size: 18,
+                        color: const Color(0xFF38BDF8),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_isAssistCardExpanded) ...[
+                const Divider(height: 12, color: Colors.white12),
+                ...moduleLabels.map((m) {
+                  final k = m['key'] as String;
+                  final isOn = _assistModules[k] ?? true;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        Icon(m['icon'] as IconData,
+                            size: 16,
+                            color: isOn
+                                ? const Color(0xFF10B981)
+                                : Colors.white38),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            m['label'] as String,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: isOn ? Colors.white : Colors.white54,
+                            ),
+                          ),
+                        ),
+                        Switch(
+                          value: isOn,
+                          activeColor: const Color(0xFF10B981),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          onChanged: (v) =>
+                              setState(() => _assistModules[k] = v),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
             ],
           ),
         ),
@@ -1486,7 +1642,7 @@ class _MainShellState extends State<MainShell> {
                   ),
                   TextButton(
                     onPressed: () => setState(() => _selectedIndex = 1),
-                    child: const Text('Ver Todos >',
+                    child: const Text('Abrir Cockpit >',
                         style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
@@ -1495,11 +1651,14 @@ class _MainShellState extends State<MainShell> {
                 ],
               ),
               if (_liveAlertsFeed.isEmpty && _chatFeed.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Text(
-                    'Sem eventos recentes. Liga uma plataforma ou inicia o Modo Live.',
-                    style: TextStyle(fontSize: 11.5, color: Colors.white54),
+                    activeCount > 0
+                        ? 'A escutar eventos em tempo real...'
+                        : 'Sem eventos recentes. Ativa uma plataforma acima.',
+                    style:
+                        const TextStyle(fontSize: 11.5, color: Colors.white54),
                   ),
                 )
               else
@@ -1525,117 +1684,28 @@ class _MainShellState extends State<MainShell> {
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0A1535),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF182A5A)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Servidor',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white70)),
-                    Text(
-                      '● ${LocalObsServer.port}',
-                      style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF10B981)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0A1535),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF182A5A)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Eventos',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white70)),
-                    Text(
-                      '${_liveAlertsFeed.length + _chatFeed.length}',
-                      style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF38BDF8)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
         const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF1F2459), Color(0xFF141942)],
+        SizedBox(
+          width: double.infinity,
+          height: 46,
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF5865F2),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
             ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-                color: const Color(0xFF6366F1).withOpacity(0.55), width: 1.2),
-          ),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Novidades & Comunidade',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13,
-                          color: Colors.white),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'v$_currentAppVersion · Suporte e packs oficiais',
-                      style: TextStyle(fontSize: 10.5, color: Colors.white70),
-                    ),
-                  ],
-                ),
-              ),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF5865F2),
-                  shape: const StadiumBorder(),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                ),
-                icon: const Icon(Icons.forum_rounded, size: 15),
-                label: const Text('Discord Oficial · Entrar',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5)),
-                onPressed: _openOfficialDiscordDirect,
-              ),
-            ],
+            icon: const Icon(Icons.discord_rounded, size: 22),
+            label: const Text(
+              'Discord Oficial · Entrar',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+            ),
+            onPressed: _openOfficialDiscordDirect,
           ),
         ),
       ],
     );
   }
+
 
   Widget _buildBroadcasterBridgeChip() {
     final online = LocalObsServer.isBroadcasterConnected;
@@ -2589,7 +2659,29 @@ class _MainShellState extends State<MainShell> {
       );
     }
 
-    return Scaffold(
+       return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_mobileScaffoldKey.currentState?.isDrawerOpen ?? false) {
+          Navigator.of(context).pop();
+          return;
+        }
+        if (_selectedIndex != 0) {
+          setState(() => _selectedIndex = 0);
+          return;
+        }
+        final now = DateTime.now();
+        if (_lastBackPressAt == null ||
+            now.difference(_lastBackPressAt!) > const Duration(seconds: 2)) {
+          _lastBackPressAt = now;
+          _showSnack('Desliza novamente para minimizar/sair da app.');
+        } else {
+          SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
+
       key: _mobileScaffoldKey,
       drawer: Drawer(
         backgroundColor: const Color(0xFF04091A),
@@ -2684,9 +2776,10 @@ class _MainShellState extends State<MainShell> {
                 ),
               ],
             ),
-      body: IndexedStack(
+           body: IndexedStack(
         index: _selectedIndex.clamp(0, screens.length - 1),
         children: screens,
+      ),
       ),
     );
   }
