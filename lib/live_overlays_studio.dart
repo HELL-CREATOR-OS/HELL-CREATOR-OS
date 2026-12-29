@@ -1752,8 +1752,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                     setState(() {
                       final delta = (d.delta.dx + d.delta.dy) * 0.008;
                       _widgetScales[keyId] =
-                          ((_widgetScales[keyId] ?? 1.0) + delta)
-                              .clamp(0.55, 1.9);
+                         ((_widgetScales[keyId] ?? 1.0) + delta).clamp(0.55, 1.9);
                     });
                   },
                   onPanEnd: (_) => _saveStageLayout(),
@@ -1775,7 +1774,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
       ),
     );
   }
-
+}
 
 class _GiftJarPainter extends CustomPainter {
   final List<JarBallParticle> balls;
