@@ -358,15 +358,30 @@ class HellChatTtsController extends ChangeNotifier {
   double customSpeed = 1.0;
   String selectedVoiceId = 'pt-PT-DuarteNeural';
   String readFilter = 'all';
-    final Map<String, bool> audienceFilters = <String, bool>{
+     bool chatMultiplatformEnabled = true;
+  int likesMilestoneStep = 100;
+
+  final Map<String, bool> audienceFilters = <String, bool>{
     'all_chat': true,
-    'subscribers': true,
-    'gifts': true,
     'follows': true,
+    'gifts': true,
+    'donations': true,
+    'likes': true,
     'shares': true,
+    'goals': true,
+    'subscribers': true,
     'command': true,
   };
-  
+
+  final Map<String, String> voiceTemplates = <String, String>{
+    'follows': 'Obrigado {user} por seguir!',
+    'gifts': 'Obrigado {user} pelo presente {gift}!',
+    'donations': 'Obrigado {user} pela doação de {amount}!',
+    'likes': 'Obrigado {user} pelos {count} likes!',
+    'shares': 'Obrigado {user} por partilhar a live!',
+    'goals': 'Meta concluída! Obrigado a toda a família!',
+  };
+
   int maxChars = 160;
   bool readSenderName = true;
   bool filterSpam = true;
@@ -956,48 +971,359 @@ class _HellChatAndTtsLiveScreenState extends State<HellChatAndTtsLiveScreen> {
       ),
     );
   }
-  @override
+   @override
   Widget build(BuildContext context) {
     final voices = _ctrl.allAvailableVoices;
+    final triggerSpecs = <Map<String, dynamic>>[
+      {
+        'key': 'all_chat',
+        'title': 'Mensagens do Chat Multiplataforma',
+        'subtitle': 'Lê o nome de quem envia e a mensagem nos fones',
+        'icon': Icons.chat_bubble_rounded,
+        'hasTemplate': false,
+      },
+      {
+        'key': 'follows',
+        'title': 'Novos Seguidores',
+        'subtitle': 'Ex: Obrigado {user} por seguir!',
+        'icon': Icons.person_add_alt_1_rounded,
+        'hasTemplate': true,
+      },
+      {
+        'key': 'gifts',
+        'title': 'Presentes / Gifts',
+        'subtitle': 'Ex: Obrigado {user} pelo presente {gift}!',
+        'icon': Icons.redeem_rounded,
+        'hasTemplate': true,
+      },
+      {
+        'key': 'donations',
+        'title': 'Donations & Ko-fi',
+        'subtitle': 'Ex: Obrigado {user} pela doação de {amount}!',
+        'icon': Icons.volunteer_activism_rounded,
+        'hasTemplate': true,
+      },
+      {
+        'key': 'likes',
+        'title': 'Likes / Gostos (A cada ${_ctrl.likesMilestoneStep} likes)',
+        'subtitle': 'Ex: Obrigado {user} pelos {count} likes!',
+        'icon': Icons.favorite_rounded,
+        'hasTemplate': true,
+      },
+      {
+        'key': 'shares',
+        'title': 'Partilhas da Live',
+        'subtitle': 'Ex: Obrigado {user} por partilhar a live!',
+        'icon': Icons.share_rounded,
+        'hasTemplate': true,
+      },
+      {
+        'key': 'goals',
+        'title': 'Metas Concluídas',
+        'subtitle': 'Ex: Meta concluída! Obrigado a toda a família!',
+        'icon': Icons.emoji_events_rounded,
+        'hasTemplate': true,
+      },
+    ];
+
     return ListView(
       padding: const EdgeInsets.all(14),
       children: <Widget>[
+        // 1. TOPO: CHAT MULTIPLATAFORMA AO VIVO (TODAS AS PLATAFORMAS ATIVAS)
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFF0B1636),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF102559), Color(0xFF07102B)],
+            ),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.55)),
+            border: Border.all(
+              color: _ctrl.chatMultiplatformEnabled
+                  ? const Color(0xFF10B981)
+                  : const Color(0xFF38BDF8).withOpacity(0.45),
+              width: 1.4,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  const Icon(Icons.record_voice_over_rounded, color: Color(0xFF38BDF8)),
+                  Icon(
+                    Icons.headset_mic_rounded,
+                    color: _ctrl.chatMultiplatformEnabled
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFF38BDF8),
+                  ),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
-                      'MOTOR DE VOZES ESTÚDIO HELL (CHAT & MENSAGENS)',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: Color(0xFF38BDF8)),
+                      'CHAT MULTIPLATAFORMA AO VIVO (NOS FONES)',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  Switch(
+                    value: _ctrl.chatMultiplatformEnabled,
+                    activeColor: const Color(0xFF10B981),
+                    onChanged: (v) {
+                      setState(() => _ctrl.chatMultiplatformEnabled = v);
+                      _ctrl.toggleTts(v);
+                    },
+                  ),
+                ],
+              ),
+              const Text(
+                'Escuta em direto todas as plataformas ativas (TikTok, Twitch, YouTube e Kick) sem tirar os olhos do jogo.',
+                style: TextStyle(fontSize: 11.5, color: Colors.white70),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: ['TikTok LIVE', 'Twitch', 'YouTube Live', 'Kick']
+                    .map((plat) => Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: _ctrl.chatMultiplatformEnabled
+                                ? const Color(0xFF10B981).withOpacity(0.16)
+                                : Colors.white10,
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(
+                              color: _ctrl.chatMultiplatformEnabled
+                                  ? const Color(0xFF10B981).withOpacity(0.55)
+                                  : Colors.white24,
+                            ),
+                          ),
+                          child: Text(
+                            '● $plat',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              color: _ctrl.chatMultiplatformEnabled
+                                  ? const Color(0xFF10B981)
+                                  : Colors.white54,
+                            ),
+                          ),
+                        ))
+                    .toList(),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      controller: _twitchCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Canal Twitch (Opcional para IRC Direto)',
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _ctrl.twitchConnected
+                          ? Colors.redAccent
+                          : const Color(0xFF10B981),
+                    ),
+                    onPressed: () {
+                      if (_ctrl.twitchConnected) {
+                        _ctrl.disconnectTwitchChat();
+                      } else {
+                        _ctrl.connectTwitchPublicChat(_twitchCtrl.text);
+                      }
+                    },
+                    child: Text(
+                      _ctrl.twitchConnected ? 'Desligar' : 'Ligar',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        // 2. GATILHOS VOCAIS INDIVIDUAIS COM CÁPSULAS + RECONHECIMENTO DE NOME & AÇÃO
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0B1636),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+                color: const Color(0xFF38BDF8).withOpacity(0.55)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Row(
+                children: <Widget>[
+                  Icon(Icons.tune_rounded, color: Color(0xFF38BDF8), size: 19),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'GATILHOS DE LEITURA POR VOZ (NOME & AÇÃO)',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12.5,
+                        color: Color(0xFF38BDF8),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ...triggerSpecs.map((item) {
+                final key = item['key'] as String;
+                final isOn = _ctrl.audienceFilters[key] ?? true;
+                final hasTpl = item['hasTemplate'] == true;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF04091A),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isOn
+                          ? const Color(0xFF10B981).withOpacity(0.45)
+                          : Colors.white12,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            item['icon'] as IconData,
+                            size: 17,
+                            color: isOn
+                                ? const Color(0xFF10B981)
+                                : Colors.white38,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item['title'] as String,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color:
+                                        isOn ? Colors.white : Colors.white54,
+                                  ),
+                                ),
+                                Text(
+                                  item['subtitle'] as String,
+                                  style: const TextStyle(
+                                      fontSize: 10.5, color: Colors.white54),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch(
+                            value: isOn,
+                            activeColor: const Color(0xFF10B981),
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            onChanged: (v) =>
+                                _ctrl.setAudienceFilterOption(key, v),
+                          ),
+                        ],
+                      ),
+                      if (key == 'likes' && isOn) ...[
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          children: <int>[50, 100, 500, 1000].map((step) {
+                            return ChoiceChip(
+                              label: Text('A cada $step likes',
+                                  style: const TextStyle(fontSize: 10)),
+                              selected: _ctrl.likesMilestoneStep == step,
+                              selectedColor: const Color(0xFF1E78FF),
+                              onSelected: (_) => setState(
+                                  () => _ctrl.likesMilestoneStep = step),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                      if (hasTpl && isOn) ...[
+                        const SizedBox(height: 6),
+                        TextFormField(
+                          initialValue: _ctrl.voiceTemplates[key] ?? '',
+                          style: const TextStyle(fontSize: 11.5),
+                          decoration: const InputDecoration(
+                            labelText:
+                                'Frase ({user}, {gift}, {count}, {amount})',
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                          onChanged: (val) =>
+                              _ctrl.voiceTemplates[key] = val,
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        // 3. MOTOR DE VOZES NEURAIS & IDIOMAS
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0B1636),
+            borderRadius: BorderRadius.circular(14),
+            border:
+                Border.all(color: const Color(0xFF38BDF8).withOpacity(0.55)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  const Icon(Icons.record_voice_over_rounded,
+                      color: Color(0xFF38BDF8)),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'MOTOR DE VOZES NEURAIS (IDIOMA & VELOCIDADE)',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12.5,
+                          color: Color(0xFF38BDF8)),
                     ),
                   ),
                   Switch(
                     value: _ctrl.ttsEnabled,
-                    activeColor: const Color(0xFF38BDF8),
+                    activeColor: const Color(0xFF10B981),
                     onChanged: (v) => _ctrl.toggleTts(v),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                value: voices.any((v) => v.id == _ctrl.selectedVoiceId) ? _ctrl.selectedVoiceId : voices.first.id,
+                value: voices.any((v) => v.id == _ctrl.selectedVoiceId)
+                    ? _ctrl.selectedVoiceId
+                    : voices.first.id,
                 dropdownColor: const Color(0xFF0B1636),
-                decoration: const InputDecoration(labelText: 'Voz Ativa de Leitura (Real do Idioma)', isDense: true),
+                decoration: const InputDecoration(
+                    labelText: 'Voz Ativa de Leitura', isDense: true),
                 items: voices
                     .map((v) => DropdownMenuItem<String>(
                           value: v.id,
-                          child: Text(v.label, style: const TextStyle(fontSize: 12.5)),
+                          child: Text(v.label,
+                              style: const TextStyle(fontSize: 12.5)),
                         ))
                     .toList(),
                 onChanged: (v) {
@@ -1009,15 +1335,18 @@ class _HellChatAndTtsLiveScreenState extends State<HellChatAndTtsLiveScreen> {
                 children: <Widget>[
                   Expanded(
                     child: DropdownButtonFormField<String>(
-                      value: HellChatTtsController.supportedLanguages.containsKey(_ctrl.selectedLanguage)
+                      value: HellChatTtsController.supportedLanguages
+                              .containsKey(_ctrl.selectedLanguage)
                           ? _ctrl.selectedLanguage
                           : 'pt-PT',
                       dropdownColor: const Color(0xFF0B1636),
-                      decoration: const InputDecoration(labelText: 'Idioma Mundial da Voz', isDense: true),
+                      decoration: const InputDecoration(
+                          labelText: 'Idioma Mundial da Voz', isDense: true),
                       items: HellChatTtsController.supportedLanguages.entries
                           .map((e) => DropdownMenuItem<String>(
                                 value: e.key,
-                                child: Text(e.value, style: const TextStyle(fontSize: 12)),
+                                child: Text(e.value,
+                                    style: const TextStyle(fontSize: 12)),
                               ))
                           .toList(),
                       onChanged: (val) {
@@ -1030,28 +1359,33 @@ class _HellChatAndTtsLiveScreenState extends State<HellChatAndTtsLiveScreen> {
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
                     onPressed: () async {
-                      await _ctrl.downloadAndApplyLanguage(_ctrl.selectedLanguage);
+                      await _ctrl
+                          .downloadAndApplyLanguage(_ctrl.selectedLanguage);
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              '✅ Idioma ${HellChatTtsController.supportedLanguages[_ctrl.selectedLanguage]} aplicado!',
+                              'Idioma ${HellChatTtsController.supportedLanguages[_ctrl.selectedLanguage]} aplicado!',
                             ),
                           ),
                         );
                       }
                     },
-                    icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
-                    label: const Text('Aplicar', style: TextStyle(fontSize: 11.5)),
+                    icon: const Icon(Icons.check_circle_outline_rounded,
+                        size: 16),
+                    label:
+                        const Text('Aplicar', style: TextStyle(fontSize: 11.5)),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Row(
                 children: <Widget>[
-                  const Icon(Icons.speed_rounded, size: 16, color: Color(0xFF38BDF8)),
+                  const Icon(Icons.speed_rounded,
+                      size: 16, color: Color(0xFF38BDF8)),
                   const SizedBox(width: 6),
-                  Text('Velocidade: ${_ctrl.customSpeed.toStringAsFixed(2)}x', style: const TextStyle(fontSize: 11.5)),
+                  Text('Velocidade: ${_ctrl.customSpeed.toStringAsFixed(2)}x',
+                      style: const TextStyle(fontSize: 11.5)),
                   Expanded(
                     child: Slider(
                       value: _ctrl.customSpeed,
@@ -1069,26 +1403,33 @@ class _HellChatAndTtsLiveScreenState extends State<HellChatAndTtsLiveScreen> {
                 children: <Widget>[
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: _ctrl.isSpeaking ? null : () => _ctrl.speakImmediateTest(_testMsgCtrl.text),
+                      onPressed: _ctrl.isSpeaking
+                          ? null
+                          : () => _ctrl.speakImmediateTest(_testMsgCtrl.text),
                       icon: _ctrl.isSpeaking
                           ? const SizedBox(
                               width: 15,
                               height: 15,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
                             )
                           : const Icon(Icons.play_arrow_rounded, size: 18),
-                      label: Text(_ctrl.isSpeaking ? 'A Falar...' : 'Testar Voz Agora', style: const TextStyle(fontSize: 12)),
+                      label: Text(
+                          _ctrl.isSpeaking ? 'A Falar...' : 'Testar Voz Agora',
+                          style: const TextStyle(fontSize: 12)),
                     ),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
                     tooltip: 'Saltar Mensagem Atual',
-                    icon: const Icon(Icons.skip_next_rounded, color: Colors.amberAccent),
+                    icon: const Icon(Icons.skip_next_rounded,
+                        color: Colors.amberAccent),
                     onPressed: _ctrl.skipCurrentSpeech,
                   ),
                   IconButton(
                     tooltip: 'Silenciar e Limpar Fila',
-                    icon: const Icon(Icons.volume_off_rounded, color: Colors.redAccent),
+                    icon: const Icon(Icons.volume_off_rounded,
+                        color: Colors.redAccent),
                     onPressed: _ctrl.stopAndClearQueue,
                   ),
                 ],
@@ -1096,25 +1437,14 @@ class _HellChatAndTtsLiveScreenState extends State<HellChatAndTtsLiveScreen> {
               const SizedBox(height: 8),
               TextField(
                 controller: _testMsgCtrl,
-                decoration: const InputDecoration(labelText: 'Frase de Teste da Voz', isDense: true),
-              ),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: _ctrl.readFilter,
-                dropdownColor: const Color(0xFF0B1636),
-                decoration: const InputDecoration(labelText: 'Quem a Voz Lê no Chat', isDense: true),
-                items: const <DropdownMenuItem<String>>[
-                  DropdownMenuItem(value: 'all', child: Text('Todas as Mensagens', style: TextStyle(fontSize: 12))),
-                  DropdownMenuItem(value: 'vip_sub', child: Text('Apenas VIPs, Subs e Presentes', style: TextStyle(fontSize: 12))),
-                  DropdownMenuItem(value: 'gifts', child: Text('Apenas Presentes / Doações', style: TextStyle(fontSize: 12))),
-                  DropdownMenuItem(value: 'command', child: Text('Apenas Comando !falar', style: TextStyle(fontSize: 12))),
-                ],
-                onChanged: (v) => setState(() => _ctrl.readFilter = v ?? 'all'),
+                decoration: const InputDecoration(
+                    labelText: 'Frase de Teste da Voz', isDense: true),
               ),
             ],
           ),
         ),
         const SizedBox(height: 12),
+        // 4. GRAVADOR DA TUA VOZ REAL
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1127,12 +1457,16 @@ class _HellChatAndTtsLiveScreenState extends State<HellChatAndTtsLiveScreen> {
             children: <Widget>[
               const Row(
                 children: <Widget>[
-                  Icon(Icons.mic_external_on_rounded, color: Colors.amberAccent, size: 20),
+                  Icon(Icons.mic_external_on_rounded,
+                      color: Colors.amberAccent, size: 20),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'ALERTAS COM A TUA VOZ REAL (0 MS · ZERO FALHAS)',
-                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.amberAccent),
+                      style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13,
+                          color: Colors.amberAccent),
                     ),
                   ),
                 ],
@@ -1168,74 +1502,62 @@ class _HellChatAndTtsLiveScreenState extends State<HellChatAndTtsLiveScreen> {
           ),
         ),
         const SizedBox(height: 12),
+        // 5. FEED DO CHAT UNIFICADO + TESTE DE GATILHOS
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: const Color(0xFF0B1636),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45)),
+            border:
+                Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               const Text(
-                'CHAT UNIFICADO AO VIVO (TWITCH REAL + SIMULADOR DE TESTE)',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Color(0xFF38BDF8)),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: TextField(
-                      controller: _twitchCtrl,
-                      decoration: const InputDecoration(labelText: 'Canal Twitch (Chat Real ao Vivo)', isDense: true),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _ctrl.twitchConnected ? Colors.redAccent : Colors.green,
-                    ),
-                    onPressed: () {
-                      if (_ctrl.twitchConnected) {
-                        _ctrl.disconnectTwitchChat();
-                      } else {
-                        _ctrl.connectTwitchPublicChat(_twitchCtrl.text);
-                      }
-                    },
-                    child: Text(_ctrl.twitchConnected ? 'Desligar' : 'Ligar Chat', style: const TextStyle(fontSize: 12)),
-                  ),
-                ],
+                'FEED EM DIRETO & TESTE DE LEITURA POR NOME',
+                style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12.5,
+                    color: Color(0xFF38BDF8)),
               ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: <Widget>[
                   OutlinedButton.icon(
-                    onPressed: () => _ctrl.ingestIncomingMessage(HellLiveChatMessage(
-                      id: 'follow_${DateTime.now().millisecondsSinceEpoch}',
-                      platform: 'tiktok',
-                      sender: 'NovoFaPT',
-                      text: 'Acabei de seguir o canal!',
-                      badge: 'FOLLOW',
-                      timestamp: DateTime.now(),
-                    )),
+                    onPressed: () => _ctrl.ingestIncomingMessage(
+                      HellLiveChatMessage(
+                        id: 'follow_${DateTime.now().millisecondsSinceEpoch}',
+                        platform: 'tiktok',
+                        sender: 'NovoFaPT',
+                        text: 'Acabei de seguir o canal!',
+                        badge: 'FOLLOW',
+                        timestamp: DateTime.now(),
+                      ),
+                    ),
                     icon: const Icon(Icons.person_add_outlined, size: 15),
-                    label: const Text('Simular Seguidor', style: TextStyle(fontSize: 11.5)),
+                    label: const Text('Testar Seguidor',
+                        style: TextStyle(fontSize: 11.5)),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => _ctrl.ingestIncomingMessage(HellLiveChatMessage(
-                      id: 'gift_${DateTime.now().millisecondsSinceEpoch}',
-                      platform: 'tiktok',
-                      sender: 'SuperApoiante',
-                      text: 'Toma lá um presente para animar a live!',
-                      badge: 'GIFT',
-                      isGiftOrDonation: true,
-                      giftInfo: 'Leão Dourado',
-                      timestamp: DateTime.now(),
-                    )),
-                    icon: const Icon(Icons.card_giftcard_rounded, size: 15, color: Colors.amberAccent),
-                    label: const Text('Simular Presente', style: TextStyle(fontSize: 11.5)),
+                    onPressed: () => _ctrl.ingestIncomingMessage(
+                      HellLiveChatMessage(
+                        id: 'gift_${DateTime.now().millisecondsSinceEpoch}',
+                        platform: 'tiktok',
+                        sender: 'SuperApoiante',
+                        text: 'Toma lá um presente para animar a live!',
+                        badge: 'GIFT',
+                        isGiftOrDonation: true,
+                        giftInfo: 'Leão Dourado',
+                        timestamp: DateTime.now(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.card_giftcard_rounded,
+                        size: 15, color: Colors.amberAccent),
+                    label: const Text('Testar Presente',
+                        style: TextStyle(fontSize: 11.5)),
                   ),
                 ],
               ),
@@ -1245,7 +1567,7 @@ class _HellChatAndTtsLiveScreenState extends State<HellChatAndTtsLiveScreen> {
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Center(
                     child: Text(
-                      'Nenhuma mensagem no feed ainda. Liga o teu canal ou testa com os botões acima.',
+                      'Nenhuma mensagem no feed ainda. Liga o teu canal ou testa acima.',
                       style: TextStyle(fontSize: 12, color: Colors.white60),
                     ),
                   ),
@@ -1256,18 +1578,27 @@ class _HellChatAndTtsLiveScreenState extends State<HellChatAndTtsLiveScreen> {
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
                         radius: 14,
-                        backgroundColor: m.isGiftOrDonation ? Colors.amber.withOpacity(0.25) : const Color(0xFF0284C7).withOpacity(0.25),
-                        child: Text(m.platform.substring(0, 2).toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                        backgroundColor: m.isGiftOrDonation
+                            ? Colors.amber.withOpacity(0.25)
+                            : const Color(0xFF0284C7).withOpacity(0.25),
+                        child: Text(
+                          m.platform.substring(0, 2).toUpperCase(),
+                          style: const TextStyle(
+                              fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
                       ),
                       title: Text(
                         '${m.sender} ${m.badge.isNotEmpty ? "[${m.badge}]" : ""}',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: m.isGiftOrDonation ? Colors.amberAccent : const Color(0xFF38BDF8),
+                          color: m.isGiftOrDonation
+                              ? Colors.amberAccent
+                              : const Color(0xFF38BDF8),
                         ),
                       ),
-                      subtitle: Text(m.text, style: const TextStyle(fontSize: 12)),
+                      subtitle: Text(m.text,
+                          style: const TextStyle(fontSize: 12)),
                     )),
             ],
           ),
