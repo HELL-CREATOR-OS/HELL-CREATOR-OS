@@ -1580,85 +1580,84 @@ class _MainShellState extends State<MainShell> {
                 ),
               ),
 
-              if (_isAssistCardExpanded) ...[
-                const Divider(height: 12, color: Colors.white12),
-                                      ...moduleLabels.map((m) {
-                        final modKey = m['key'] as String;
-                        final modOn = _assistModules[modKey] ?? true;
-                        const modTargetIdx = <String, int>{
-                          'chat': 1,
-                          'gifts': 4,
-                          'tts': 5,
-                          'donations': 4,
-                          'goals': 4,
-                          'overlays': 3,
-                        };
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: () => setState(() =>
-                                      _selectedIndex =
-                                          modTargetIdx[modKey] ?? 1),
-                                  child: Padding(
-                                    padding:
-                                        const EdgeInsets.symmetric(vertical: 5),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          m['icon'] as IconData,
-                                          size: 16,
-                                          color: modOn
-                                              ? const Color(0xFF38BDF8)
-                                              : Colors.white38,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            m['label'] as String,
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: modOn
-                                                  ? Colors.white
-                                                  : Colors.white54,
+                                    if (_isAssistCardExpanded) ...[
+                        const Divider(height: 12, color: Colors.white12),
+                        ...moduleLabels.map((m) {
+                          final modKey = m['key'] as String;
+                          final modOn = _assistModules[modKey] ?? true;
+                          const modTargetIdx = <String, int>{
+                            'chat': 1,
+                            'gifts': 4,
+                            'tts': 5,
+                            'donations': 4,
+                            'goals': 4,
+                            'overlays': 3,
+                          };
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () => setState(() =>
+                                        _selectedIndex =
+                                            modTargetIdx[modKey] ?? 1),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 5),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            m['icon'] as IconData,
+                                            size: 16,
+                                            color: modOn
+                                                ? const Color(0xFF38BDF8)
+                                                : Colors.white38,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              m['label'] as String,
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: modOn
+                                                    ? Colors.white
+                                                    : Colors.white54,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        const Icon(
-                                          Icons.chevron_right_rounded,
-                                          size: 18,
-                                          color: Color(0xFF38BDF8),
-                                        ),
-                                      ],
+                                          const Icon(
+                                            Icons.chevron_right_rounded,
+                                            size: 18,
+                                            color: Color(0xFF38BDF8),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              Switch(
-                                value: modOn,
-                                activeColor: const Color(0xFF10B981),
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                                                               onChanged: (v) {
-                                  setState(() {
-                                    _assistModules[modKey] = v;
-                                    if (modKey == 'gifts') {
-                                      _allGiftsEnabled = v;
-                                    }
-                                  });
-                                                   ),
-                    ],
-                  ),
-                );
-              }),
-            ],
-
-
+                                const SizedBox(width: 6),
+                                Switch(
+                                  value: modOn,
+                                  activeColor: const Color(0xFF10B981),
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  onChanged: (v) {
+                                    setState(() {
+                                      _assistModules[modKey] = v;
+                                      if (modKey == 'gifts') {
+                                        _allGiftsEnabled = v;
+                                      }
+                                    });
+                                  },
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ],
 
         const SizedBox(height: 12),
         Container(
