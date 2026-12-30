@@ -30,6 +30,7 @@ dependencies:
   http: ^1.2.2
   webview_flutter: ^4.10.0
   window_manager: ^0.4.3
+  youtube_explode_dart: ^2.3.6
 
 
 dev_dependencies:
