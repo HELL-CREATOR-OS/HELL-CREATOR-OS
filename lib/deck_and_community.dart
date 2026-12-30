@@ -63,7 +63,10 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
 
   bool _borderlessFullMode = false;
   bool _previewPopupEnabled = true;
-  bool _showSideChat = false;
+    bool _showSideChat = false;
+  String _sideChatPosition = 'right'; // 'right', 'left', 'bottom', 'top'
+  int _sideChatFlex = 2; // 1 (25%), 2 (35%), 3 (45%)
+
 
   // Predefinições Clean & Premium OLED 4K QHD+
   String _bgThemeMode = 'oled_black'; // 'oled_black', 'gradient_blue', 'gradient_purple', 'rgb_wave'
@@ -1414,6 +1417,180 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     );
   }
 
+  void _openSideChatConfigSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF060C1F),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setM) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Chat Geral no Stream Deck',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF38BDF8)),
+                  ),
+                  Switch(
+                    value: _showSideChat,
+                    activeColor: const Color(0xFF10B981),
+                    onChanged: (v) {
+                      setState(() => _showSideChat = v);
+                      setM(() {});
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text('Lado / Posição no Ecrã:',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white70)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  {'id': 'right', 'label': 'Direita'},
+                  {'id': 'left', 'label': 'Esquerda'},
+                  {'id': 'bottom', 'label': 'Em Baixo (Vertical)'},
+                  {'id': 'top', 'label': 'No Topo (Vertical)'},
+                ].map((opt) {
+                  return ChoiceChip(
+                    label: Text(opt['label']!,
+                        style: const TextStyle(fontSize: 11.5)),
+                    selected: _sideChatPosition == opt['id'],
+                    selectedColor: const Color(0xFF1E78FF),
+                    onSelected: (_) {
+                      setState(() {
+                        _sideChatPosition = opt['id']!;
+                        _showSideChat = true;
+                      });
+                      setM(() {});
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              const Text('Tamanho do Painel de Chat:',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white70)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  {'flex': 1, 'label': 'Compacto (25%)'},
+                  {'flex': 2, 'label': 'Equilibrado (35%)'},
+                  {'flex': 3, 'label': 'Amplo (45%)'},
+                ].map((sz) {
+                  return ChoiceChip(
+                    label: Text(sz['label']!,
+                        style: const TextStyle(fontSize: 11.5)),
+                    selected: _sideChatFlex == sz['flex'],
+                    selectedColor: const Color(0xFF0284C7),
+                    onSelected: (_) {
+                      setState(() => _sideChatFlex = sz['flex'] as int);
+                      setM(() {});
+                    },
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveSideChatWidget() {
+    final messages = LocalObsServer.liveChatFeed;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF060C1F).withOpacity(0.92),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.forum_rounded,
+                  size: 14, color: Color(0xFF38BDF8)),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'CHAT GERAL AO VIVO',
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF38BDF8)),
+                ),
+              ),
+              InkWell(
+                onTap: _openSideChatConfigSheet,
+                child: const Icon(Icons.tune_rounded,
+                    size: 15, color: Colors.white70),
+              ),
+            ],
+          ),
+          const Divider(height: 10, color: Colors.white12),
+          Expanded(
+            child: messages.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Aguardar mensagens da live...',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11, color: Colors.white54),
+                    ),
+                  )
+                : ListView.builder(
+                    reverse: true,
+                    itemCount: messages.length,
+                    itemBuilder: (_, idx) {
+                      final m = messages[messages.length - 1 - idx];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: RichText(
+                          text: TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '${m['user']}: ',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF38BDF8),
+                                ),
+                              ),
+                              TextSpan(
+                                text: '${m['message']}',
+                                style: const TextStyle(
+                                    fontSize: 11, color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 
   BoxDecoration _buildDynamicDeckBackground(double animVal) {
     if (_bgThemeMode == 'gradient_blue') {
@@ -1468,6 +1645,436 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
     final int pageCount = (displayTotalItems / totalPerPage).ceil().clamp(1, 20);
     if (_currentPage >= pageCount) _currentPage = pageCount - 1;
 
+    final deckGridArea = Column(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const double spacing = 8.0;
+              const double pad = 4.0;
+              final double availW = (constraints.maxWidth -
+                      (pad * 2) -
+                      (spacing * (effectiveCols - 1)))
+                  .clamp(80.0, 4000.0);
+              final double availH = (constraints.maxHeight -
+                      (pad * 2) -
+                      (spacing * (effectiveRows - 1)))
+                  .clamp(80.0, 4000.0);
+              final double cellW = availW / effectiveCols;
+              final double cellH = availH / effectiveRows;
+              final double exactAspectRatio = (cellW / cellH).clamp(0.42, 3.2);
+              final double minDim = min(cellW, cellH);
+              final double dynamicIconSize = (minDim * 0.34).clamp(18.0, 46.0);
+              final double dynamicFontSize = (minDim * 0.125).clamp(8.5, 14.0);
+
+              return PageView.builder(
+                controller: _pageCtrl,
+                onPageChanged: (p) => setState(() => _currentPage = p),
+                itemCount: pageCount,
+                itemBuilder: (context, pageIndex) {
+                  final start = pageIndex * totalPerPage;
+                  final end =
+                      (start + totalPerPage).clamp(0, displayTotalItems);
+                  final int itemCountInPage = end - start;
+
+                  return Padding(
+                    padding: const EdgeInsets.all(pad),
+                    child: GridView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: itemCountInPage,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: effectiveCols,
+                        crossAxisSpacing: spacing,
+                        mainAxisSpacing: spacing,
+                        childAspectRatio: exactAspectRatio,
+                      ),
+                      itemBuilder: (ctx, idx) {
+                        final int realIndex = start + idx;
+                        if (realIndex >= _buttons.length) {
+                          return _buildAddSlotGlassKey(
+                              dynamicIconSize, dynamicFontSize);
+                        }
+
+                        final b = _buttons[realIndex];
+
+                        return DragTarget<int>(
+                          onWillAcceptWithDetails: (details) =>
+                              details.data != realIndex,
+                          onAcceptWithDetails: (details) {
+                            final fromIdx = details.data;
+                            setState(() {
+                              final moved = _buttons.removeAt(fromIdx);
+                              _buttons.insert(realIndex, moved);
+                            });
+                            _saveDeckPrefs();
+                          },
+                          builder: (context, candidateData, _) {
+                            final keyWidget = GestureDetector(
+                              onTap: () => _executeKeyAction(realIndex, b),
+                              onDoubleTap: () =>
+                                  _openProKeyEditorModal(realIndex),
+                              child: _buildSingleGlassDeckKey(
+                                realIndex,
+                                b,
+                                effectiveCols: effectiveCols,
+                                effectiveRows: effectiveRows,
+                                iconSize: dynamicIconSize,
+                                fontSize: dynamicFontSize,
+                                isDraggingHover: candidateData.isNotEmpty,
+                              ),
+                            );
+
+                            return LongPressDraggable<int>(
+                              delay: const Duration(milliseconds: 650),
+                              data: realIndex,
+                              onDragStarted: () => HapticFeedback.heavyImpact(),
+                              feedback: Material(
+                                color: Colors.transparent,
+                                child: SizedBox(
+                                  width: cellW.clamp(68.0, 180.0),
+                                  height: cellH.clamp(58.0, 150.0),
+                                  child: _buildSingleGlassDeckKey(
+                                    realIndex,
+                                    b,
+                                    effectiveCols: effectiveCols,
+                                    effectiveRows: effectiveRows,
+                                    iconSize: dynamicIconSize,
+                                    fontSize: dynamicFontSize,
+                                    isDraggingHover: true,
+                                  ),
+                                ),
+                              ),
+                              childWhenDragging:
+                                  Opacity(opacity: 0.22, child: keyWidget),
+                              child: keyWidget,
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        if (pageCount > 1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(pageCount, (pIdx) {
+                final active = pIdx == _currentPage;
+                return GestureDetector(
+                  onTap: () => _pageCtrl.animateToPage(pIdx,
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOut),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    width: active ? 18 : 7,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      color: active ? const Color(0xFF38BDF8) : Colors.white24,
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
+      ],
+    );
+
+    final bool isVerticalChat = isPortrait &&
+        (_sideChatPosition == 'top' || _sideChatPosition == 'bottom');
+
+    Widget mainWorkspace;
+    if (!_showSideChat) {
+      mainWorkspace = deckGridArea;
+    } else if (isVerticalChat) {
+      mainWorkspace = Column(
+        children: _sideChatPosition == 'top'
+            ? [
+                Expanded(
+                    flex: _sideChatFlex, child: _buildLiveSideChatWidget()),
+                const SizedBox(height: 6),
+                Expanded(flex: 5, child: deckGridArea),
+              ]
+            : [
+                Expanded(flex: 5, child: deckGridArea),
+                const SizedBox(height: 6),
+                Expanded(
+                    flex: _sideChatFlex, child: _buildLiveSideChatWidget()),
+              ],
+      );
+    } else {
+      mainWorkspace = Row(
+        children: _sideChatPosition == 'left'
+            ? [
+                Expanded(
+                    flex: _sideChatFlex, child: _buildLiveSideChatWidget()),
+                const SizedBox(width: 6),
+                Expanded(flex: 5, child: deckGridArea),
+              ]
+            : [
+                Expanded(flex: 5, child: deckGridArea),
+                const SizedBox(width: 6),
+                Expanded(
+                    flex: _sideChatFlex, child: _buildLiveSideChatWidget()),
+              ],
+      );
+    }
+
+    return PopScope(
+      canPop: !_borderlessFullMode,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _borderlessFullMode) {
+          _setTrueBorderlessFullScreen(false);
+        }
+      },
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent) {
+            final k = event.logicalKey;
+            if (k == LogicalKeyboardKey.f11 || k == LogicalKeyboardKey.f12) {
+              _setTrueBorderlessFullScreen(!_borderlessFullMode);
+              return KeyEventResult.handled;
+            }
+            if (k == LogicalKeyboardKey.escape && _borderlessFullMode) {
+              _setTrueBorderlessFullScreen(false);
+              return KeyEventResult.handled;
+            }
+          }
+          return KeyEventResult.ignored;
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onScaleUpdate: (details) {
+            if (details.pointerCount >= 2) {
+              if (details.scale > 1.25 && !_borderlessFullMode) {
+                _setTrueBorderlessFullScreen(true);
+              } else if (details.scale < 0.80 && _borderlessFullMode) {
+                _setTrueBorderlessFullScreen(false);
+              }
+            }
+          },
+          child: Scaffold(
+            backgroundColor: const Color(0xFF02040A),
+            body: AnimatedBuilder(
+              animation: _rgbCtrl,
+              builder: (context, child) {
+                return Container(
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final bool isPortrait = size.height > size.width;
+    final int effectiveCols = isPortrait ? _rows : _cols;
+    final int effectiveRows = isPortrait ? _cols : _rows;
+    final int totalPerPage = effectiveCols * effectiveRows;
+
+    final int remainder = _buttons.length % totalPerPage;
+    final bool showAddSlot = _buttons.isEmpty || remainder != 0;
+    final int displayTotalItems = _buttons.length + (showAddSlot ? 1 : 0);
+    final int pageCount = (displayTotalItems / totalPerPage).ceil().clamp(1, 20);
+    if (_currentPage >= pageCount) _currentPage = pageCount - 1;
+
+    final deckGridArea = Column(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final double spacing = _borderlessFullMode ? 7.0 : 10.0;
+              final double pad = _borderlessFullMode ? 4.0 : 8.0;
+              final double availW = (constraints.maxWidth -
+                      (pad * 2) -
+                      (spacing * (effectiveCols - 1)))
+                  .clamp(80.0, 4000.0);
+              final double availH = (constraints.maxHeight -
+                      (pad * 2) -
+                      (spacing * (effectiveRows - 1)))
+                  .clamp(80.0, 4000.0);
+              final double cellW = availW / effectiveCols;
+              final double cellH = availH / effectiveRows;
+              final double exactAspectRatio = (cellW / cellH).clamp(0.42, 3.2);
+              final double minDim = min(cellW, cellH);
+              final double dynamicIconSize = (minDim * 0.34).clamp(18.0, 46.0);
+              final double dynamicFontSize = (minDim * 0.125).clamp(8.5, 14.0);
+
+              return PageView.builder(
+                controller: _pageCtrl,
+                onPageChanged: (p) => setState(() => _currentPage = p),
+                itemCount: pageCount,
+                itemBuilder: (context, pageIndex) {
+                  final start = pageIndex * totalPerPage;
+                  final end =
+                      (start + totalPerPage).clamp(0, displayTotalItems);
+                  final int itemCountInPage = end - start;
+
+                  return Padding(
+                    padding: EdgeInsets.all(pad),
+                    child: GridView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: itemCountInPage,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: effectiveCols,
+                        crossAxisSpacing: spacing,
+                        mainAxisSpacing: spacing,
+                        childAspectRatio: exactAspectRatio,
+                      ),
+                      itemBuilder: (ctx, idx) {
+                        final int realIndex = start + idx;
+                        if (realIndex >= _buttons.length) {
+                          return _buildAddSlotGlassKey(
+                              dynamicIconSize, dynamicFontSize);
+                        }
+
+                        final b = _buttons[realIndex];
+
+                        return DragTarget<int>(
+                          onWillAcceptWithDetails: (details) =>
+                              details.data != realIndex,
+                          onAcceptWithDetails: (details) {
+                            final fromIdx = details.data;
+                            setState(() {
+                              final moved = _buttons.removeAt(fromIdx);
+                              _buttons.insert(realIndex, moved);
+                            });
+                            _saveDeckPrefs();
+                          },
+                          builder: (context, candidateData, _) {
+                            final keyWidget = GestureDetector(
+                              onTap: () => _executeKeyAction(realIndex, b),
+                              onDoubleTap: () =>
+                                  _openProKeyEditorModal(realIndex),
+                              child: _buildSingleGlassDeckKey(
+                                realIndex,
+                                b,
+                                effectiveCols: effectiveCols,
+                                effectiveRows: effectiveRows,
+                                iconSize: dynamicIconSize,
+                                fontSize: dynamicFontSize,
+                                isDraggingHover: candidateData.isNotEmpty,
+                              ),
+                            );
+
+                            return LongPressDraggable<int>(
+                              delay: const Duration(milliseconds: 650),
+                              data: realIndex,
+                              onDragStarted: () => HapticFeedback.heavyImpact(),
+                              feedback: Material(
+                                color: Colors.transparent,
+                                child: SizedBox(
+                                  width: cellW.clamp(68.0, 180.0),
+                                  height: cellH.clamp(58.0, 150.0),
+                                  child: _buildSingleGlassDeckKey(
+                                    realIndex,
+                                    b,
+                                    effectiveCols: effectiveCols,
+                                    effectiveRows: effectiveRows,
+                                    iconSize: dynamicIconSize,
+                                    fontSize: dynamicFontSize,
+                                    isDraggingHover: true,
+                                  ),
+                                ),
+                              ),
+                              childWhenDragging:
+                                  Opacity(opacity: 0.22, child: keyWidget),
+                              child: keyWidget,
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        if (pageCount > 1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(pageCount, (pIdx) {
+                final active = pIdx == _currentPage;
+                return GestureDetector(
+                  onTap: () => _pageCtrl.animateToPage(pIdx,
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOut),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    width: active ? 18 : 7,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      color: active ? const Color(0xFF38BDF8) : Colors.white24,
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
+        if (!_borderlessFullMode)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.bolt_rounded, size: 12, color: Color(0xFF38BDF8)),
+                SizedBox(width: 6),
+                Text(
+                  'HELL CREATOR',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 3.6,
+                    color: Colors.white70,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+    final int deckFlex = ((1.0 - _sideChatRatio) * 100).round().clamp(50, 78);
+    final int chatFlex = (_sideChatRatio * 100).round().clamp(22, 50);
+
+    Widget contentArea;
+    if (!_showSideChat) {
+      contentArea = deckGridArea;
+    } else if (isPortrait &&
+        (_sideChatPosition == 'top' || _sideChatPosition == 'bottom')) {
+      final children = _sideChatPosition == 'top'
+          ? [
+              Expanded(flex: chatFlex, child: _buildEmbeddedLiveChatBox()),
+              const SizedBox(height: 8),
+              Expanded(flex: deckFlex, child: deckGridArea),
+            ]
+          : [
+              Expanded(flex: deckFlex, child: deckGridArea),
+              const SizedBox(height: 8),
+              Expanded(flex: chatFlex, child: _buildEmbeddedLiveChatBox()),
+            ];
+      contentArea = Column(children: children);
+    } else {
+      final children = _sideChatPosition == 'left'
+          ? [
+              Expanded(flex: chatFlex, child: _buildEmbeddedLiveChatBox()),
+              const SizedBox(width: 8),
+              Expanded(flex: deckFlex, child: deckGridArea),
+            ]
+          : [
+              Expanded(flex: deckFlex, child: deckGridArea),
+              const SizedBox(width: 8),
+              Expanded(flex: chatFlex, child: _buildEmbeddedLiveChatBox()),
+            ];
+      contentArea = Row(children: children);
+    }
+
     return PopScope(
       canPop: !_borderlessFullMode,
       onPopInvokedWithResult: (didPop, _) {
@@ -1519,249 +2126,98 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                 bottom: !_borderlessFullMode,
                 left: !_borderlessFullMode,
                 right: !_borderlessFullMode,
-                child: Column(
+                child: Stack(
                   children: [
-                    if (!_borderlessFullMode)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                        color: const Color(0xFF060C1F).withOpacity(0.90),
-                        child: Row(
-                          children: [
-                            IconButton(
-                              tooltip: 'Voltar',
-                              icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: Color(0xFF38BDF8)),
-                              onPressed: widget.onMinimizeDeck,
-                            ),
-                            const Expanded(
-                              child: Center(
-                                child: Text(
-                                  'STREAM DECK HELL',
-                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, letterSpacing: 1.4),
+                    Column(
+                      children: [
+                        if (!_borderlessFullMode)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 2),
+                            color: const Color(0xFF060C1F).withOpacity(0.92),
+                            child: Row(
+                              children: [
+                                IconButton(
+                                  tooltip: 'Abrir Menu Lateral',
+                                  icon: const Icon(
+                                      Icons.arrow_back_ios_new_rounded,
+                                      size: 18,
+                                      color: Color(0xFF38BDF8)),
+                                  onPressed: () =>
+                                      Scaffold.maybeOf(context)?.openDrawer(),
                                 ),
-                              ),
-                            ),
-                                                     IconButton(
-                              tooltip: 'Chat Lateral Ao Vivo',
-                              icon: Icon(Icons.forum_rounded, color: _showSideChat ? Colors.greenAccent : Colors.white70, size: 20),
-                              onPressed: () => setState(() => _showSideChat = !_showSideChat),
-                            ),
-                            IconButton(
-                              tooltip: 'Personalizar Grelha & RGB',
-                              icon: const Icon(Icons.tune_rounded, color: Colors.amberAccent, size: 20),
-                              onPressed: _openDeckSettingsSheet,
-                            ),
-                            IconButton(
-                              tooltip: 'Emparelhar 2.º Equipamento (Tempo Real)',
-                              icon: const Icon(Icons.cast_connected_rounded, color: Color(0xFF38BDF8), size: 20),
-                              onPressed: _openPairDeviceDialog,
-                            ),
-                            IconButton(
-                              tooltip: 'Manual & Guião TikTok / PC',
-                              icon: const Icon(Icons.help_outline_rounded, color: Colors.white70, size: 20),
-                              onPressed: _openDeckHelpTutorialDialog,
-                            ),
-                            IconButton(
-                              tooltip: 'Ecrã Completo Sem Bordas',
-                              icon: const Icon(Icons.fullscreen_rounded, color: Colors.white70, size: 21),
-                              onPressed: () => _setTrueBorderlessFullScreen(true),
-                            ),
-                          ],
-                        ),
-                      ),
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.all(_borderlessFullMode ? 6.0 : 10.0),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              flex: 3,
-                                                           child: Column(
-                                children: [
-                                  Expanded(
-                                    child: LayoutBuilder(
-                                      builder: (context, constraints) {
-                                        const double spacing = 10.0;
-                                        const double pad = 8.0;
-                                        final double availW = (constraints.maxWidth - (pad * 2) - (spacing * (effectiveCols - 1))).clamp(80.0, 4000.0);
-                                        final double availH = (constraints.maxHeight - (pad * 2) - (spacing * (effectiveRows - 1))).clamp(80.0, 4000.0);
-                                        final double cellW = availW / effectiveCols;
-                                        final double cellH = availH / effectiveRows;
-                                        final double exactAspectRatio = (cellW / cellH).clamp(0.42, 3.2);
-                                        final double minDim = min(cellW, cellH);
-                                        final double dynamicIconSize = (minDim * 0.34).clamp(18.0, 46.0);
-                                        final double dynamicFontSize = (minDim * 0.125).clamp(8.5, 14.0);
-
-                                        return PageView.builder(
-                                          controller: _pageCtrl,
-                                          onPageChanged: (p) => setState(() => _currentPage = p),
-                                          itemCount: pageCount,
-                                          itemBuilder: (context, pageIndex) {
-                                            final start = pageIndex * totalPerPage;
-                                            final end = (start + totalPerPage).clamp(0, displayTotalItems);
-                                            final int itemCountInPage = end - start;
-
-                                            return Padding(
-                                              padding: const EdgeInsets.all(pad),
-                                              child: GridView.builder(
-                                                physics: const NeverScrollableScrollPhysics(),
-                                                itemCount: itemCountInPage,
-                                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                                  crossAxisCount: effectiveCols,
-                                                  crossAxisSpacing: spacing,
-                                                  mainAxisSpacing: spacing,
-                                                  childAspectRatio: exactAspectRatio,
-                                                ),
-                                                itemBuilder: (ctx, idx) {
-                                                  final int realIndex = start + idx;
-                                                  if (realIndex >= _buttons.length) {
-                                                    return _buildAddSlotGlassKey(dynamicIconSize, dynamicFontSize);
-                                                  }
-
-                                                  final b = _buttons[realIndex];
-
-                                                  return DragTarget<int>(
-                                                    onWillAcceptWithDetails: (details) => details.data != realIndex,
-                                                    onAcceptWithDetails: (details) {
-                                                      final fromIdx = details.data;
-                                                      setState(() {
-                                                        final moved = _buttons.removeAt(fromIdx);
-                                                        _buttons.insert(realIndex, moved);
-                                                      });
-                                                      _saveDeckPrefs();
-                                                    },
-                                                    builder: (context, candidateData, _) {
-                                                      final keyWidget = GestureDetector(
-                                                        onTap: () => _executeKeyAction(realIndex, b),
-                                                        onDoubleTap: () => _openProKeyEditorModal(realIndex),
-                                                        child: _buildSingleGlassDeckKey(
-                                                          realIndex,
-                                                          b,
-                                                          effectiveCols: effectiveCols,
-                                                          effectiveRows: effectiveRows,
-                                                          iconSize: dynamicIconSize,
-                                                          fontSize: dynamicFontSize,
-                                                          isDraggingHover: candidateData.isNotEmpty,
-                                                        ),
-                                                      );
-
-                                                      return LongPressDraggable<int>(
-                                                        delay: const Duration(milliseconds: 650),
-                                                        data: realIndex,
-                                                        onDragStarted: () => HapticFeedback.heavyImpact(),
-                                                        feedback: Material(
-                                                          color: Colors.transparent,
-                                                          child: SizedBox(
-                                                            width: cellW.clamp(68.0, 180.0),
-                                                            height: cellH.clamp(58.0, 150.0),
-                                                            child: _buildSingleGlassDeckKey(
-                                                              realIndex,
-                                                              b,
-                                                              effectiveCols: effectiveCols,
-                                                              effectiveRows: effectiveRows,
-                                                              iconSize: dynamicIconSize,
-                                                              fontSize: dynamicFontSize,
-                                                              isDraggingHover: true,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                        childWhenDragging: Opacity(opacity: 0.22, child: keyWidget),
-                                                        child: keyWidget,
-                                                      );
-                                                    },
-                                                  );
-                                                },
-                                              ),
-                                            );
-                                          },
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                  if (pageCount > 1)
-                                    Padding(
-                                      padding: const EdgeInsets.only(bottom: 4),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: List.generate(pageCount, (pIdx) {
-                                          final active = pIdx == _currentPage;
-                                          return GestureDetector(
-                                            onTap: () => _pageCtrl.animateToPage(pIdx, duration: const Duration(milliseconds: 260), curve: Curves.easeOut),
-                                            child: AnimatedContainer(
-                                              duration: const Duration(milliseconds: 200),
-                                              margin: const EdgeInsets.symmetric(horizontal: 4),
-                                              width: active ? 18 : 7,
-                                              height: 6,
-                                              decoration: BoxDecoration(
-                                                borderRadius: BorderRadius.circular(999),
-                                                color: active ? const Color(0xFF38BDF8) : Colors.white24,
-                                              ),
-                                            ),
-                                          );
-                                        }),
-                                      ),
-                                    ),
-                                  const Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 6),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(Icons.bolt_rounded, size: 12, color: Color(0xFF38BDF8)),
-                                        SizedBox(width: 6),
-                                        Text(
-                                          'HELL CREATOR',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w900,
-                                            letterSpacing: 3.6,
-                                            color: Colors.white70,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (_showSideChat) ...[
-                              const SizedBox(width: 8),
-                              Expanded(
-                                flex: 2,
-                                child: Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF060C1F).withOpacity(0.88),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45)),
-                                  ),
-                                  child: const Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Icon(Icons.forum_rounded, size: 14, color: Color(0xFF38BDF8)),
-                                          SizedBox(width: 6),
-                                          Text('CHAT AO VIVO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
-                                        ],
-                                      ),
-                                      Divider(color: Colors.white12),
-                                      Expanded(
-                                        child: Center(
-                                          child: Text(
-                                            'Mensagens e presentes da live sincronizados em tempo real aqui.',
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(fontSize: 11, color: Colors.white60),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                const Spacer(),
+                                IconButton(
+                                  tooltip: 'Chat Geral Lateral & Posição',
+                                  icon: Icon(Icons.forum_rounded,
+                                      color: _showSideChat
+                                          ? Colors.greenAccent
+                                          : Colors.white70,
+                                      size: 20),
+                                  onPressed: _openSideChatConfigModal,
                                 ),
-                              ),
-                            ],
-                          ],
+                                IconButton(
+                                  tooltip: 'Personalizar Grelha & RGB',
+                                  icon: const Icon(Icons.tune_rounded,
+                                      color: Colors.amberAccent, size: 20),
+                                  onPressed: _openDeckSettingsSheet,
+                                ),
+                                IconButton(
+                                  tooltip: 'Emparelhar 2.º Equipamento',
+                                  icon: const Icon(
+                                      Icons.cast_connected_rounded,
+                                      color: Color(0xFF38BDF8),
+                                      size: 20),
+                                  onPressed: _openPairDeviceDialog,
+                                ),
+                                IconButton(
+                                  tooltip: 'Manual & Guião TikTok / PC',
+                                  icon: const Icon(Icons.help_outline_rounded,
+                                      color: Colors.white70, size: 20),
+                                  onPressed: _openDeckHelpTutorialDialog,
+                                ),
+                                IconButton(
+                                  tooltip: 'Ecrã Completo 100% Real',
+                                  icon: const Icon(Icons.fullscreen_rounded,
+                                      color: Colors.white, size: 22),
+                                  onPressed: () =>
+                                      _setTrueBorderlessFullScreen(true),
+                                ),
+                                const Spacer(),
+                                IconButton(
+                                  tooltip: 'Fechar Stream Deck (Início)',
+                                  icon: const Icon(Icons.close_rounded,
+                                      size: 22, color: Colors.white70),
+                                  onPressed: widget.onMinimizeDeck,
+                                ),
+                              ],
+                            ),
+                          ),
+                        Expanded(
+                          child: Padding(
+                            padding:
+                                EdgeInsets.all(_borderlessFullMode ? 4.0 : 8.0),
+                            child: contentArea,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
+                    if (_borderlessFullMode)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Material(
+                          color: Colors.black.withOpacity(0.55),
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            tooltip: 'Sair do Ecrã Completo',
+                            icon: const Icon(Icons.fullscreen_exit_rounded,
+                                color: Colors.white70, size: 20),
+                            onPressed: () =>
+                                _setTrueBorderlessFullScreen(false),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
