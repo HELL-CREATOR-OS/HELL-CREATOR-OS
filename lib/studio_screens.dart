@@ -329,6 +329,7 @@ class ControlCenterScreen extends StatefulWidget {
 }
 
 class _ControlCenterScreenState extends State<ControlCenterScreen> {
+  final TextEditingController _msgCtrl = TextEditingController();
   final TextEditingController _cockpitChatCtrl = TextEditingController();
   final TextEditingController _pollQuestionCtrl = TextEditingController(
     text: 'Qual o próximo desafio da live?',
