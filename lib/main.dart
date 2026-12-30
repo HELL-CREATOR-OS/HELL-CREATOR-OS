@@ -1028,8 +1028,9 @@ class _MainShellState extends State<MainShell> {
                         value: 'Facebook Live / Gaming',
                         child: Text('Facebook Live / Gaming')),
                     DropdownMenuItem(
-                        value: 'Live Direta (Telemóvel / Tablet)',
-                        child: Text('Live Direta (Telemóvel / Tablet)')),
+                        value: 'App Mobile (Live Direta sem PC)',
+                    child: Text('App Mobile (Live Direta sem PC)'),
+
                   ],
                   onChanged: (v) =>
                       setDialogState(() => _selectedEncoder = v ?? ''),
@@ -1581,45 +1582,83 @@ class _MainShellState extends State<MainShell> {
 
               if (_isAssistCardExpanded) ...[
                 const Divider(height: 12, color: Colors.white12),
-                ...moduleLabels.map((m) {
-                  final k = m['key'] as String;
-                  final isOn = _assistModules[k] ?? true;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      children: [
-                        Icon(m['icon'] as IconData,
-                            size: 16,
-                            color: isOn
-                                ? const Color(0xFF10B981)
-                                : Colors.white38),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            m['label'] as String,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: isOn ? Colors.white : Colors.white54,
-                            ),
+                                      ...moduleLabels.map((m) {
+                        final modKey = m['key'] as String;
+                        final modOn = _assistModules[modKey] ?? true;
+                        const modTargetIdx = <String, int>{
+                          'chat': 1,
+                          'gifts': 4,
+                          'tts': 5,
+                          'donations': 4,
+                          'goals': 4,
+                          'overlays': 3,
+                        };
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => setState(() =>
+                                      _selectedIndex =
+                                          modTargetIdx[modKey] ?? 1),
+                                  child: Padding(
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 5),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          m['icon'] as IconData,
+                                          size: 16,
+                                          color: modOn
+                                              ? const Color(0xFF38BDF8)
+                                              : Colors.white38,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            m['label'] as String,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: modOn
+                                                  ? Colors.white
+                                                  : Colors.white54,
+                                            ),
+                                          ),
+                                        ),
+                                        const Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 18,
+                                          color: Color(0xFF38BDF8),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Switch(
+                                value: modOn,
+                                activeColor: const Color(0xFF10B981),
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                onChanged: (v) {
+                                  setState(() {
+                                    _assistModules[modKey] = v;
+                                    if (modKey == 'tts') _ttsEnabled = v;
+                                    if (modKey == 'gifts') {
+                                      _allGiftsEnabled = v;
+                                    }
+                                  });
+                                },
+                              ),
+                            ],
                           ),
-                        ),
-                        Switch(
-                          value: isOn,
-                          activeColor: const Color(0xFF10B981),
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          onChanged: (v) =>
-                              setState(() => _assistModules[k] = v),
-                        ),
-                      ],
-                    ),
-                  );
-                }),
-              ],
-            ],
-          ),
-        ),
+                        );
+                      }),
+
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(14),
@@ -1721,7 +1760,7 @@ class _MainShellState extends State<MainShell> {
       'PRISM Live Studio',
       'XSplit / vMix',
       'Facebook Live / Gaming',
-      'Live Direta (Telemóvel / Tablet)',
+      'App Mobile (Live Direta sem PC)',
     ];
 
     final String currentLabel = online
