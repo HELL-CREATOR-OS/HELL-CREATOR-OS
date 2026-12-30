@@ -1030,7 +1030,7 @@ class _MainShellState extends State<MainShell> {
                     DropdownMenuItem(
                         value: 'App Mobile (Live Direta sem PC)',
                     child: Text('App Mobile (Live Direta sem PC)'),
-
+                  ),
                   ],
                   onChanged: (v) =>
                       setDialogState(() => _selectedEncoder = v ?? ''),
