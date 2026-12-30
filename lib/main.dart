@@ -1658,6 +1658,9 @@ class _MainShellState extends State<MainShell> {
                           );
                         }),
                       ],
+                    ],
+                  ),
+                ),
 
         const SizedBox(height: 12),
         Container(
