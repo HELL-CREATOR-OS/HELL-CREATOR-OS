@@ -427,9 +427,19 @@ class LivePlatformConnector {
   WebSocket? _ws;
   Timer? _pollTimer;
   Timer? _pingTimer;
+  Timer? _waitLiveTimer;
   bool isConnected = false;
+  bool isWaitingForLive = false;
   String activePlatform = '';
   String activeChannel = '';
+  String currentStatusText = 'Desligado';
+
+  static final ValueNotifier<String> globalLiveStatusNotifier =
+      ValueNotifier<String>('A aguardar ligação');
+  static final ValueNotifier<bool> globalIsLiveNotifier =
+      ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> globalIsWaitingNotifier =
+      ValueNotifier<bool>(false);
 
   static Map<String, dynamic> remoteConfig = <String, dynamic>{};
 
@@ -441,9 +451,23 @@ class LivePlatformConnector {
     required this.onStatusChanged,
   });
 
+  void _emitStatus({
+    required bool connected,
+    required bool waiting,
+    required String msg,
+  }) {
+    isConnected = connected;
+    isWaitingForLive = waiting;
+    currentStatusText = msg;
+    globalIsLiveNotifier.value = connected;
+    globalIsWaitingNotifier.value = waiting;
+    globalLiveStatusNotifier.value = msg;
+    onStatusChanged(connected, msg);
+  }
+
   static Future<Map<String, dynamic>> fetchRemoteConfig() async {
     try {
-           final ghHost = ['raw.', 'githubusercontent.', 'com'].join();
+      final ghHost = ['raw.', 'githubusercontent.', 'com'].join();
       final uri = Uri.https(
         ghHost,
         '/HELL-CREATOR-OS/HELL-CREATOR-OS/main/live_config.json',
@@ -462,7 +486,11 @@ class LivePlatformConnector {
     await disconnect();
     final user = rawUsername.trim().replaceAll('@', '').toLowerCase();
     if (user.isEmpty) {
-      onStatusChanged(false, 'Introduz um nome de utilizador ou canal válido.');
+      _emitStatus(
+        connected: false,
+        waiting: false,
+        msg: 'Introduz um nome de utilizador ou canal válido.',
+      );
       return;
     }
     activePlatform = platform.toLowerCase();
@@ -472,26 +500,65 @@ class LivePlatformConnector {
       await fetchRemoteConfig();
     }
 
+    await _attemptPlatformConnect();
+
+    if (!isConnected && isWaitingForLive) {
+      _waitLiveTimer?.cancel();
+      _waitLiveTimer = Timer.periodic(const Duration(seconds: 8), (t) async {
+        if (!isWaitingForLive || isConnected) {
+          t.cancel();
+          return;
+        }
+        await _attemptPlatformConnect();
+      });
+    }
+  }
+
+  Future<void> _attemptPlatformConnect() async {
     if (activePlatform == 'twitch') {
-      await _connectTwitchIrc(user);
+      await _connectTwitchIrc(activeChannel);
     } else if (activePlatform == 'kick') {
-      await _connectKickChat(user);
+      await _connectKickChat(activeChannel);
     } else if (activePlatform == 'tiktok') {
-      await _connectTikTokWebcast(user);
+      await _connectTikTokWebcast(activeChannel);
     } else if (activePlatform == 'youtube') {
-      await _connectYouTubeLive(user);
+      await _connectYouTubeLive(activeChannel);
     }
   }
 
   Future<void> _connectTwitchIrc(String channel) async {
     try {
+      bool isLiveNow = false;
+      try {
+        final uptimeRes = await http
+            .get(Uri.https('decapi.me', '/twitch/uptime/$channel'))
+            .timeout(const Duration(seconds: 5));
+        final body = uptimeRes.body.toLowerCase();
+        isLiveNow = uptimeRes.statusCode == 200 &&
+            !body.contains('offline') &&
+            !body.contains('not found');
+      } catch (_) {}
+
+      if (!isLiveNow) {
+        _emitStatus(
+          connected: false,
+          waiting: true,
+          msg: '⏳ A aguardar que inicies live na Twitch (#$channel)...',
+        );
+        return;
+      }
+
       final host = ['irc-ws.', 'chat.', 'twitch.', 'tv'].join();
       _ws = await WebSocket.connect('wss://$host:443');
       _ws!.add('PASS SCHMOOPIIE');
       _ws!.add('NICK justinfan${10000 + DateTime.now().millisecond}');
       _ws!.add('JOIN #$channel');
-      isConnected = true;
-      onStatusChanged(true, '🟢 Twitch AO VIVO ligado (#$channel)');
+      _waitLiveTimer?.cancel();
+      _emitStatus(
+        connected: true,
+        waiting: false,
+        msg: '🟢 Twitch AO VIVO detetado (#$channel)',
+      );
 
       Future<void> pollViewers() async {
         try {
@@ -523,24 +590,39 @@ class LivePlatformConnector {
           }
         }
       }, onDone: () {
-        isConnected = false;
-        onStatusChanged(false, '⚫ A ligação Twitch terminou.');
+        _emitStatus(
+          connected: false,
+          waiting: false,
+          msg: '⚫ Transmissão Twitch terminada.',
+        );
       });
     } catch (_) {
-      isConnected = false;
-      onStatusChanged(false, '❌ Não foi possível ligar ao canal Twitch.');
+      _emitStatus(
+        connected: false,
+        waiting: true,
+        msg: '⏳ A aguardar que inicies live na Twitch (#$channel)...',
+      );
     }
   }
 
   Future<void> _connectKickChat(String channel) async {
     try {
       final kickHost = ['kick.', 'com'].join();
-      final res =
-          await http.get(Uri.https(kickHost, '/api/v2/channels/$channel'));
+      final res = await http
+          .get(Uri.https(kickHost, '/api/v2/channels/$channel'))
+          .timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
-        final viewers =
-            (data['livestream']?['viewer_count'] as num?)?.toInt() ?? 0;
+        final livestream = data['livestream'];
+        if (livestream == null) {
+          _emitStatus(
+            connected: false,
+            waiting: true,
+            msg: '⏳ A aguardar que inicies live na Kick ($channel)...',
+          );
+          return;
+        }
+        final viewers = (livestream['viewer_count'] as num?)?.toInt() ?? 0;
         LocalObsServer.platformViewers['Kick'] = viewers;
         final chatroomId = data['chatroom']?['id'];
         if (chatroomId != null) {
@@ -551,9 +633,12 @@ class LivePlatformConnector {
             'event': 'pusher:subscribe',
             'data': {'auth': '', 'channel': 'chatrooms.$chatroomId.v2'}
           }));
-          isConnected = true;
-          onStatusChanged(
-              true, '🟢 Kick AO VIVO ligado ($channel · $viewers espetadores)');
+          _waitLiveTimer?.cancel();
+          _emitStatus(
+            connected: true,
+            waiting: false,
+            msg: '🟢 Kick AO VIVO detetado ($channel · $viewers espetadores)',
+          );
           _ws!.listen((raw) {
             final pkt = jsonDecode(raw.toString());
             if (pkt['event'] == 'App\\Events\\ChatMessageEvent') {
@@ -569,11 +654,20 @@ class LivePlatformConnector {
           return;
         }
       }
-      onStatusChanged(false, '❌ Canal Kick "$channel" não encontrado.');
+      _emitStatus(
+        connected: false,
+        waiting: true,
+        msg: '⏳ A aguardar que inicies live na Kick ($channel)...',
+      );
     } catch (_) {
-      onStatusChanged(false, '❌ Erro de rede ao ligar ao Kick.');
+      _emitStatus(
+        connected: false,
+        waiting: true,
+        msg: '⏳ A aguardar que inicies live na Kick ($channel)...',
+      );
     }
   }
+
   Future<void> _connectTikTokWebcast(String username) async {
     try {
       final ua = (remoteConfig['tiktok']?['userAgent'] ??
@@ -586,7 +680,7 @@ class LivePlatformConnector {
       req.headers.set('Accept',
           'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8');
       req.headers.set('Accept-Language', 'pt-PT,pt;q=0.9,en;q=0.8');
-      final res = await req.close().timeout(const Duration(seconds: 10));
+      final res = await req.close().timeout(const Duration(seconds: 9));
 
       final cookies = res.cookies.map((c) => '${c.name}=${c.value}').join('; ');
       final html = await utf8.decodeStream(res);
@@ -595,10 +689,15 @@ class LivePlatformConnector {
       final roomMatch = RegExp(r'"roomId"\s*:\s*"(\d+)"').firstMatch(html) ??
           RegExp(r'room_id=(\d+)').firstMatch(html);
       final viewerMatch = RegExp(r'"userCount"\s*:\s*(\d+)').firstMatch(html);
+      final isLiveStatus = html.contains('"status":2') ||
+          (roomMatch != null && !html.contains('"status":4'));
 
-      if (roomMatch == null) {
-        isConnected = false;
-        onStatusChanged(false, '⚠️ @$username não está em live no TikTok agora.');
+      if (roomMatch == null || !isLiveStatus) {
+        _emitStatus(
+          connected: false,
+          waiting: true,
+          msg: '⏳ A aguardar que inicies live no TikTok (@$username)...',
+        );
         return;
       }
 
@@ -622,9 +721,12 @@ class LivePlatformConnector {
         },
       );
 
-      isConnected = true;
-      onStatusChanged(
-          true, '🟢 TikTok LIVE AO VIVO ligado (@$username · $viewers espetadores)');
+      _waitLiveTimer?.cancel();
+      _emitStatus(
+        connected: true,
+        waiting: false,
+        msg: '🟢 TikTok LIVE AO VIVO detetado (@$username · $viewers espetadores)',
+      );
 
       _pingTimer = Timer.periodic(const Duration(seconds: 10), (_) {
         try {
@@ -651,16 +753,24 @@ class LivePlatformConnector {
           _parseTikTokProtobufFrame(Uint8List.fromList(rawPacket));
         }
       }, onDone: () {
-        isConnected = false;
-        onStatusChanged(false, '⚫ Ligação TikTok LIVE terminada.');
+        _emitStatus(
+          connected: false,
+          waiting: false,
+          msg: '⚫ Transmissão TikTok LIVE terminada.',
+        );
       }, onError: (_) {
-        isConnected = false;
-        onStatusChanged(false, '⚠️ Erro na ligação WebSocket do TikTok.');
+        _emitStatus(
+          connected: false,
+          waiting: false,
+          msg: '⚠️ Ligação WebSocket TikTok interrompida.',
+        );
       });
     } catch (_) {
-      isConnected = false;
-      onStatusChanged(
-          false, '❌ Não foi possível abrir a sala TikTok LIVE de @$username.');
+      _emitStatus(
+        connected: false,
+        waiting: true,
+        msg: '⏳ A aguardar que inicies live no TikTok (@$username)...',
+      );
     }
   }
 
@@ -717,12 +827,27 @@ class LivePlatformConnector {
           'giftName': 'Presente TikTok',
           'message': 'enviou um presente!'
         });
-      } else if (decodedText.contains('WebcastSocialMessage')) {
+      } else if (decodedText.contains('WebcastLikeMessage')) {
+        final readable = RegExp(r'[\p{L}\p{N}_\.\-\s]{2,60}', unicode: true)
+            .allMatches(decodedText)
+            .map((m) => m.group(0)!.trim())
+            .where((s) => s.length >= 2 && !s.contains('Webcast'))
+            .toList();
+        final sender = readable.isNotEmpty ? readable.first : 'Fã TikTok';
         onLiveEvent({
           'platform': 'tiktok',
-          'type': 'follow',
-          'user': 'Novo Seguidor',
-          'message': 'seguiu o canal!'
+          'type': 'like',
+          'user': sender,
+          'count': 15,
+          'message': 'enviou likes na live!'
+        });
+      } else if (decodedText.contains('WebcastSocialMessage')) {
+        final isShare = decodedText.toLowerCase().contains('share');
+        onLiveEvent({
+          'platform': 'tiktok',
+          'type': isShare ? 'share' : 'follow',
+          'user': isShare ? 'Apoiante' : 'Novo Seguidor',
+          'message': isShare ? 'partilhou a live!' : 'seguiu o canal!'
         });
       }
     } catch (_) {}
@@ -747,8 +872,12 @@ class LivePlatformConnector {
         final apiKey = keyMatch.group(1)!;
         LocalObsServer.platformViewers['YouTube'] =
             int.tryParse(viewMatch?.group(1) ?? '0') ?? 0;
-        isConnected = true;
-        onStatusChanged(true, '🟢 YouTube LIVE ligado (@$channelHandle)');
+        _waitLiveTimer?.cancel();
+        _emitStatus(
+          connected: true,
+          waiting: false,
+          msg: '🟢 YouTube LIVE AO VIVO detetado (@$channelHandle)',
+        );
 
         _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
           try {
@@ -798,17 +927,24 @@ class LivePlatformConnector {
           } catch (_) {}
         });
       } else {
-        isConnected = false;
-        onStatusChanged(false,
-            '⚠️ @$channelHandle não está em transmissão ao vivo no YouTube agora.');
+        _emitStatus(
+          connected: false,
+          waiting: true,
+          msg: '⏳ A aguardar que inicies live no YouTube (@$channelHandle)...',
+        );
       }
     } catch (_) {
-      isConnected = false;
-      onStatusChanged(false, '❌ Erro ao ligar ao chat ao vivo do YouTube.');
+      _emitStatus(
+        connected: false,
+        waiting: true,
+        msg: '⏳ A aguardar que inicies live no YouTube (@$channelHandle)...',
+      );
     }
   }
 
   Future<void> disconnect() async {
+    _waitLiveTimer?.cancel();
+    _waitLiveTimer = null;
     _pollTimer?.cancel();
     _pollTimer = null;
     _pingTimer?.cancel();
@@ -818,6 +954,10 @@ class LivePlatformConnector {
     } catch (_) {}
     _ws = null;
     isConnected = false;
+    isWaitingForLive = false;
+    globalIsLiveNotifier.value = false;
+    globalIsWaitingNotifier.value = false;
+    globalLiveStatusNotifier.value = 'Desligado';
   }
 }
 
