@@ -26,6 +26,9 @@ import 'music_and_social.dart';
 import 'platform_logos.dart';
 import 'studio_screens.dart';
 import 'user_profile_screen.dart';
+class HellImmersiveController {
+  static final ValueNotifier<bool> isFullScreen = ValueNotifier<bool>(false);
+}
 
 bool get isDesktopPlatform =>
     !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
@@ -2660,129 +2663,143 @@ class _MainShellState extends State<MainShell> {
         ),
       );
     }
-
-       return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        if (_mobileScaffoldKey.currentState?.isDrawerOpen ?? false) {
-          Navigator.of(context).pop();
-          return;
-        }
-        if (_selectedIndex != 0) {
-          setState(() => _selectedIndex = 0);
-          return;
-        }
-        final now = DateTime.now();
-        if (_lastBackPressAt == null ||
-            now.difference(_lastBackPressAt!) > const Duration(seconds: 2)) {
-          _lastBackPressAt = now;
-          _showSnack('Desliza novamente para minimizar/sair da app.');
-        } else {
-          SystemNavigator.pop();
-        }
-      },
-      child: Scaffold(
-
-      key: _mobileScaffoldKey,
-      drawer: Drawer(
-        backgroundColor: const Color(0xFF04091A),
-        child: _buildUnifiedNavigationMenu(isDrawer: true),
-      ),
-      appBar: _selectedIndex == 0
-          ? AppBar(
-              toolbarHeight: 60,
-              leading: IconButton(
-                tooltip: 'Menu Completo',
-                icon: const Icon(Icons.menu_rounded,
-                    color: Color(0xFF38BDF8), size: 26),
-                onPressed: () => _mobileScaffoldKey.currentState?.openDrawer(),
-              ),
-              centerTitle: true,
-              title: const Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'HELL CREATOR',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 17,
-                      letterSpacing: 3.0,
-                      color: Colors.white,
-                      height: 1.05,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'O CONTROLO ESTÁ NAS TUAS MÃOS',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 8.5,
-                      letterSpacing: 1.2,
-                      color: Color(0xFF38BDF8),
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: Center(
-                    child: SizedBox(
-                      width: 38,
-                      height: 38,
-                      child: TopLeftProfileAvatarButton(
-                        user: widget.user,
-                        onUserUpdated: (updated) {
-                          setState(() {
-                            widget.user.clear();
-                            widget.user.addAll(updated);
-                          });
-                        },
-                        onAccountDeletedOrSuspended: () {
-                          if (mounted) {
-                            Navigator.of(context)
-                                .pushNamedAndRemoveUntil('/', (route) => false);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : AppBar(
-              toolbarHeight: 50,
-              leading: IconButton(
-                tooltip: 'Voltar ao Início',
-                icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                    size: 18, color: Color(0xFF38BDF8)),
-                onPressed: () => setState(() => _selectedIndex = 0),
-              ),
-              title: Text(
-                (_allNavigationSections.firstWhere(
-                  (e) => e['idx'] == _selectedIndex,
-                  orElse: () => {'label': 'HELL CREATOR'},
-                )['label'])
-                    .toString(),
-                style:
-                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
-              ),
-              actions: [
-                IconButton(
-                  tooltip: 'Menu Completo',
-                  icon:
-                      const Icon(Icons.menu_rounded, color: Color(0xFF38BDF8)),
-                  onPressed: () =>
-                      _mobileScaffoldKey.currentState?.openDrawer(),
-                ),
-              ],
+    return ValueListenableBuilder<bool>(
+      valueListenable: HellImmersiveController.isFullScreen,
+      builder: (context, isFullScreen, _) {
+        final hideTopBar = isFullScreen || _selectedIndex == 2;
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            if (HellImmersiveController.isFullScreen.value) {
+              HellImmersiveController.isFullScreen.value = false;
+              return;
+            }
+            if (_mobileScaffoldKey.currentState?.isDrawerOpen ?? false) {
+              Navigator.of(context).pop();
+              return;
+            }
+            if (_selectedIndex != 0) {
+              setState(() => _selectedIndex = 0);
+              return;
+            }
+            final now = DateTime.now();
+            if (_lastBackPressAt == null ||
+                now.difference(_lastBackPressAt!) >
+                    const Duration(seconds: 2)) {
+              _lastBackPressAt = now;
+              _showSnack('Desliza novamente para minimizar/sair da app.');
+            } else {
+              SystemNavigator.pop();
+            }
+          },
+          child: Scaffold(
+            key: _mobileScaffoldKey,
+            drawer: Drawer(
+              backgroundColor: const Color(0xFF070C1B),
+              child: _buildUnifiedNavigationMenu(isDrawer: true),
             ),
-           body: IndexedStack(
-        index: _selectedIndex.clamp(0, screens.length - 1),
-        children: screens,
-      ),
-      ),
+            appBar: hideTopBar
+                ? null
+                : (_selectedIndex == 0
+                    ? AppBar(
+                        toolbarHeight: 60,
+                        leading: IconButton(
+                          tooltip: 'Menu Completo',
+                          icon: const Icon(Icons.menu_rounded,
+                              color: Color(0xFF38BDF8), size: 26),
+                          onPressed: () =>
+                              _mobileScaffoldKey.currentState?.openDrawer(),
+                        ),
+                        centerTitle: true,
+                        title: const Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'HELL CREATOR',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 17,
+                                letterSpacing: 3.0,
+                                color: Colors.white,
+                                height: 1.05,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'O CONTROLO ESTÁ NAS TUAS MÃOS',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 8.5,
+                                letterSpacing: 1.2,
+                                color: Color(0xFF38BDF8),
+                              ),
+                            ),
+                          ],
+                        ),
+                        actions: [
+                          Padding(
+                            padding: const EdgeInsets.only(right: 12),
+                            child: Center(
+                              child: SizedBox(
+                                width: 38,
+                                height: 38,
+                                child: TopLeftProfileAvatarButton(
+                                  user: widget.user,
+                                  onUserUpdated: (updated) {
+                                    setState(() {
+                                      widget.user.clear();
+                                      widget.user.addAll(updated);
+                                    });
+                                  },
+                                  onAccountDeletedOrSuspended: () {
+                                    if (mounted) {
+                                      Navigator.of(context)
+                                          .pushNamedAndRemoveUntil(
+                                              '/', (route) => false);
+                                    }
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : AppBar(
+                        toolbarHeight: 50,
+                        leading: IconButton(
+                          tooltip: 'Abrir Menu Lateral',
+                          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                              size: 18, color: Color(0xFF38BDF8)),
+                          onPressed: () =>
+                              _mobileScaffoldKey.currentState?.openDrawer(),
+                        ),
+                        title: Text(
+                          (_allNavigationSections.firstWhere(
+                            (e) => e['idx'] == _selectedIndex,
+                            orElse: () => {'label': 'HELL CREATOR'},
+                          )['label'])
+                              .toString(),
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w900),
+                        ),
+                        actions: [
+                          IconButton(
+                            tooltip: 'Fechar e Voltar ao Início',
+                            icon: const Icon(Icons.close_rounded,
+                                size: 22, color: Colors.white70),
+                            onPressed: () =>
+                                setState(() => _selectedIndex = 0),
+                          ),
+                        ],
+                      )),
+            body: IndexedStack(
+              index: _selectedIndex.clamp(0, screens.length - 1),
+              children: screens,
+            ),
+          ),
+        );
+      },
     );
   }
 }
