@@ -285,6 +285,7 @@ class StudioVectorBadge extends StatelessWidget {
     }
   }
 }
+
 class LiveOverlaysStudioScreen extends StatefulWidget {
   final Function(String, dynamic)? onSendDeckCommand;
 
@@ -300,7 +301,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
   late AnimationController _animCtrl;
   final FlutterTts _tts = FlutterTts();
 
-   bool _isVerticalStage = true;
+  bool _isVerticalStage = true;
   bool _isFullScreenStage = false;
   bool _monochromeMode = false;
   String? _selectedWidgetKey;
@@ -576,7 +577,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     });
   }
 
-   Future<void> _toggleOverlayFullScreen(bool enable) async {
+  Future<void> _toggleOverlayFullScreen(bool enable) async {
     setState(() => _isFullScreenStage = enable);
     HellImmersiveController.isFullScreen.value = enable;
     if (enable && !_isVerticalStage) {
@@ -600,7 +601,6 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     _tts.stop();
     super.dispose();
   }
-
   void _triggerCelebrationBanner({
     required String type,
     required String user,
@@ -779,7 +779,6 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
       ),
     );
   }
-
   void _openGiftCounterConfigDialog() {
     final giftCtrl = TextEditingController(text: _counterGiftName);
     final targetCtrl = TextEditingController(text: '$_counterTarget');
@@ -905,6 +904,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
       ),
     );
   }
+
   void _resetAllSessionCounters() {
     setState(() {
       _topGiftUser = 'Aguardar Presente';
@@ -995,7 +995,6 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
       );
     }
   }
-
   @override
   Widget build(BuildContext context) {
     final obsAllUrl =
@@ -1007,352 +1006,194 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     final pollQuestion = (pollData['question'] ?? 'Votação ao Vivo').toString();
     final pollOpts = (pollData['options'] as List?) ?? [];
 
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        backgroundColor: const Color(0xFF090B10),
-        body: Stack(
-          children: [
-            Column(
+    return PopScope(
+      canPop: !_isFullScreenStage,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isFullScreenStage) {
+          _toggleOverlayFullScreen(false);
+        }
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onScaleUpdate: (details) {
+          if (details.pointerCount >= 2 &&
+              details.scale < 0.82 &&
+              _isFullScreenStage) {
+            _toggleOverlayFullScreen(false);
+          }
+        },
+        child: DefaultTabController(
+          length: 3,
+          child: Scaffold(
+            backgroundColor: const Color(0xFF090B10),
+            body: Stack(
               children: [
-                Expanded(
-                  flex: 6,
-                  child: Container(
-                    margin: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF11151F),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFF1E2536)),
-                    ),
-                    child: Column(
-                      children: [
-                                               Row(
-                          children: [
-                            SegmentedButton<bool>(
-                              showSelectedIcon: false,
-                              segments: const [
-                                ButtonSegment<bool>(
-                                  value: true,
-                                  icon: Icon(Icons.stay_current_portrait_rounded,
-                                      size: 15),
-                                  label: Text('Vertical',
-                                      style: TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w800)),
-                                ),
-                                ButtonSegment<bool>(
-                                  value: false,
-                                  icon: Icon(
-                                      Icons.stay_current_landscape_rounded,
-                                      size: 15),
-                                  label: Text('Horizontal',
-                                      style: TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w800)),
-                                ),
-                              ],
-                              selected: {_isVerticalStage},
-                                                          onSelectionChanged: (s) {
-                                setState(() => _isVerticalStage = s.first);
-                                if (_isFullScreenStage) {
-                                  _toggleOverlayFullScreen(true);
-                                }
-                              },
-                            ),
-                            const Spacer(),
-                            IconButton(
-                              tooltip: 'Ecrã Completo 100% Real',
-                              style: IconButton.styleFrom(
-                                backgroundColor: const Color(0xFF1E293B),
+                Column(
+                  children: [
+                    Expanded(
+                      flex: 6,
+                      child: Container(
+                        margin: _isFullScreenStage
+                            ? EdgeInsets.zero
+                            : const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                        padding: _isFullScreenStage
+                            ? EdgeInsets.zero
+                            : const EdgeInsets.all(10),
+                        decoration: _isFullScreenStage
+                            ? const BoxDecoration(color: Color(0xFF090B10))
+                            : BoxDecoration(
+                                color: const Color(0xFF11151F),
+                                borderRadius: BorderRadius.circular(16),
+                                border:
+                                    Border.all(color: const Color(0xFF1E2536)),
                               ),
-                              icon: const Icon(
-                                Icons.fullscreen_rounded,
-                                color: Color(0xFF38BDF8),
-                                size: 20,
-                              ),
-                              onPressed: () => _toggleOverlayFullScreen(true),
-                            ),
-
-
-                            const SizedBox(width: 4),
-                            IconButton(
-                              tooltip: 'Bibliotecas & Molduras',
-                              style: IconButton.styleFrom(
-                                backgroundColor: const Color(0xFF1E78FF),
-                              ),
-                              icon: const Icon(Icons.search_rounded,
-                                  color: Colors.white, size: 19),
-                              onPressed: () => _openOverlayLibrariesSearch(
-                                  applyToKey: _selectedWidgetKey),
-                            ),
-                            const SizedBox(width: 4),
-                            IconButton(
-                              tooltip: 'Copiar URL Geral (/overlay)',
-                              style: IconButton.styleFrom(
-                                backgroundColor: const Color(0xFF0284C7),
-                              ),
-                              icon: const Icon(Icons.copy_rounded,
-                                  color: Colors.white, size: 18),
-                              onPressed: () {
-                                Clipboard.setData(
-                                    ClipboardData(text: obsAllUrl));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                      content: Text(
-                                          'URL Geral copiado: $obsAllUrl')),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 8),
-                        Expanded(
-                          child: Center(
-                            child: AspectRatio(
-                              aspectRatio:
-                                  _isVerticalStage ? 9 / 15.5 : 16 / 9,
-                              child: LayoutBuilder(
-                                builder: (ctx, box) => _buildInteractiveStage(
-                                  box,
-                                  currentSponsor,
-                                  pollQuestion,
-                                  pollOpts,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                                if (!_isFullScreenStage) ...[
-
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF11151F),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF1E2536)),
-                  ),
-                  child: const TabBar(
-                    indicatorColor: Color(0xFF38BDF8),
-                    labelColor: Color(0xFF38BDF8),
-                    unselectedLabelColor: Colors.white60,
-                    labelStyle:
-                        TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
-                    tabs: [
-                      Tab(text: 'Widgets & Skins'),
-                      Tab(text: 'Patrocínios'),
-                      Tab(text: 'Pré-visualizar'),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  flex: 4,
-                  child: TabBarView(
-                    children: [
-                      ListView(
-                        padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-                        children: [
-                          _compactSwitch(
-                              'Moldura de Webcam (16:9 / Circular)',
-                              'webcam_frame'),
-                          _compactSwitch(
-                              'Top Gift (Maior Presente)', 'top_gift'),
-                          _compactSwitch(
-                              'Top Streak (Maior Combo)', 'top_streak'),
-                          ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              'Contador: $_counterGiftName ($_counterCurrent/$_counterTarget)',
-                              style: const TextStyle(
-                                  fontSize: 12.5, fontWeight: FontWeight.w800),
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: 'Meta do Contador',
-                                  icon: const Icon(Icons.pin_rounded,
-                                      size: 18, color: Color(0xFF10B981)),
-                                  onPressed: _openGiftCounterConfigDialog,
-                                ),
-                                IconButton(
-                                  tooltip: 'Estilo & Skin',
-                                  icon: const Icon(Icons.tune_rounded,
-                                      size: 18, color: Color(0xFF38BDF8)),
-                                  onPressed: () =>
-                                      _openWidgetTotalConfigDialog(
-                                          'gift_counter', 'Contador Presentes'),
-                                ),
-                                Switch(
-                                  activeColor: const Color(0xFF38BDF8),
-                                  value:
-                                      _enabledOverlays['gift_counter'] ?? true,
-                                  onChanged: (v) {
-                                    setState(() =>
-                                        _enabledOverlays['gift_counter'] = v);
-                                    _saveStageLayout();
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                          _compactSwitch(
-                              'Votação ao Vivo (!1 - !4)', 'live_poll'),
-                          _compactSwitch(
-                              'Meta Multi-Nível (Nível $_goalLevel)',
-                              'multi_goal'),
-                          _compactSwitch('Jarro de Presentes 3D', 'gift_jar'),
-                          _compactSwitch(
-                              'Rotador de Patrocinadores', 'sponsor_rotator'),
-                        ],
-                      ),
-                      ListView(
-                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-                        children: [
-                          ElevatedButton.icon(
-                            onPressed: _openAddSponsorDialog,
-                            icon: const Icon(Icons.add_rounded, size: 16),
-                            label: const Text('Adicionar Banner / Código',
-                                style: TextStyle(fontSize: 12)),
-                          ),
-                          const SizedBox(height: 8),
-                          ..._creatorSponsors.map((sp) => ListTile(
-                                dense: true,
-                                leading: const Icon(Icons.campaign_rounded,
-                                    color: Color(0xFF38BDF8)),
-                                title: Text(sp['brand'] ?? '',
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 12)),
-                                subtitle: Text(sp['text'] ?? '',
-                                    style: const TextStyle(
-                                        fontSize: 11, color: Colors.white70)),
-                              )),
-                        ],
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            ElevatedButton.icon(
-                              onPressed: () =>
-                                  _previewEventOnStage('follower'),
-                              icon: const Icon(Icons.person_add_alt_1_rounded,
-                                  size: 16),
-                              label: const Text('Testar Seguidor',
-                                  style: TextStyle(fontSize: 12)),
-                            ),
-                            ElevatedButton.icon(
-                              onPressed: () => _previewEventOnStage('gift'),
-                              icon: const Icon(Icons.workspace_premium_rounded,
-                                  size: 16, color: Colors.amberAccent),
-                              label: const Text('Testar Top Gift',
-                                  style: TextStyle(fontSize: 12)),
-                            ),
-                            ElevatedButton.icon(
-                              onPressed: () => _previewEventOnStage('streak'),
-                              icon: const Icon(
-                                  Icons.local_fire_department_rounded,
-                                  size: 16,
-                                  color: Colors.pinkAccent),
-                              label: const Text('Testar Top Streak',
-                                  style: TextStyle(fontSize: 12)),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: _resetAllSessionCounters,
-                              icon: const Icon(Icons.restart_alt_rounded,
-                                  size: 16),
-                              label: const Text('Zerar Sessão',
-                                  style: TextStyle(fontSize: 12)),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                         ],
-              ],
-            ),
-                        if (_isFullScreenStage)
-              Positioned(
-                top: 10,
-                right: 10,
-                child: SafeArea(
-                  child: Material(
-                    color: Colors.black.withOpacity(0.55),
-                    shape: const CircleBorder(),
-                    child: IconButton(
-                      tooltip: 'Sair do Ecrã Completo',
-                      icon: const Icon(Icons.fullscreen_exit_rounded,
-                          color: Colors.white70, size: 20),
-                      onPressed: () => _toggleOverlayFullScreen(false),
-                    ),
-                  ),
-                ),
-              ),
-
-            if (_activeBannerType != null)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Container(
-                    color: Colors.black.withOpacity(0.75),
-                    alignment: Alignment.center,
-                    child: MetallicGlassCard(
-                      accentColor: Colors.amberAccent,
-                      borderRadius: 22,
-                      padding: const EdgeInsets.all(18),
-                      child: SizedBox(
-                        width: 270,
                         child: Column(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const StudioVectorBadge(
-                              kind: 'trophy',
-                              color: Color(0xFFF59E0B),
-                              size: 52,
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              _activeBannerUser.toUpperCase(),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
+                            if (!_isFullScreenStage) ...[
+                              Row(
+                                children: [
+                                  SegmentedButton<bool>(
+                                    showSelectedIcon: false,
+                                    segments: const [
+                                      ButtonSegment<bool>(
+                                        value: true,
+                                        icon: Icon(
+                                            Icons.stay_current_portrait_rounded,
+                                            size: 15),
+                                        label: Text('Vertical',
+                                            style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w800)),
+                                      ),
+                                      ButtonSegment<bool>(
+                                        value: false,
+                                        icon: Icon(
+                                            Icons
+                                                .stay_current_landscape_rounded,
+                                            size: 15),
+                                        label: Text('Horizontal',
+                                            style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w800)),
+                                      ),
+                                    ],
+                                    selected: {_isVerticalStage},
+                                    onSelectionChanged: (s) {
+                                      setState(
+                                          () => _isVerticalStage = s.first);
+                                      if (_isFullScreenStage) {
+                                        _toggleOverlayFullScreen(true);
+                                      }
+                                    },
+                                  ),
+                                  const Spacer(),
+                                  IconButton(
+                                    tooltip: 'Ecrã Completo 100% Real',
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: const Color(0xFF1E293B),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.fullscreen_rounded,
+                                      color: Color(0xFF38BDF8),
+                                      size: 20,
+                                    ),
+                                    onPressed: () =>
+                                        _toggleOverlayFullScreen(true),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    tooltip: 'Bibliotecas & Molduras',
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: const Color(0xFF1E78FF),
+                                    ),
+                                    icon: const Icon(Icons.search_rounded,
+                                        color: Colors.white, size: 19),
+                                    onPressed: () =>
+                                        _openOverlayLibrariesSearch(
+                                            applyToKey: _selectedWidgetKey),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    tooltip: 'Copiar URL Geral (/overlay)',
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: const Color(0xFF0284C7),
+                                    ),
+                                    icon: const Icon(Icons.copy_rounded,
+                                        color: Colors.white, size: 18),
+                                    onPressed: () {
+                                      Clipboard.setData(
+                                          ClipboardData(text: obsAllUrl));
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                            content: Text(
+                                                'URL Geral copiado: $obsAllUrl')),
+                                      );
+                                    },
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _activeBannerDetail,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.amberAccent,
-                              ),
+                              const SizedBox(height: 8),
+                            ],
+                            Expanded(
+                              child: _isFullScreenStage
+                                  ? LayoutBuilder(
+                                      builder: (ctx, box) =>
+                                          _buildInteractiveStage(
+                                        box,
+                                        currentSponsor,
+                                        pollQuestion,
+                                        pollOpts,
+                                      ),
+                                    )
+                                  : Center(
+                                      child: AspectRatio(
+                                        aspectRatio: _isVerticalStage
+                                            ? 9 / 15.5
+                                            : 16 / 9,
+                                        child: LayoutBuilder(
+                                          builder: (ctx, box) =>
+                                              _buildInteractiveStage(
+                                            box,
+                                            currentSponsor,
+                                            pollQuestion,
+                                            pollOpts,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-  Widget _buildInteractiveStage(
+                    if (!_isFullScreenStage) ...[
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF11151F),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFF1E2536)),
+                        ),
+                        child: const TabBar(
+                          indicatorColor: Color(0xFF38BDF8),
+                          labelColor: Color(0xFF38BDF8),
+                          unselectedLabelColor: Colors.white60,
+                          labelStyle: TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.w900),
+                          tabs: [
+                            Tab(text: 'Widgets & Skins'),
+                            Tab(text: 'Patrocínios'),
+                            Tab(text: 'Pré-visualizar'),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        flex: 4,
+                        child: TabBarView(
+                          children: [
+                            ListView(
+    Widget _buildInteractiveStage(
     BoxConstraints box,
     Map<String, String>? currentSponsor,
     String pollQuestion,
@@ -1361,17 +1202,25 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     return GestureDetector(
       onTap: () => setState(() => _selectedWidgetKey = null),
       child: Container(
-        padding: EdgeInsets.all(_isVerticalStage ? 7 : 5),
+        padding: _isFullScreenStage
+            ? EdgeInsets.zero
+            : EdgeInsets.all(_isVerticalStage ? 7 : 5),
         decoration: BoxDecoration(
           color: const Color(0xFF1A1F2E),
-          borderRadius: BorderRadius.circular(_isVerticalStage ? 28 : 14),
-          border: Border.all(
-            color: const Color(0xFF334155),
-            width: _isVerticalStage ? 2.4 : 2.0,
-          ),
+          borderRadius: _isFullScreenStage
+              ? BorderRadius.zero
+              : BorderRadius.circular(_isVerticalStage ? 28 : 14),
+          border: _isFullScreenStage
+              ? null
+              : Border.all(
+                  color: const Color(0xFF334155),
+                  width: _isVerticalStage ? 2.4 : 2.0,
+                ),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(_isVerticalStage ? 21 : 9),
+          borderRadius: _isFullScreenStage
+              ? BorderRadius.zero
+              : BorderRadius.circular(_isVerticalStage ? 21 : 9),
           child: Container(
             decoration: const BoxDecoration(
               gradient: RadialGradient(
@@ -1657,8 +1506,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
       },
     );
   }
-
-    Widget _buildDraggableStageItem({
+  Widget _buildDraggableStageItem({
     required String keyId,
     required String label,
     required double maxW,
@@ -1787,7 +1635,8 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                     setState(() {
                       final delta = (d.delta.dx + d.delta.dy) * 0.008;
                       _widgetScales[keyId] =
-                         ((_widgetScales[keyId] ?? 1.0) + delta).clamp(0.55, 1.9);
+                          ((_widgetScales[keyId] ?? 1.0) + delta)
+                              .clamp(0.55, 1.9);
                     });
                   },
                   onPanEnd: (_) => _saveStageLayout(),
@@ -1810,7 +1659,6 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     );
   }
 }
-
 class _GiftJarPainter extends CustomPainter {
   final List<JarBallParticle> balls;
   _GiftJarPainter(this.balls);
