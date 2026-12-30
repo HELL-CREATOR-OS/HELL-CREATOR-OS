@@ -8,6 +8,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'deck_media_search.dart';
 import 'live_connectors.dart';
+import 'main.dart';
 
 class LiveSupporter {
   final String name;
@@ -575,8 +576,23 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
     });
   }
 
+   Future<void> _toggleOverlayFullScreen(bool enable) async {
+    setState(() => _isFullScreenStage = enable);
+    HellImmersiveController.isFullScreen.value = enable;
+    if (enable && !_isVerticalStage) {
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+    } else {
+      await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    }
+  }
+
   @override
   void dispose() {
+    HellImmersiveController.isFullScreen.value = false;
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     _animCtrl.dispose();
     _physicsTimer?.cancel();
     _bannerTimer?.cancel();
@@ -1037,27 +1053,28 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                 ),
                               ],
                               selected: {_isVerticalStage},
-                              onSelectionChanged: (s) =>
-                                  setState(() => _isVerticalStage = s.first),
+                                                          onSelectionChanged: (s) {
+                                setState(() => _isVerticalStage = s.first);
+                                if (_isFullScreenStage) {
+                                  _toggleOverlayFullScreen(true);
+                                }
+                              },
                             ),
                             const Spacer(),
                             IconButton(
-                              tooltip: _isFullScreenStage
-                                  ? 'Sair do Ecrã Completo'
-                                  : 'Ecrã Completo do Palco',
+                              tooltip: 'Ecrã Completo 100% Real',
                               style: IconButton.styleFrom(
                                 backgroundColor: const Color(0xFF1E293B),
                               ),
-                              icon: Icon(
-                                _isFullScreenStage
-                                    ? Icons.fullscreen_exit_rounded
-                                    : Icons.fullscreen_rounded,
-                                color: const Color(0xFF38BDF8),
+                              icon: const Icon(
+                                Icons.fullscreen_rounded,
+                                color: Color(0xFF38BDF8),
                                 size: 20,
                               ),
-                              onPressed: () => setState(() =>
-                                  _isFullScreenStage = !_isFullScreenStage),
+                              onPressed: () => _toggleOverlayFullScreen(true),
                             ),
+
+
                             const SizedBox(width: 4),
                             IconButton(
                               tooltip: 'Bibliotecas & Molduras',
@@ -1265,6 +1282,24 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                          ],
               ],
             ),
+                        if (_isFullScreenStage)
+              Positioned(
+                top: 10,
+                right: 10,
+                child: SafeArea(
+                  child: Material(
+                    color: Colors.black.withOpacity(0.55),
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: 'Sair do Ecrã Completo',
+                      icon: const Icon(Icons.fullscreen_exit_rounded,
+                          color: Colors.white70, size: 20),
+                      onPressed: () => _toggleOverlayFullScreen(false),
+                    ),
+                  ),
+                ),
+              ),
+
             if (_activeBannerType != null)
               Positioned.fill(
                 child: IgnorePointer(
