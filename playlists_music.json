@@ -1,1 +1,184 @@
-
+{
+  "version": 1,
+  "folders": [
+    {
+      "name": "Condução Noturna & Chill Real",
+      "icon": "night_drive",
+      "safeForLive": true,
+      "tracks": [
+        {
+          "title": "Nightride FM · Condução Noturna & Synthwave 24/7",
+          "subtitle": "Synthwave & Outrun · Qualidade Estúdio · Stream-Safe",
+          "streamId": "nightride_main"
+        },
+        {
+          "title": "Chillsynth FM · Estradas à Noite & Foco",
+          "subtitle": "Ambient Chillwave · Sem Copyright",
+          "streamId": "nightride_chillsynth"
+        },
+        {
+          "title": "Lofi Girl · Beats Noturnos & Estúdio 24/7",
+          "subtitle": "Lo-Fi Hip Hop Real · Stream-Safe",
+          "streamId": "lofi_girl"
+        },
+        {
+          "title": "SomaFM Groove Salad · Chillout & Lounge",
+          "subtitle": "Downtempo & Ambient · Stream-Safe",
+          "streamId": "somafm_groovesalad"
+        }
+      ]
+    },
+    {
+      "name": "Gaming & DJs (Energia Sem Copyright)",
+      "icon": "gaming_dj",
+      "safeForLive": true,
+      "tracks": [
+        {
+          "title": "Datawave FM · Electronic & Cyberpunk Gaming",
+          "subtitle": "Electronic & Darksynth · Stream-Safe",
+          "streamId": "nightride_datawave"
+        },
+        {
+          "title": "SomaFM DEF CON · Tech & Electronic Mix",
+          "subtitle": "Electronic & Bass · Stream-Safe",
+          "streamId": "somafm_defcon"
+        },
+        {
+          "title": "EBSM FM · High Energy Electronic & Club",
+          "subtitle": "Electronic Dance · Stream-Safe",
+          "streamId": "nightride_ebsm"
+        }
+      ]
+    },
+    {
+      "name": "Chuva, Trovoada & Natureza Real",
+      "icon": "rain_nature",
+      "safeForLive": true,
+      "tracks": [
+        {
+          "title": "Chuva Forte & Trovoada Distante (Gravação Real Stereo)",
+          "subtitle": "Som Real de Tempestade · Loop Contínuo",
+          "streamId": "nature_rain_thunder"
+        },
+        {
+          "title": "Chuva Suave na Floresta & Vento Noturno (Real)",
+          "subtitle": "Gravação de Campo Stereo · Ambiente Tranquilo",
+          "streamId": "nature_forest_rain"
+        },
+        {
+          "title": "Lareira a Crepitar & Noite Calma (Áudio Real)",
+          "subtitle": "Fogueira Real · Ideal para Just Chatting",
+          "streamId": "nature_fireplace"
+        }
+      ]
+    },
+    {
+      "name": "Natal & Época Festiva (Acústico & Melancólico)",
+      "icon": "christmas",
+      "safeForLive": true,
+      "tracks": [
+        {
+          "title": "SomaFM Christmas Lounge · Natal Chill & Acústico",
+          "subtitle": "Clássicos de Natal Suaves · 24/7",
+          "streamId": "somafm_christmas"
+        },
+        {
+          "title": "SomaFM Jolly Ol' Soul · Natal Clássico & Soul",
+          "subtitle": "Ambiente Festivo Real",
+          "streamId": "somafm_jollysoul"
+        },
+        {
+          "title": "Piano de Natal Melancólico & Inverno (Instrumental Real)",
+          "subtitle": "Piano Acústico · Sem Copyright",
+          "streamId": "piano_christmas_real"
+        }
+      ]
+    },
+    {
+      "name": "Dia dos Namorados & Piano Romântico",
+      "icon": "valentine",
+      "safeForLive": true,
+      "tracks": [
+        {
+          "title": "SomaFM Lush · Vozes Suaves & Ambiente Romântico",
+          "subtitle": "Chill & Melancólico · Estúdio",
+          "streamId": "somafm_lush"
+        },
+        {
+          "title": "Piano Romântico & Noite Estrelada (Instrumental Real)",
+          "subtitle": "Piano Acústico Suave · CC0",
+          "streamId": "piano_romantic_real"
+        }
+      ]
+    },
+    {
+      "name": "Verão & Inverno (Estações)",
+      "icon": "seasons",
+      "safeForLive": true,
+      "tracks": [
+        {
+          "title": "Verão · SomaFM Suburbs of Goa & Sunset Vibes",
+          "subtitle": "Sunset & Praia · Chill",
+          "streamId": "somafm_goa"
+        },
+        {
+          "title": "Inverno · SomaFM Drone Zone (Frio & Atmosférico)",
+          "subtitle": "Ambient Profundo · Noites de Inverno",
+          "streamId": "somafm_dronezone"
+        }
+      ]
+    },
+    {
+      "name": "Rádios Ao Vivo (Portugal, França & Espanha)",
+      "icon": "radio",
+      "safeForLive": false,
+      "tracks": [
+        {
+          "title": "Rádio Comercial (Portugal)",
+          "subtitle": "Portugal · Emissão Direta",
+          "streamId": "radio_pt_comercial"
+        },
+        {
+          "title": "RFM (Portugal)",
+          "subtitle": "Portugal · Emissão Direta",
+          "streamId": "radio_pt_rfm"
+        },
+        {
+          "title": "Mega Hits (Portugal)",
+          "subtitle": "Portugal · Emissão Direta",
+          "streamId": "radio_pt_megahits"
+        },
+        {
+          "title": "Cidade FM (Portugal)",
+          "subtitle": "Portugal · Emissão Direta",
+          "streamId": "radio_pt_cidade"
+        },
+        {
+          "title": "NRJ France (França)",
+          "subtitle": "França · Hits & Dance",
+          "streamId": "radio_fr_nrj"
+        },
+        {
+          "title": "Skyrock FM (França)",
+          "subtitle": "França · Urban & Hip-Hop",
+          "streamId": "radio_fr_skyrock"
+        },
+        {
+          "title": "Fun Radio France (França)",
+          "subtitle": "França · DJ & Club",
+          "streamId": "radio_fr_fun"
+        },
+        {
+          "title": "LOS40 España (Espanha)",
+          "subtitle": "Espanha · Emissão Direta",
+          "streamId": "radio_es_los40"
+        },
+        {
+          "title": "Europa FM (Espanha)",
+          "subtitle": "Espanha · Emissão Direta",
+          "streamId": "radio_es_europafm"
+        }
+      ]
+    }
+  ]
+}
