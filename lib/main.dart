@@ -1644,10 +1644,9 @@ class _MainShellState extends State<MainShell> {
                                 activeColor: const Color(0xFF10B981),
                                 materialTapTargetSize:
                                     MaterialTapTargetSize.shrinkWrap,
-                                onChanged: (v) {
+                                                               onChanged: (v) {
                                   setState(() {
                                     _assistModules[modKey] = v;
-                                    if (modKey == 'tts') _ttsEnabled = v;
                                     if (modKey == 'gifts') {
                                       _allGiftsEnabled = v;
                                     }
@@ -1658,6 +1657,8 @@ class _MainShellState extends State<MainShell> {
                           ),
                         );
                       }),
+                    ],
+
 
         const SizedBox(height: 12),
         Container(
