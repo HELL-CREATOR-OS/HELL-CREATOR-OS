@@ -1651,13 +1651,13 @@ class _MainShellState extends State<MainShell> {
                                       _allGiftsEnabled = v;
                                     }
                                   });
-                                },
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
+                                                   ),
                     ],
+                  ),
+                );
+              }),
+            ],
+
 
 
         const SizedBox(height: 12),
