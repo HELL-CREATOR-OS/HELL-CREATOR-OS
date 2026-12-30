@@ -15,97 +15,96 @@ class MusicDeckController {
   static AudioPlayer? sharedPlayer;
   static final ValueNotifier<bool> isPlayingNotifier =
       ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> isPausedNotifier =
+      ValueNotifier<bool>(false);
   static final ValueNotifier<String> currentTitleNotifier =
-      ValueNotifier<String>('Cipher · Gaming & NCS Style (Kevin MacLeod)');
+      ValueNotifier<String>('Lofi Girl · Beats 24/7 (Stream-Safe)');
   static int currentIndex = 0;
-
-  static String _wm(String path) =>
-      'https://${['upload.', 'wikimedia.', 'org'].join()}/wikipedia/commons/$path';
 
   static final List<Map<String, String>> radioStations = <Map<String, String>>[
     {
-      'title': 'Cipher · Electronic Gaming (NCS Style)',
-      'category': 'Gaming FPS & Ação',
-      'genre': 'Kevin MacLeod · Eletrónica & Gaming · Sem Copyright',
-      'safeForLive': 'true',
-      'url': _wm('0/04/Cipher_-_Kevin_MacLeod.ogg'),
-    },
-    {
-      'title': 'Electro Cabello · Dance & Energetic',
-      'category': 'Gaming FPS & Ação',
-      'genre': 'Kevin MacLeod · Electro Beat · Sem Copyright',
-      'safeForLive': 'true',
-      'url': _wm('d/d5/Electro_Cabello_-_Kevin_MacLeod.ogg'),
-    },
-    {
-      'title': 'Pixel Peeker Polka · Retro 8-Bit Arcade',
-      'category': 'Retro 8-Bit',
-      'genre': 'Kevin MacLeod · Arcade & Chiptune · Sem Copyright',
-      'safeForLive': 'true',
-      'url': _wm('2/23/Pixel_Peeker_Polka_-_faster_-_Kevin_MacLeod.ogg'),
-    },
-    {
-      'title': 'Monkeys Spinning Monkeys · Fun & Memes',
-      'category': 'Alegria & Festa',
-      'genre': 'Kevin MacLeod · Comédia & Clipes · Sem Copyright',
-      'safeForLive': 'true',
-      'url': _wm('2/20/Monkeys_Spinning_Monkeys_-_Kevin_MacLeod.ogg'),
-    },
-    {
-      'title': 'Sneaky Snitch · Suspense & Stealth',
-      'category': 'Terror & Suspense',
-      'genre': 'Kevin MacLeod · Mistério & Tensão · Sem Copyright',
-      'safeForLive': 'true',
-      'url': _wm('1/18/Sneaky_Snitch_-_Kevin_MacLeod.ogg'),
-    },
-    {
-      'title': 'Volatile Reaction · Epic Boss Battle',
-      'category': 'RPG & Épico Medieval',
-      'genre': 'Kevin MacLeod · Orquestra Épica · Sem Copyright',
-      'safeForLive': 'true',
-      'url': _wm('7/7d/Volatile_Reaction_-_Kevin_MacLeod.ogg'),
-    },
-    {
-      'title': 'Impact Moderato · Intro & Vitória',
-      'category': 'Motivacional & Vitória',
-      'genre': 'Kevin MacLeod · Abertura & Conquista · Sem Copyright',
-      'safeForLive': 'true',
-      'url': _wm('5/54/Impact_Moderato_-_Kevin_MacLeod.ogg'),
-    },
-    {
-      'title': 'Local Forecast · Elevator Chill & BRB',
-      'category': 'Intro & Já Volto (BRB)',
-      'genre': 'Kevin MacLeod · Pausa & Intervalo · Sem Copyright',
-      'safeForLive': 'true',
-      'url': _wm('9/97/Local_Forecast_-_Elevator_-_Kevin_MacLeod.ogg'),
-    },
-    {
-      'title': 'Wallpaper · Upbeat Stream & Just Chatting',
-      'category': 'Just Chatting / Lo-Fi',
-      'genre': 'Kevin MacLeod · Positivo & Leve · Sem Copyright',
-      'safeForLive': 'true',
-      'url': _wm('9/93/Wallpaper_-_Kevin_MacLeod.ogg'),
-    },
-    {
-      'title': 'Gymnopédie No. 1 · Piano Calma & Foco',
-      'category': 'Natureza & Relaxamento',
-      'genre': 'Erik Satie / Kevin MacLeod · Piano · Sem Copyright',
-      'safeForLive': 'true',
-      'url': _wm('3/35/Gymnopedie_No_1.ogg'),
-    },
-    {
       'title': 'Lofi Girl · Beats 24/7 (Stream-Safe)',
       'category': 'Just Chatting / Lo-Fi',
-      'genre': 'Rádio Lo-Fi Contínua · Stream-Safe',
+      'genre': 'Lo-Fi Chill · Sem Copyright · Resposta Instantânea',
       'safeForLive': 'true',
-      'url': 'https://${['play.', 'streamafrica.', 'net'].join()}/lofiradio',
+      'url': 'https://streamafrica.net',
     },
     {
-      'title': 'Nightride FM · Synthwave & Cyberpunk',
+      'title': 'Nightride FM · Synthwave & Gaming',
       'category': 'Sci-Fi & Cyberpunk',
-      'genre': 'Retrowave & Drift · Stream-Safe',
+      'genre': 'Synthwave & Retrowave · Stream-Safe',
       'safeForLive': 'true',
-      'url': 'https://${['stream.', 'nightride.', 'fm'].join()}/nightride.mp3',
+      'url': 'https://nightride.fm',
+    },
+    {
+      'title': 'Chillsynth FM · Foco & Estúdio',
+      'category': 'Intro & Já Volto (BRB)',
+      'genre': 'Ambient Synth · Stream-Safe',
+      'safeForLive': 'true',
+      'url': 'https://nightride.fm',
+    },
+    {
+      'title': 'Datawave FM · Cyberpunk & Action',
+      'category': 'Gaming FPS & Ação',
+      'genre': 'Darksynth & Gaming · Stream-Safe',
+      'safeForLive': 'true',
+      'url': 'https://nightride.fm',
+    },
+    {
+      'title': 'Horrorsynth FM · Terror & Suspense',
+      'category': 'Terror & Suspense',
+      'genre': 'Dark Ambient & Horror · Stream-Safe',
+      'safeForLive': 'true',
+      'url': 'https://nightride.fm',
+    },
+    {
+      'title': 'SomaFM Groove Salad · Chill & Relax',
+      'category': 'Natureza & Relaxamento',
+      'genre': 'Downtempo & Lounge · Stream-Safe',
+      'safeForLive': 'true',
+      'url': 'https://somafm.com',
+    },
+    {
+      'title': 'SomaFM DEF CON · Hacker & Tech',
+      'category': 'Gaming FPS & Ação',
+      'genre': 'Electronic & Tech · Stream-Safe',
+      'safeForLive': 'true',
+      'url': 'https://somafm.com',
+    },
+    {
+      'title': 'SomaFM Space Station · Sci-Fi',
+      'category': 'RPG & Épico Medieval',
+      'genre': 'Space Ambient · Stream-Safe',
+      'safeForLive': 'true',
+      'url': 'https://somafm.com',
+    },
+    {
+      'title': 'Rádio Comercial (Portugal · Direto)',
+      'category': 'Rádios Oficiais (Aviso DMCA)',
+      'genre': 'Rádio Comercial · Pode conter música com copyright',
+      'safeForLive': 'false',
+      'url': 'https://bauermedia.pt',
+    },
+    {
+      'title': 'RFM (Portugal · Direto)',
+      'category': 'Rádios Oficiais (Aviso DMCA)',
+      'genre': 'RFM · Pode conter música com copyright',
+      'safeForLive': 'false',
+      'url': 'https://streamtheworld.com',
+    },
+    {
+      'title': 'Mega Hits (Portugal · Direto)',
+      'category': 'Rádios Oficiais (Aviso DMCA)',
+      'genre': 'Mega Hits · Pode conter música com copyright',
+      'safeForLive': 'false',
+      'url': 'https://streamtheworld.com',
+    },
+    {
+      'title': 'Cidade FM (Portugal · Direto)',
+      'category': 'Rádios Oficiais (Aviso DMCA)',
+      'genre': 'Cidade FM · Pode conter música com copyright',
+      'safeForLive': 'false',
+      'url': 'https://bauermedia.pt',
     },
   ];
 
@@ -117,11 +116,11 @@ class MusicDeckController {
         'q':
             '($q) AND mediatype:(audio) AND (licenseurl:*creativecommons* OR licenseurl:*publicdomain* OR subject:"no copyright" OR subject:"royalty free")',
         'fl[]': 'identifier,title,creator',
-        'rows': '18',
+        'rows': '14',
         'page': '1',
         'output': 'json',
       });
-      final res = await http.get(uri).timeout(const Duration(seconds: 8));
+      final res = await http.get(uri).timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final docs = (data['response']?['docs'] as List?) ?? [];
@@ -138,9 +137,10 @@ class MusicDeckController {
             final meta = jsonDecode(metaRes.body) as Map<String, dynamic>;
             final files = (meta['result'] as List?) ?? [];
             final mp3File = files.cast<Map>().firstWhere(
-                  (f) =>
-                      (f['name'] ?? '').toString().toLowerCase().endsWith('.mp3') ||
-                      (f['name'] ?? '').toString().toLowerCase().endsWith('.ogg'),
+                  (f) => (f['name'] ?? '')
+                      .toString()
+                      .toLowerCase()
+                      .endsWith('.mp3'),
                   orElse: () => {},
                 );
             final fileName = (mp3File['name'] ?? '').toString();
@@ -148,14 +148,14 @@ class MusicDeckController {
               out.add({
                 'title': title,
                 'category': 'Pesquisa Online (Sem Copyright)',
-                'genre': '$creator · CC0 / Stream-Safe',
+                'genre': '$creator · MP3 Sem Copyright',
                 'safeForLive': 'true',
                 'url': Uri.https('archive.org', '/download/$id/$fileName')
                     .toString(),
               });
             }
           }
-          if (out.length >= 8) break;
+          if (out.length >= 6) break;
         }
         return out;
       }
@@ -169,8 +169,7 @@ class MusicDeckController {
       final dir = await getApplicationDocumentsDirectory();
       final musicDir = Directory('${dir.path}/hell_music_offline');
       if (!await musicDir.exists()) await musicDir.create(recursive: true);
-      final ext = url.toLowerCase().contains('.ogg') ? 'ogg' : 'mp3';
-      final file = File('${musicDir.path}/track_${url.hashCode.abs()}.$ext');
+      final file = File('${musicDir.path}/track_${url.hashCode.abs()}.mp3');
       if (await file.exists()) return file.path;
       final res =
           await http.get(Uri.parse(url)).timeout(const Duration(seconds: 25));
@@ -235,8 +234,10 @@ class MusicDeckController {
         await player.play(UrlSource(url));
       }
       isPlayingNotifier.value = true;
+      isPausedNotifier.value = false;
     } catch (_) {
       isPlayingNotifier.value = false;
+      isPausedNotifier.value = false;
     }
   }
 
@@ -247,6 +248,11 @@ class MusicDeckController {
     if (isPlayingNotifier.value) {
       await player.pause();
       isPlayingNotifier.value = false;
+      isPausedNotifier.value = true;
+    } else if (isPausedNotifier.value) {
+      await player.resume();
+      isPlayingNotifier.value = true;
+      isPausedNotifier.value = false;
     } else {
       await playIndex(currentIndex);
     }
@@ -257,6 +263,7 @@ class MusicDeckController {
       await sharedPlayer?.stop();
     } catch (_) {}
     isPlayingNotifier.value = false;
+    isPausedNotifier.value = false;
   }
 
   static Future<void> nextTrack() async {
@@ -271,7 +278,6 @@ class MusicDeckController {
     await playIndex(prevIdx);
   }
 }
-
 
 class FloatingMusicEdgeHandle extends StatefulWidget {
   final VoidCallback onOpenMusicScreen;
@@ -436,31 +442,31 @@ class MusicBackgroundScreen extends StatefulWidget {
 }
 
 class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
   final TextEditingController _ytTitleCtrl = TextEditingController();
   final TextEditingController _ytUrlCtrl = TextEditingController();
   final TextEditingController _searchCtrl = TextEditingController();
+  late final AnimationController _pauseBlinkCtrl;
 
   double _volume = 0.80;
   String _selectedCategory = 'Todas';
   bool _isResolvingYoutube = false;
   bool _isSearchingOnline = false;
+  bool _hideRadioDmcaWarning = false;
   String? _downloadingUrl;
 
   static const List<String> _categories = <String>[
     'Todas',
+    'Rádios Oficiais (Aviso DMCA)',
     'Minha Lista YT / MP3',
     'Pesquisa Online (Sem Copyright)',
     'Gaming FPS & Ação',
     'Sci-Fi & Cyberpunk',
     'RPG & Épico Medieval',
     'Terror & Suspense',
-    'Retro 8-Bit',
     'Just Chatting / Lo-Fi',
     'Intro & Já Volto (BRB)',
     'Natureza & Relaxamento',
-    'Motivacional & Vitória',
-    'Alegria & Festa',
   ];
 
   @override
@@ -469,7 +475,20 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
   @override
   void initState() {
     super.initState();
+    _pauseBlinkCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    )..repeat(reverse: true);
+
     MusicDeckController.sharedPlayer = widget.bgPlayer;
+    SharedPreferences.getInstance().then((prefs) {
+      if (mounted) {
+        setState(() {
+          _hideRadioDmcaWarning =
+              prefs.getBool('hell_hide_radio_dmca_warning') ?? false;
+        });
+      }
+    });
     MusicDeckController.loadCustomRadios().then((_) {
       if (mounted) setState(() {});
     });
@@ -477,10 +496,82 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
 
   @override
   void dispose() {
+    _pauseBlinkCtrl.dispose();
     _ytTitleCtrl.dispose();
     _ytUrlCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<bool> _confirmRadioDmcaIfNeeded(Map<String, String> station) async {
+    final isSafe = (station['safeForLive'] ?? 'true') == 'true';
+    if (isSafe || _hideRadioDmcaWarning) return true;
+
+    bool dontShowAgain = false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          backgroundColor: const Color(0xFF0A1535),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: Colors.amberAccent),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Aviso de Direitos de Autor (Rádio)',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Estás prestes a ligar "${station['title']}". As rádios comerciais passam música protegida por direitos de autor (DMCA) que pode silenciar o VOD ou causar avisos na Twitch/YouTube/TikTok.',
+                style: const TextStyle(fontSize: 12.5, color: Colors.white70),
+              ),
+              const SizedBox(height: 12),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                activeColor: const Color(0xFF38BDF8),
+                value: dontShowAgain,
+                title: const Text(
+                  'Não mostrar esta mensagem novamente',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                onChanged: (v) => setDlg(() => dontShowAgain = v ?? false),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Ligar Rádio Mesmo Assim'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed == true) {
+      if (dontShowAgain) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('hell_hide_radio_dmca_warning', true);
+        if (mounted) setState(() => _hideRadioDmcaWarning = true);
+      }
+      return true;
+    }
+    return false;
   }
 
   Future<void> _searchOnlineNoCopyright() async {
@@ -500,13 +591,6 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
       }
       _isSearchingOnline = false;
     });
-    if (found.isEmpty && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text(
-                'Nenhuma faixa nova encontrada para esse termo. Tenta "electronic", "gaming", "epic" ou "piano".')),
-      );
-    }
   }
 
   Future<void> _importLocalMp3() async {
@@ -519,7 +603,8 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
     if (path != null && path.isNotEmpty) {
       setState(() {
         MusicDeckController.radioStations.insert(0, {
-          'title': name.replaceAll(RegExp(r'\.(mp3|wav|ogg|m4a)$', caseSensitive: false), ''),
+          'title': name.replaceAll(
+              RegExp(r'\.(mp3|wav|ogg|m4a)$', caseSensitive: false), ''),
           'category': 'Minha Lista YT / MP3',
           'genre': 'Ficheiro Local Guardado · Offline',
           'safeForLive': 'true',
@@ -586,18 +671,10 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
 
   Future<void> _addAndSaveYoutubeOrMp3() async {
     final rawUrl = _ytUrlCtrl.text.trim();
-    if (!rawUrl.startsWith('http')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Cola um link válido do YouTube ou stream MP3.')),
-      );
-      return;
-    }
-
+    if (!rawUrl.startsWith('http')) return;
     setState(() => _isResolvingYoutube = true);
     String finalAudioUrl = rawUrl;
     String defaultTitle = _ytTitleCtrl.text.trim();
-
     final ytId = _extractYoutubeVideoId(rawUrl);
     if (ytId != null) {
       final resolved = await _resolveYoutubeDirectAudio(ytId);
@@ -605,15 +682,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
         finalAudioUrl = resolved;
         if (defaultTitle.isEmpty) defaultTitle = 'YouTube NCS ($ytId)';
       } else {
-        if (mounted) {
-          setState(() => _isResolvingYoutube = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'Não foi possível obter o áudio deste vídeo agora. Tenta outro link ou importa o MP3.'),
-            ),
-          );
-        }
+        if (mounted) setState(() => _isResolvingYoutube = false);
         return;
       }
     } else if (defaultTitle.isEmpty) {
@@ -624,7 +693,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
       MusicDeckController.radioStations.insert(0, {
         'title': defaultTitle,
         'category': 'Minha Lista YT / MP3',
-        'genre': ytId != null ? 'YouTube · Guardado na Lista' : 'Stream Direto',
+        'genre': ytId != null ? 'YouTube · Guardado' : 'Stream Direto',
         'safeForLive': 'true',
         'url': finalAudioUrl,
         'ytSource': rawUrl,
@@ -642,14 +711,15 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
 
   Future<void> _playStationSafe(int realIdx) async {
     final st = MusicDeckController.radioStations[realIdx];
+    final allowed = await _confirmRadioDmcaIfNeeded(st);
+    if (!allowed) return;
+
     final ytSource = (st['ytSource'] ?? '').toString();
     if (ytSource.isNotEmpty && (st['localPath'] ?? '').isEmpty) {
       final ytId = _extractYoutubeVideoId(ytSource);
       if (ytId != null) {
         final freshUrl = await _resolveYoutubeDirectAudio(ytId);
-        if (freshUrl != null) {
-          st['url'] = freshUrl;
-        }
+        if (freshUrl != null) st['url'] = freshUrl;
       }
     }
     await MusicDeckController.playIndex(realIdx);
@@ -674,9 +744,19 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        ValueListenableBuilder<bool>(
-          valueListenable: MusicDeckController.isPlayingNotifier,
-          builder: (context, isPlaying, _) {
+        AnimatedBuilder(
+          animation: Listenable.merge([
+            MusicDeckController.isPlayingNotifier,
+            MusicDeckController.isPausedNotifier,
+            _pauseBlinkCtrl,
+          ]),
+          builder: (context, _) {
+            final isPlaying = MusicDeckController.isPlayingNotifier.value;
+            final isPaused = MusicDeckController.isPausedNotifier.value;
+            final blinkAlpha = isPaused
+                ? (0.35 + (_pauseBlinkCtrl.value * 0.65))
+                : 1.0;
+
             return Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -687,7 +767,10 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                 border: Border.all(
                   color: isPlaying
                       ? const Color(0xFF10B981)
-                      : const Color(0xFF1E78FF).withOpacity(0.45),
+                      : (isPaused
+                          ? Colors.amberAccent.withOpacity(blinkAlpha)
+                          : const Color(0xFF1E78FF).withOpacity(0.45)),
+                  width: 1.5,
                 ),
               ),
               child: Column(
@@ -695,13 +778,17 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'HELL NO-COPYRIGHT & STREAM-SAFE STUDIO',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.1,
-                          color: Color(0xFF38BDF8),
+                      const Expanded(
+                        child: Text(
+                          'HELL STREAM-SAFE & RÁDIOS LIVE',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.0,
+                            color: Color(0xFF38BDF8),
+                          ),
                         ),
                       ),
                       Container(
@@ -710,17 +797,23 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                         decoration: BoxDecoration(
                           color: isPlaying
                               ? const Color(0xFF10B981).withOpacity(0.18)
-                              : Colors.white10,
+                              : (isPaused
+                                  ? Colors.amberAccent.withOpacity(0.22)
+                                  : Colors.white10),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          isPlaying ? 'A TOCAR EM 2.º PLANO' : 'PRONTO',
+                          isPlaying
+                              ? 'A TOCAR'
+                              : (isPaused ? 'EM PAUSA' : 'PRONTO'),
                           style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w900,
                             color: isPlaying
                                 ? const Color(0xFF10B981)
-                                : Colors.white54,
+                                : (isPaused
+                                    ? Colors.amberAccent
+                                    : Colors.white54),
                           ),
                         ),
                       ),
@@ -732,52 +825,74 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                     builder: (_, title, __) => Text(
                       title,
                       textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           fontWeight: FontWeight.w900, fontSize: 15),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       IconButton(
                         tooltip: 'Anterior',
                         icon: const Icon(Icons.skip_previous_rounded,
-                            color: Color(0xFF38BDF8), size: 26),
+                            color: Color(0xFF38BDF8), size: 28),
                         onPressed: () async {
                           await MusicDeckController.previousTrack();
                           setState(() {});
                         },
                       ),
-                      const SizedBox(width: 6),
-                      ElevatedButton.icon(
-                        onPressed: () async {
-                          await MusicDeckController.togglePlayPause();
-                          setState(() {});
-                        },
-                        icon: Icon(isPlaying
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded),
-                        label: Text(isPlaying ? 'Pausar' : 'Ouvir'),
+                      const SizedBox(width: 8),
+                      AnimatedOpacity(
+                        duration: const Duration(milliseconds: 120),
+                        opacity: isPaused ? blinkAlpha : 1.0,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isPlaying
+                                ? const Color(0xFF0284C7)
+                                : (isPaused
+                                    ? Colors.amber.shade700
+                                    : const Color(0xFF10B981)),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 18, vertical: 10),
+                          ),
+                          onPressed: () async {
+                            await MusicDeckController.togglePlayPause();
+                            setState(() {});
+                          },
+                          icon: Icon(isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded),
+                          label: Text(
+                            isPlaying ? 'Pausa' : 'Ouvir',
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.redAccent,
                           side: const BorderSide(color: Colors.redAccent),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
                         ),
                         onPressed: () async {
                           await MusicDeckController.stopImmediately();
                           setState(() {});
                         },
                         icon: const Icon(Icons.stop_rounded, size: 18),
-                        label: const Text('Parar'),
+                        label: const Text('Parar',
+                            style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       IconButton(
                         tooltip: 'Seguinte',
                         icon: const Icon(Icons.skip_next_rounded,
-                            color: Color(0xFF38BDF8), size: 26),
+                            color: Color(0xFF38BDF8), size: 28),
                         onPressed: () async {
                           await MusicDeckController.nextTrack();
                           setState(() {});
@@ -820,40 +935,42 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
           decoration: BoxDecoration(
             color: const Color(0xFF0A1535),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-                color: const Color(0xFF38BDF8).withOpacity(0.45)),
+            border:
+                Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const Text(
+                'MÚSICAS NCS & PLAYLIST PESSOAL',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.7,
+                  color: Color(0xFF38BDF8),
+                ),
+              ),
+              const SizedBox(height: 8),
               Row(
                 children: [
-                  const Icon(Icons.library_music_rounded,
-                      color: Color(0xFF38BDF8), size: 18),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'MÚSICAS NCS & PLAYLIST PESSOAL (MP3 OU YOUTUBE)',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.7,
-                        color: Color(0xFF38BDF8),
-                      ),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _openOfficialNcsPortal,
+                      icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                      label: const Text('Catálogo NCS',
+                          style: TextStyle(fontSize: 11.5)),
                     ),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: _openOfficialNcsPortal,
-                    icon: const Icon(Icons.open_in_new_rounded, size: 14),
-                    label: const Text('Catálogo NCS',
-                        style: TextStyle(fontSize: 11)),
-                  ),
-                  const SizedBox(width: 6),
-                  ElevatedButton.icon(
-                    onPressed: _importLocalMp3,
-                    icon: const Icon(Icons.upload_file_rounded, size: 15),
-                    label: const Text('Importar MP3',
-                        style: TextStyle(fontSize: 11)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _importLocalMp3,
+                      icon: const Icon(Icons.upload_file_rounded, size: 15),
+                      label: const Text('Importar MP3',
+                          style: TextStyle(fontSize: 11.5)),
+                    ),
                   ),
                 ],
               ),
@@ -866,7 +983,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                       controller: _ytTitleCtrl,
                       style: const TextStyle(fontSize: 12),
                       decoration: const InputDecoration(
-                        hintText: 'Nome da faixa (opcional)',
+                        hintText: 'Nome (opcional)',
                         isDense: true,
                         border: OutlineInputBorder(),
                       ),
@@ -879,26 +996,17 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                       controller: _ytUrlCtrl,
                       style: const TextStyle(fontSize: 12),
                       decoration: const InputDecoration(
-                        hintText: 'Link YouTube NCS (https://youtu.be...)',
+                        hintText: 'Link YouTube / MP3',
                         isDense: true,
                         border: OutlineInputBorder(),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  ElevatedButton.icon(
+                  ElevatedButton(
                     onPressed:
                         _isResolvingYoutube ? null : _addAndSaveYoutubeOrMp3,
-                    icon: _isResolvingYoutube
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(Icons.playlist_add_rounded, size: 18),
-                    label: Text(
-                        _isResolvingYoutube ? 'A carregar...' : 'Guardar'),
+                    child: Text(_isResolvingYoutube ? '...' : 'Guardar'),
                   ),
                 ],
               ),
@@ -906,6 +1014,40 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
           ),
         ),
         const SizedBox(height: 12),
+        // DROPDOWN LIMPO DE CATEGORIAS (SUBSTITUI O SCROLL INFINITO HORIZONTAL)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0A1535),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFF182A5A)),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: _categories.contains(_selectedCategory)
+                  ? _selectedCategory
+                  : 'Todas',
+              isExpanded: true,
+              dropdownColor: const Color(0xFF0A1535),
+              icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                  color: Color(0xFF38BDF8)),
+              style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white),
+              items: _categories
+                  .map((cat) => DropdownMenuItem<String>(
+                        value: cat,
+                        child: Text('Categoria: $cat'),
+                      ))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _selectedCategory = v);
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
@@ -917,8 +1059,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search_rounded,
                       color: Color(0xFF38BDF8)),
-                  hintText:
-                      'Pesquisar músicas sem copyright (ex: electronic, gaming, epic, piano)...',
+                  hintText: 'Pesquisar rádio ou música sem copyright...',
                   filled: true,
                   fillColor: const Color(0xFF0A1535),
                   isDense: true,
@@ -940,36 +1081,10 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                           strokeWidth: 2, color: Colors.white),
                     )
                   : const Icon(Icons.cloud_download_rounded, size: 16),
-              label: const Text('Pesquisar Online',
-                  style: TextStyle(fontSize: 11.5)),
+              label:
+                  const Text('Pesquisar', style: TextStyle(fontSize: 11.5)),
             ),
           ],
-        ),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: _categories.map((cat) {
-              final selected = _selectedCategory == cat;
-              return Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
-                  label: Text(
-                    cat,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: selected ? Colors.white : Colors.white70,
-                    ),
-                  ),
-                  selected: selected,
-                  selectedColor: const Color(0xFF1E78FF),
-                  backgroundColor: const Color(0xFF0A1535),
-                  onSelected: (_) => setState(() => _selectedCategory = cat),
-                ),
-              );
-            }).toList(),
-          ),
         ),
         const SizedBox(height: 12),
         ...stations.map((st) {
@@ -978,6 +1093,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
           final localPath = st['localPath'] ?? '';
           final isOffline =
               localPath.isNotEmpty && File(localPath).existsSync();
+          final isSafe = (st['safeForLive'] ?? 'true') == 'true';
           final isYt = (st['ytSource'] ?? '').isNotEmpty;
           final isDownloadingThis = _downloadingUrl == url;
           final active =
@@ -1001,14 +1117,16 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
               leading: Icon(
                 active
                     ? Icons.graphic_eq_rounded
-                    : (isOffline
-                        ? Icons.offline_pin_rounded
-                        : Icons.music_note_rounded),
+                    : (isSafe
+                        ? Icons.music_note_rounded
+                        : Icons.radio_rounded),
                 color: active
                     ? const Color(0xFF10B981)
-                    : (isOffline ? Colors.greenAccent : const Color(0xFF38BDF8)),
+                    : (isSafe ? const Color(0xFF38BDF8) : Colors.amberAccent),
               ),
               title: Text(st['title'] ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       fontWeight: FontWeight.w800, fontSize: 13)),
               subtitle: Row(
@@ -1018,20 +1136,27 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                     padding:
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withOpacity(0.16),
+                      color: (isSafe
+                              ? const Color(0xFF10B981)
+                              : Colors.amberAccent)
+                          .withOpacity(0.16),
                       borderRadius: BorderRadius.circular(5),
                     ),
                     child: Text(
-                      isOffline ? 'OFFLINE NA APP' : 'SEM COPYRIGHT',
-                      style: const TextStyle(
+                      isOffline
+                          ? 'OFFLINE'
+                          : (isSafe ? 'STREAM-SAFE' : 'RÁDIO · DMCA'),
+                      style: TextStyle(
                           fontSize: 8.5,
                           fontWeight: FontWeight.w900,
-                          color: Color(0xFF10B981)),
+                          color: isSafe
+                              ? const Color(0xFF10B981)
+                              : Colors.amberAccent),
                     ),
                   ),
                   Expanded(
                     child: Text(
-                      '${st['category']} · ${st['genre'] ?? ''}',
+                      st['genre'] ?? '',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1043,7 +1168,9 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (!isOffline && !isYt && url.startsWith('http'))
+                  if (!isOffline &&
+                      !isYt &&
+                      st['category'] == 'Pesquisa Online (Sem Copyright)')
                     IconButton(
                       tooltip: 'Baixar Offline na App',
                       icon: isDownloadingThis
@@ -1069,13 +1196,6 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                                 }
                               });
                               await MusicDeckController.saveCustomRadios();
-                              if (savedPath != null && mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content: Text(
-                                          'Música guardada offline na app!')),
-                                );
-                              }
                             },
                     ),
                   IconButton(
