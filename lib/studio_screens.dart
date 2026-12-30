@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'chat_tts_live_engine.dart';
 import 'live_connectors.dart';
+import 'platform_logos.dart';
 import 'music_and_social.dart';
 
 class LiveChatFeedScreen extends StatefulWidget {
@@ -1062,77 +1063,14 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width >= 850;
-
-    if (_expandedPanelId != null) {
-      Widget expandedWidget;
-      switch (_expandedPanelId) {
-        case 'chat':
-          expandedWidget = _buildChatGeralPanel();
-          break;
-        case 'alerts':
-          expandedWidget = _buildAlertsLivePanel();
-          break;
-        case 'pulse':
-          expandedWidget = _buildPulsePanel();
-          break;
-        case 'music':
-          expandedWidget = _buildMusicPanel();
-          break;
-        case 'voice':
-          expandedWidget = _buildVoicePanel();
-          break;
-        default:
-          expandedWidget = _buildShortcutsPanel();
-      }
-      return Padding(
-        padding: const EdgeInsets.all(14),
-        child: expandedWidget,
-      );
-    }
-
-    if (isWide) {
-      return Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Expanded(flex: 4, child: _buildChatGeralPanel()),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 4,
-              child: Column(
-                children: [
-                  Expanded(flex: 5, child: _buildAlertsLivePanel()),
-                  const SizedBox(height: 12),
-                  Expanded(flex: 4, child: _buildPulsePanel()),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 4,
-              child: Column(
-                children: [
-                  Expanded(flex: 3, child: _buildMusicPanel()),
-                  const SizedBox(height: 12),
-                  Expanded(flex: 3, child: _buildVoicePanel()),
-                  const SizedBox(height: 12),
-                  Expanded(flex: 4, child: _buildShortcutsPanel()),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-       final totalViewers = LocalObsServer.platformViewers.values
+    Widget _buildUnifiedCockpitView() {
+    final totalViewers = LocalObsServer.platformViewers.values
         .fold<int>(0, (acc, v) => acc + v);
 
-    final mobileCockpitOverview = ListView(
-      padding: const EdgeInsets.only(bottom: 16),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
       children: [
+        // 1. ESTADO REAL DA LIVE
         ValueListenableBuilder<String>(
           valueListenable: LivePlatformConnector.globalLiveStatusNotifier,
           builder: (_, liveStatus, __) {
@@ -1197,6 +1135,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
           },
         ),
         const SizedBox(height: 10),
+        // 2. TELEMETRIA REAL DA SESSÃO
         Row(
           children: [
             Expanded(
@@ -1219,7 +1158,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: _mobileMetricBox(
-                'Chat',
+                'Mensagens',
                 '${widget.chatFeed.length}',
                 Icons.forum_rounded,
                 const Color(0xFF10B981),
@@ -1227,62 +1166,177 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        SizedBox(height: 170, child: _buildPulsePanel()),
-        const SizedBox(height: 10),
-        SizedBox(height: 185, child: _buildShortcutsPanel()),
-      ],
-    );
-
-    final mobilePanels = [
-      mobileCockpitOverview,
-      _buildChatGeralPanel(),
-      _buildAlertsLivePanel(),
-    ];
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-          child: Row(
+        const SizedBox(height: 12),
+        // 3. CHAT GERAL INTEGRADO COM ÍCONES & CORES OFICIAIS
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0A1535),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFF182A5A)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: ChoiceChip(
-                  label: const Center(child: Text('Cockpit Ao Vivo')),
-                  selected: _mobileTabIndex == 0,
-                  selectedColor: const Color(0xFF1E78FF),
-                  onSelected: (_) => setState(() => _mobileTabIndex = 0),
-                ),
+              Row(
+                children: [
+                  const Icon(Icons.forum_rounded,
+                      color: Color(0xFF38BDF8), size: 17),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'CHAT GERAL MULTIPLATAFORMA',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                        color: Color(0xFF38BDF8),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${widget.chatFeed.length} msgs',
+                    style:
+                        const TextStyle(fontSize: 10.5, color: Colors.white54),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ChoiceChip(
-                  label: const Center(child: Text('Chat Geral')),
-                  selected: _mobileTabIndex == 1,
-                  selectedColor: const Color(0xFF1E78FF),
-                  onSelected: (_) => setState(() => _mobileTabIndex = 1),
+              const Divider(height: 14, color: Colors.white12),
+              if (widget.chatFeed.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Center(
+                    child: Text(
+                      'Assim que iniciares a tua live, as mensagens do TikTok, Twitch, YouTube e Kick aparecem aqui com os ícones oficiais.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11.5, color: Colors.white54),
+                    ),
+                  ),
+                )
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 260),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: widget.chatFeed.length.clamp(0, 40),
+                    itemBuilder: (_, idx) {
+                      final m = widget.chatFeed[idx];
+                      final platRaw =
+                          (m['platform'] ?? 'tiktok').toString().toLowerCase();
+                      final platColor = _platformBrandColor(platRaw);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 7),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            PlatformBrandBadge(
+                                platform: platRaw, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: RichText(
+                                text: TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: '${m['user'] ?? 'Fã'}: ',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 12.5,
+                                        color: platColor,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: '${m['message'] ?? ''}',
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ChoiceChip(
-                  label: const Center(child: Text('Alertas')),
-                  selected: _mobileTabIndex == 2,
-                  selectedColor: const Color(0xFF1E78FF),
-                  onSelected: (_) => setState(() => _mobileTabIndex = 2),
-                ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _chatInputCtrl,
+                      style: const TextStyle(fontSize: 12.5),
+                      decoration: InputDecoration(
+                        hintText: 'Responder no chat geral...',
+                        isDense: true,
+                        filled: true,
+                        fillColor: const Color(0xFF060C1F),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide:
+                              const BorderSide(color: Color(0xFF182A5A)),
+                        ),
+                      ),
+                      onSubmitted: (val) {
+                        if (val.trim().isEmpty) return;
+                        widget.onSendMessage(val.trim());
+                        _chatInputCtrl.clear();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF1E78FF),
+                    ),
+                    icon: const Icon(Icons.send_rounded,
+                        color: Colors.white, size: 18),
+                    onPressed: () {
+                      final val = _chatInputCtrl.text.trim();
+                      if (val.isEmpty) return;
+                      widget.onSendMessage(val);
+                      _chatInputCtrl.clear();
+                    },
+                  ),
+                ],
               ),
             ],
           ),
         ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-            child: mobilePanels[_mobileTabIndex],
-          ),
-        ),
+        const SizedBox(height: 12),
+        // 4. ALERTAS & ATALHOS RÁPIDOS DE ESTÚDIO
+        SizedBox(height: 190, child: _buildAlertsLivePanel()),
+        const SizedBox(height: 12),
+        SizedBox(height: 190, child: _buildShortcutsPanel()),
       ],
     );
+  }
+
+  Color _platformBrandColor(String platform) {
+    if (platform.contains('twitch')) return const Color(0xFFA855F7);
+    if (platform.contains('youtube')) return const Color(0xFFEF4444);
+    if (platform.contains('kick')) return const Color(0xFF22C55E);
+    return const Color(0xFF38BDF8);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isWide = MediaQuery.sizeOf(context).width >= 980;
+    if (isWide) {
+      return Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Expanded(flex: 3, child: _buildUnifiedCockpitView()),
+            const SizedBox(width: 12),
+            Expanded(flex: 2, child: _buildAlertsLivePanel()),
+          ],
+        ),
+      );
+    }
+    return _buildUnifiedCockpitView();
   }
 
   Widget _mobileMetricBox(
