@@ -1229,7 +1229,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            PlatformBrandBadge(
+                            PlatformBrandLogo(
                                 platform: platRaw, size: 18),
                             const SizedBox(width: 8),
                             Expanded(
@@ -1266,7 +1266,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                 children: [
                   Expanded(
                     child: TextField(
-                      controller: _chatInputCtrl,
+                      controller: _msgCtrl,
                       style: const TextStyle(fontSize: 12.5),
                       decoration: InputDecoration(
                         hintText: 'Responder no chat geral...',
@@ -1282,7 +1282,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                       onSubmitted: (val) {
                         if (val.trim().isEmpty) return;
                         widget.onSendMessage(val.trim());
-                        _chatInputCtrl.clear();
+                        _msgCtrl.clear();
                       },
                     ),
                   ),
@@ -1294,10 +1294,10 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
                     icon: const Icon(Icons.send_rounded,
                         color: Colors.white, size: 18),
                     onPressed: () {
-                      final val = _chatInputCtrl.text.trim();
+                      final val = _msgCtrl.text.trim();
                       if (val.isEmpty) return;
                       widget.onSendMessage(val);
-                      _chatInputCtrl.clear();
+                      _msgCtrl.clear();
                     },
                   ),
                 ],
