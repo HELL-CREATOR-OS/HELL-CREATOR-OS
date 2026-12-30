@@ -63,9 +63,9 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
 
   bool _borderlessFullMode = false;
   bool _previewPopupEnabled = true;
-    bool _showSideChat = false;
-  String _sideChatPosition = 'right'; // 'right', 'left', 'bottom', 'top'
-  int _sideChatFlex = 2; // 1 (25%), 2 (35%), 3 (45%)
+  bool _showSideChat = false;
+  String _sideChatPosition = 'right';
+  double _sideChatRatio = 0.34;
 
 
   // Predefinições Clean & Premium OLED 4K QHD+
@@ -1629,6 +1629,176 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
       );
     }
     return BoxDecoration(color: Color(_customBgColorVal));
+  }
+
+  void _openSideChatConfigModal() {
+    final isPortrait =
+        MediaQuery.sizeOf(context).height > MediaQuery.sizeOf(context).width;
+    final options = isPortrait
+        ? [
+            {'id': 'top', 'label': 'Topo'},
+            {'id': 'bottom', 'label': 'Baixo'},
+            {'id': 'left', 'label': 'Esquerda'},
+            {'id': 'right', 'label': 'Direita'},
+          ]
+        : [
+            {'id': 'left', 'label': 'Esquerda'},
+            {'id': 'right', 'label': 'Direita'},
+          ];
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF060C1F),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Chat Geral no Stream Deck',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF38BDF8)),
+                  ),
+                  Switch(
+                    value: _showSideChat,
+                    activeColor: const Color(0xFF10B981),
+                    onChanged: (v) {
+                      setState(() => _showSideChat = v);
+                      setDlg(() {});
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text('Posição no Ecrã:',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: options.map((opt) {
+                  return ChoiceChip(
+                    label: Text(opt['label']!,
+                        style: const TextStyle(fontSize: 11.5)),
+                    selected: _sideChatPosition == opt['id'],
+                    selectedColor: const Color(0xFF1E78FF),
+                    onSelected: (_) {
+                      setState(() {
+                        _sideChatPosition = opt['id']!;
+                        _showSideChat = true;
+                      });
+                      setDlg(() {});
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Tamanho do Chat: ${(_sideChatRatio * 100).round()}%',
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+              ),
+              Slider(
+                value: _sideChatRatio,
+                min: 0.22,
+                max: 0.50,
+                activeColor: const Color(0xFF38BDF8),
+                onChanged: (v) {
+                  setState(() => _sideChatRatio = v);
+                  setDlg(() {});
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmbeddedLiveChatBox() {
+    final msgs = LocalObsServer.liveChatFeed;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF060C1F).withOpacity(0.92),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.forum_rounded,
+                  size: 14, color: Color(0xFF38BDF8)),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'CHAT AO VIVO',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF38BDF8)),
+                ),
+              ),
+              InkWell(
+                onTap: _openSideChatConfigModal,
+                child: const Icon(Icons.tune_rounded,
+                    size: 15, color: Colors.white70),
+              ),
+            ],
+          ),
+          const Divider(height: 10, color: Colors.white12),
+          Expanded(
+            child: msgs.isEmpty
+                ? const Center(
+                    child: Text(
+                      'A aguardar mensagens do chat...',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11, color: Colors.white54),
+                    ),
+                  )
+                : ListView.builder(
+                    reverse: true,
+                    itemCount: msgs.length,
+                    itemBuilder: (_, i) {
+                      final m = msgs[msgs.length - 1 - i];
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: RichText(
+                          text: TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '${m['user'] ?? 'Fã'}: ',
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFF38BDF8)),
+                              ),
+                              TextSpan(
+                                text: '${m['message'] ?? ''}',
+                                style: const TextStyle(
+                                    fontSize: 11, color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
