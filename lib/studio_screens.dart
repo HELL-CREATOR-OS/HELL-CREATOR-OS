@@ -1127,10 +1127,117 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
       );
     }
 
+       final totalViewers = LocalObsServer.platformViewers.values
+        .fold<int>(0, (acc, v) => acc + v);
+
+    final mobileCockpitOverview = ListView(
+      padding: const EdgeInsets.only(bottom: 16),
+      children: [
+        ValueListenableBuilder<String>(
+          valueListenable: LivePlatformConnector.globalLiveStatusNotifier,
+          builder: (_, liveStatus, __) {
+            final isLive = LivePlatformConnector.globalIsLiveNotifier.value;
+            final isWaiting =
+                LivePlatformConnector.globalIsWaitingNotifier.value;
+            final accent = isLive
+                ? const Color(0xFF10B981)
+                : (isWaiting
+                    ? const Color(0xFFF59E0B)
+                    : const Color(0xFF38BDF8));
+            return Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF102559), Color(0xFF060E24)],
+                ),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: accent.withOpacity(0.75)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        isLive
+                            ? Icons.sensors_rounded
+                            : Icons.hourglass_top_rounded,
+                        color: accent,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          isLive
+                              ? 'TRANSMISSÃO AO VIVO DETETADA'
+                              : (isWaiting
+                                  ? 'A AGUARDAR QUE INICIES LIVE'
+                                  : 'ESTADO REAL DA LIVE'),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.7,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    liveStatus,
+                    style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _mobileMetricBox(
+                'Espectadores',
+                '$totalViewers',
+                Icons.visibility_rounded,
+                const Color(0xFF38BDF8),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _mobileMetricBox(
+                'Alertas',
+                '${widget.alertsFeed.length}',
+                Icons.notifications_active_rounded,
+                const Color(0xFFF59E0B),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _mobileMetricBox(
+                'Chat',
+                '${widget.chatFeed.length}',
+                Icons.forum_rounded,
+                const Color(0xFF10B981),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(height: 170, child: _buildPulsePanel()),
+        const SizedBox(height: 10),
+        SizedBox(height: 185, child: _buildShortcutsPanel()),
+      ],
+    );
+
     final mobilePanels = [
+      mobileCockpitOverview,
       _buildChatGeralPanel(),
       _buildAlertsLivePanel(),
-      _buildShortcutsPanel(),
     ];
 
     return Column(
@@ -1141,7 +1248,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
             children: [
               Expanded(
                 child: ChoiceChip(
-                  label: const Center(child: Text('Chat Geral')),
+                  label: const Center(child: Text('Cockpit Ao Vivo')),
                   selected: _mobileTabIndex == 0,
                   selectedColor: const Color(0xFF1E78FF),
                   onSelected: (_) => setState(() => _mobileTabIndex = 0),
@@ -1150,7 +1257,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: ChoiceChip(
-                  label: const Center(child: Text('Alertas')),
+                  label: const Center(child: Text('Chat Geral')),
                   selected: _mobileTabIndex == 1,
                   selectedColor: const Color(0xFF1E78FF),
                   onSelected: (_) => setState(() => _mobileTabIndex = 1),
@@ -1159,7 +1266,7 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: ChoiceChip(
-                  label: const Center(child: Text('Atalhos')),
+                  label: const Center(child: Text('Alertas')),
                   selected: _mobileTabIndex == 2,
                   selectedColor: const Color(0xFF1E78FF),
                   onSelected: (_) => setState(() => _mobileTabIndex = 2),
@@ -1175,6 +1282,32 @@ class _ControlCenterScreenState extends State<ControlCenterScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _mobileMetricBox(
+      String label, String val, IconData icon, Color accent) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A1535),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withOpacity(0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 15, color: accent),
+          const SizedBox(height: 4),
+          Text(val,
+              style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white)),
+          Text(label,
+              style: const TextStyle(fontSize: 10, color: Colors.white60)),
+        ],
+      ),
     );
   }
 }
