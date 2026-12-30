@@ -66,6 +66,22 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
   bool _showSideChat = false;
   String _sideChatPosition = 'right';
   double _sideChatRatio = 0.34;
+  bool _isForcedLandscape = false;
+
+  Future<void> _toggleDeckOrientation() async {
+    final nextLandscape = !_isForcedLandscape;
+    setState(() => _isForcedLandscape = nextLandscape);
+    if (nextLandscape) {
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+    } else {
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+      ]);
+    }
+  }
 
 
   // Predefinições Clean & Premium OLED 4K QHD+
@@ -1779,6 +1795,25 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
               }),
             ),
           ),
+           Padding(
+          padding: EdgeInsets.symmetric(vertical: _borderlessFullMode ? 2 : 4),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.bolt_rounded, size: 11, color: Color(0xFF38BDF8)),
+              SizedBox(width: 5),
+              Text(
+                'HELL CREATOR',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 3.6,
+                  color: Colors.white60,
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
 
@@ -1816,7 +1851,6 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
             ];
       contentArea = Row(children: children);
     }
-
     return PopScope(
       canPop: !_borderlessFullMode,
       onPopInvokedWithResult: (didPop, _) {
@@ -1844,9 +1878,9 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
           behavior: HitTestBehavior.translucent,
           onScaleUpdate: (details) {
             if (details.pointerCount >= 2) {
-              if (details.scale > 1.25 && !_borderlessFullMode) {
+              if (details.scale > 1.22 && !_borderlessFullMode) {
                 _setTrueBorderlessFullScreen(true);
-              } else if (details.scale < 0.80 && _borderlessFullMode) {
+              } else if (details.scale < 0.82 && _borderlessFullMode) {
                 _setTrueBorderlessFullScreen(false);
               }
             }
@@ -1868,98 +1902,88 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                 bottom: !_borderlessFullMode,
                 left: !_borderlessFullMode,
                 right: !_borderlessFullMode,
-                child: Stack(
+                child: Column(
                   children: [
-                    Column(
-                      children: [
-                        if (!_borderlessFullMode)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 2),
-                            color: const Color(0xFF060C1F).withOpacity(0.92),
-                            child: Row(
-                              children: [
-                                IconButton(
-                                  tooltip: 'Abrir Menu Lateral',
-                                  icon: const Icon(
-                                      Icons.arrow_back_ios_new_rounded,
-                                      size: 18,
-                                      color: Color(0xFF38BDF8)),
-                                  onPressed: () =>
-                                      Scaffold.maybeOf(context)?.openDrawer(),
-                                ),
-                                const Spacer(),
-                                IconButton(
-                                  tooltip: 'Chat Geral Lateral & Posição',
-                                  icon: Icon(Icons.forum_rounded,
-                                      color: _showSideChat
-                                          ? Colors.greenAccent
-                                          : Colors.white70,
-                                      size: 20),
-                                  onPressed: _openSideChatConfigModal,
-                                ),
-                                IconButton(
-                                  tooltip: 'Personalizar Grelha & RGB',
-                                  icon: const Icon(Icons.tune_rounded,
-                                      color: Colors.amberAccent, size: 20),
-                                  onPressed: _openDeckSettingsSheet,
-                                ),
-                                IconButton(
-                                  tooltip: 'Emparelhar 2.º Equipamento',
-                                  icon: const Icon(
-                                      Icons.cast_connected_rounded,
-                                      color: Color(0xFF38BDF8),
-                                      size: 20),
-                                  onPressed: _openPairDeviceDialog,
-                                ),
-                                IconButton(
-                                  tooltip: 'Manual & Guião TikTok / PC',
-                                  icon: const Icon(Icons.help_outline_rounded,
-                                      color: Colors.white70, size: 20),
-                                  onPressed: _openDeckHelpTutorialDialog,
-                                ),
-                                IconButton(
-                                  tooltip: 'Ecrã Completo 100% Real',
-                                  icon: const Icon(Icons.fullscreen_rounded,
-                                      color: Colors.white, size: 22),
-                                  onPressed: () =>
-                                      _setTrueBorderlessFullScreen(true),
-                                ),
-                                const Spacer(),
-                                IconButton(
-                                  tooltip: 'Fechar Stream Deck (Início)',
-                                  icon: const Icon(Icons.close_rounded,
-                                      size: 22, color: Colors.white70),
-                                  onPressed: widget.onMinimizeDeck,
-                                ),
-                              ],
+                    if (!_borderlessFullMode)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 2),
+                        color: const Color(0xFF060C1F).withOpacity(0.92),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              tooltip: 'Abrir Menu Lateral',
+                              icon: const Icon(
+                                  Icons.arrow_back_ios_new_rounded,
+                                  size: 18,
+                                  color: Color(0xFF38BDF8)),
+                              onPressed: () =>
+                                  Scaffold.maybeOf(context)?.openDrawer(),
                             ),
-                          ),
-                        Expanded(
-                          child: Padding(
-                            padding:
-                                EdgeInsets.all(_borderlessFullMode ? 4.0 : 8.0),
-                            child: contentArea,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_borderlessFullMode)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Material(
-                          color: Colors.black.withOpacity(0.55),
-                          shape: const CircleBorder(),
-                          child: IconButton(
-                            tooltip: 'Sair do Ecrã Completo',
-                            icon: const Icon(Icons.fullscreen_exit_rounded,
-                                color: Colors.white70, size: 20),
-                            onPressed: () =>
-                                _setTrueBorderlessFullScreen(false),
-                          ),
+                            const Spacer(),
+                            IconButton(
+                              tooltip: isPortrait
+                                  ? 'Rodar para Horizontal (Paisagem)'
+                                  : 'Rodar para Vertical (Retrato)',
+                              icon: Icon(
+                                  isPortrait
+                                      ? Icons.stay_current_landscape_rounded
+                                      : Icons.stay_current_portrait_rounded,
+                                  color: const Color(0xFF38BDF8),
+                                  size: 20),
+                              onPressed: _toggleDeckOrientation,
+                            ),
+                            IconButton(
+                              tooltip: 'Chat Geral Lateral & Posição',
+                              icon: Icon(Icons.forum_rounded,
+                                  color: _showSideChat
+                                      ? Colors.greenAccent
+                                      : Colors.white70,
+                                  size: 20),
+                              onPressed: _openSideChatConfigModal,
+                            ),
+                            IconButton(
+                              tooltip: 'Personalizar Grelha & RGB',
+                              icon: const Icon(Icons.tune_rounded,
+                                  color: Colors.amberAccent, size: 20),
+                              onPressed: _openDeckSettingsSheet,
+                            ),
+                            IconButton(
+                              tooltip: 'Emparelhar 2.º Equipamento',
+                              icon: const Icon(
+                                  Icons.cast_connected_rounded,
+                                  color: Color(0xFF38BDF8),
+                                  size: 20),
+                              onPressed: _openPairDeviceDialog,
+                            ),
+                            IconButton(
+                              tooltip: 'Ecrã Completo (Ou afasta 2 dedos)',
+                              icon: const Icon(Icons.fullscreen_rounded,
+                                  color: Colors.white, size: 22),
+                              onPressed: () =>
+                                  _setTrueBorderlessFullScreen(true),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              tooltip: 'Fechar Stream Deck (Início)',
+                              icon: const Icon(Icons.close_rounded,
+                                  size: 22, color: Colors.white70),
+                              onPressed: () {
+                                SystemChrome.setPreferredOrientations(
+                                    DeviceOrientation.values);
+                                widget.onMinimizeDeck();
+                              },
+                            ),
+                          ],
                         ),
                       ),
+                    Expanded(
+                      child: Padding(
+                        padding:
+                            EdgeInsets.all(_borderlessFullMode ? 4.0 : 8.0),
+                        child: contentArea,
+                      ),
+                    ),
                   ],
                 ),
               ),
