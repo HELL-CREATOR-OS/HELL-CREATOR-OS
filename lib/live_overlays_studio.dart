@@ -1380,12 +1380,12 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                       ),
                     ),
                   ),
-              ],
-            ),
-          ),
-        ),
-    );
-  }
+                                  ],
+                    ),
+                  ),
+                ),
+              ),
+            );
 
   Widget _buildInteractiveStage(
     BoxConstraints box,
