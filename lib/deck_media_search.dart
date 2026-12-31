@@ -161,63 +161,88 @@ class DeckMediaHub {
     }
   }
 
-   static String _ico(String prefix, String name) =>
-      Uri.https('api.iconify.design', '/$prefix/$name.png', {'height': '128'})
-          .toString();
+  static String _twemoji(String codepoint) =>
+      'https://jsdelivr.net';
 
   static final List<Map<String, String>> featuredStudioVisuals = [
-    {'title': 'Troféu Ouro', 'url': _ico('twemoji', 'trophy')},
-    {'title': 'Coroa VIP', 'url': _ico('twemoji', 'crown')},
-    {'title': 'Fogo Streak', 'url': _ico('twemoji', 'fire')},
-    {'title': 'Coração Brilhante', 'url': _ico('twemoji', 'sparkling-heart')},
-    {'title': 'Foguetão Live', 'url': _ico('twemoji', 'rocket')},
-    {'title': 'Diamante Top', 'url': _ico('twemoji', 'gem-stone')},
-    {'title': 'Comando Gaming', 'url': _ico('twemoji', 'video-game')},
-    {'title': 'Microfone Estúdio', 'url': _ico('twemoji', 'studio-microphone')},
-    {'title': 'Auscultadores', 'url': _ico('twemoji', 'headphone')},
-    {'title': 'Raio Energia', 'url': _ico('twemoji', 'high-voltage')},
-    {'title': 'Estrela Dourada', 'url': _ico('twemoji', 'star')},
-    {'title': 'Presente Surpresa', 'url': _ico('twemoji', 'wrapped-gift')},
-    {'title': 'Megafone Alerta', 'url': _ico('twemoji', 'loudspeaker')},
-    {'title': 'Câmara Live', 'url': _ico('twemoji', 'movie-camera')},
-    {'title': 'Alvo Meta', 'url': _ico('twemoji', 'direct-hit')},
-    {'title': 'Medalha 1.º Lugar', 'url': _ico('twemoji', '1st-place-medal')},
-    {'title': 'Festa Confetti', 'url': _ico('twemoji', 'party-popper')},
-    {'title': 'Caveira Hardcore', 'url': _ico('twemoji', 'skull')},
-    {'title': 'Robot IA', 'url': _ico('twemoji', 'robot')},
-    {'title': 'Fantasma Terror', 'url': _ico('twemoji', 'ghost')},
-    {'title': 'Dinheiro / Apoio', 'url': _ico('twemoji', 'money-bag')},
-    {'title': 'Sino Notificação', 'url': _ico('twemoji', 'bell')},
-    {'title': 'Aplausos', 'url': _ico('twemoji', 'clapping-hands')},
-    {'title': 'Escudo Mod', 'url': _ico('twemoji', 'shield')},
+    {'title': 'Troféu Ouro', 'url': _twemoji('1f3c6'), 'tags': 'trophy ouro premio win'},
+    {'title': 'Coroa VIP', 'url': _twemoji('1f451'), 'tags': 'crown rei rainha vip'},
+    {'title': 'Fogo Streak', 'url': _twemoji('1f525'), 'tags': 'fire fogo streak combo'},
+    {'title': 'Coração Brilhante', 'url': _twemoji('1f496'), 'tags': 'heart coracao love amor'},
+    {'title': 'Foguetão Live', 'url': _twemoji('1f680'), 'tags': 'rocket foguetao hype boost'},
+    {'title': 'Diamante Top', 'url': _twemoji('1f48e'), 'tags': 'gem diamond diamante'},
+    {'title': 'Comando Gaming', 'url': _twemoji('1f3ae'), 'tags': 'game gaming comando play'},
+    {'title': 'Microfone Estúdio', 'url': _twemoji('1f399'), 'tags': 'mic microfone voz audio'},
+    {'title': 'Auscultadores', 'url': _twemoji('1f3a7'), 'tags': 'headphone fones musica dj'},
+    {'title': 'Raio Energia', 'url': _twemoji('26a1'), 'tags': 'bolt raio energia power'},
+    {'title': 'Estrela Dourada', 'url': _twemoji('2b50'), 'tags': 'star estrela top'},
+    {'title': 'Presente Surpresa', 'url': _twemoji('1f381'), 'tags': 'gift presente caixa'},
+    {'title': 'Megafone Alerta', 'url': _twemoji('1f4e2'), 'tags': 'alerta aviso som'},
+    {'title': 'Câmara Live', 'url': _twemoji('1f3a5'), 'tags': 'camera webcam live video'},
+    {'title': 'Alvo Meta', 'url': _twemoji('1f3af'), 'tags': 'meta alvo goal target'},
+    {'title': 'Medalha 1.º Lugar', 'url': _twemoji('1f947'), 'tags': 'medalha primeiro top 1'},
+    {'title': 'Festa Confetti', 'url': _twemoji('1f389'), 'tags': 'festa party confetti'},
+    {'title': 'Caveira Hardcore', 'url': _twemoji('1f480'), 'tags': 'skull caveira terror'},
+    {'title': 'Robot IA', 'url': _twemoji('1f916'), 'tags': 'robot bot ia'},
+    {'title': 'Fantasma Terror', 'url': _twemoji('1f47b'), 'tags': 'ghost fantasma halloween'},
+    {'title': 'Dinheiro / Apoio', 'url': _twemoji('1f4b0'), 'tags': 'money dinheiro coins donate'},
+    {'title': 'Sino Notificação', 'url': _twemoji('1f514'), 'tags': 'bell sino sub follow'},
+    {'title': 'Aplausos', 'url': _twemoji('1f44f'), 'tags': 'clap palmas aplausos'},
+    {'title': 'Escudo Mod', 'url': _twemoji('1f6e1'), 'tags': 'shield escudo mod'},
+    {'title': 'Sirene Emergência', 'url': _twemoji('1f6a8'), 'tags': 'sirene policia alerta'},
+    {'title': 'Festa Disco DJ', 'url': _twemoji('1faa9'), 'tags': 'disco dj festa musica'},
+    {'title': 'Nota Musical', 'url': _twemoji('1f3b5'), 'tags': 'musica som nota'},
+    {'title': 'Riso / Meme', 'url': _twemoji('1f602'), 'tags': 'riso lol meme engracado'},
   ];
 
   static Future<List<Map<String, String>>> searchRealIcons(String query) async {
     final q = query.trim().toLowerCase();
-    if (q.isEmpty || q == 'gift' || q == 'frame') {
-      return featuredStudioVisuals;
+    final localMatches = (q.isEmpty || q == 'gift' || q == 'frame')
+        ? featuredStudioVisuals
+        : featuredStudioVisuals
+            .where((e) =>
+                e['title']!.toLowerCase().contains(q) ||
+                (e['tags'] ?? '').contains(q))
+            .toList();
+
+    final List<Map<String, String>> remoteGifs = [];
+    if (q.isNotEmpty && q != 'gift' && q != 'frame') {
+      try {
+        final uri = Uri.https('commons.wikimedia.org', '/w/api.php', {
+          'action': 'query',
+          'generator': 'search',
+          'gsrsearch': '$q filetype:gif',
+          'gsrnamespace': '6',
+          'gsrlimit': '16',
+          'prop': 'imageinfo',
+          'iiprop': 'url',
+          'format': 'json',
+          'origin': '*',
+        });
+        final res = await http
+            .get(uri, headers: {'User-Agent': 'HellCreatorOS/1.0'}).timeout(
+                const Duration(seconds: 7));
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          final pages =
+              (data['query']?['pages'] as Map<String, dynamic>?) ?? {};
+          for (final entry in pages.values) {
+            final info = (entry['imageinfo'] as List?)?.firstOrNull;
+            final url = info?['url']?.toString() ?? '';
+            if (url.isNotEmpty && url.toLowerCase().endsWith('.gif')) {
+              final cleanTitle = (entry['title'] ?? 'GIF')
+                  .toString()
+                  .replaceFirst('File:', '')
+                  .replaceAll('_', ' ');
+              remoteGifs.add({'title': cleanTitle, 'url': url});
+            }
+          }
+        }
+      } catch (_) {}
     }
-    final localMatches = featuredStudioVisuals
-        .where((e) => e['title']!.toLowerCase().contains(q))
-        .toList();
-    try {
-      final uri = Uri.https('api.iconify.design', '/search',
-          {'query': q, 'prefix': 'twemoji,fluent-emoji,noto', 'limit': '36'});
-      final res = await http.get(uri).timeout(const Duration(seconds: 7));
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
-        final icons = (data['icons'] as List?) ?? [];
-        final remote = icons.map((iconId) {
-          final idStr = iconId.toString();
-          final parts = idStr.split(':');
-          final prefix = parts.first;
-          final name = parts.length > 1 ? parts[1] : idStr;
-          return {'title': name.replaceAll('-', ' '), 'url': _ico(prefix, name)};
-        }).toList();
-        if (remote.isNotEmpty) return [...localMatches, ...remote];
-      }
-    } catch (_) {}
-    return localMatches.isNotEmpty ? localMatches : featuredStudioVisuals;
+
+    final combined = [...localMatches, ...remoteGifs];
+    return combined.isNotEmpty ? combined : featuredStudioVisuals;
   }
 
   static Future<List<Map<String, String>>> searchRealSounds(
