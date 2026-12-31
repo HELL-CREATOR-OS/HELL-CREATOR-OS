@@ -1188,7 +1188,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                           ],
                         ),
                       ),
-                                          Expanded(
+                                     Expanded(
                       flex: 4,
                       child: TabBarView(
                         children: [
