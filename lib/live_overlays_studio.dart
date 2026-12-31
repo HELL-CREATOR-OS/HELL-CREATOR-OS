@@ -1895,7 +1895,7 @@ class _GiftJarPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(
-          canvas, Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
+                   canvas, Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
     }
   }
 
