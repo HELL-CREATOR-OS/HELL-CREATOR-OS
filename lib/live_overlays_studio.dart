@@ -1548,12 +1548,12 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                   ),
                 ),
               ),
-          ],
-        ),
+               ],
       ),
-    );
-  }
+    ),
+  );
 }
+
 class _GiftJarPainter extends CustomPainter {
   final List<JarBallParticle> balls;
   _GiftJarPainter(this.balls);
