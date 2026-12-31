@@ -1955,6 +1955,21 @@ class _StudioHardwareFramePainter extends CustomPainter {
         safePaint,
       );
 
+           canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(w - 34, h * 0.46, 26, h * 0.36),
+          const Radius.circular(8),
+        ),
+        safePaint,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(10, h * 0.72, w - 52, h * 0.21),
+          const Radius.circular(8),
+        ),
+        safePaint,
+      );
+
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(
@@ -1966,6 +1981,7 @@ class _StudioHardwareFramePainter extends CustomPainter {
         ),
         Paint()..color = Colors.white.withOpacity(0.28),
       );
+
     } else {
       canvas.drawCircle(
         const Offset(14, 13),
