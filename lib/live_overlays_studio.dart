@@ -1931,7 +1931,7 @@ class _StudioHardwareFramePainter extends CustomPainter {
       );
       canvas.drawRRect(islandRect, Paint()..color = const Color(0xFF020408));
       canvas.drawCircle(
-        Offset(w * 0.5 + w * 0.08, 13),
+        Offset(w * 0.58, 13),
         2.3,
         Paint()..color = const Color(0xFF1E293B),
       );
@@ -1942,29 +1942,14 @@ class _StudioHardwareFramePainter extends CustomPainter {
         ..strokeWidth = 1.0;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(w - 34, h * 0.46, 26, h * 0.36),
+          Rect.fromLTWH(w * 0.88, h * 0.46, 26, h * 0.36),
           const Radius.circular(8),
         ),
         safePaint,
       );
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(10, h * 0.72, w - 52, h * 0.21),
-          const Radius.circular(8),
-        ),
-        safePaint,
-      );
-
-           canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(w - 34, h * 0.46, 26, h * 0.36),
-          const Radius.circular(8),
-        ),
-        safePaint,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(10, h * 0.72, w - 52, h * 0.21),
+          Rect.fromLTWH(10, h * 0.72, w * 0.75, h * 0.21),
           const Radius.circular(8),
         ),
         safePaint,
@@ -1973,7 +1958,7 @@ class _StudioHardwareFramePainter extends CustomPainter {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(
-            center: Offset(w * 0.5, h - 6),
+            center: Offset(w * 0.5, h * 0.985),
             width: w * 0.34,
             height: 3.2,
           ),
@@ -1981,7 +1966,6 @@ class _StudioHardwareFramePainter extends CustomPainter {
         ),
         Paint()..color = Colors.white.withOpacity(0.28),
       );
-
     } else {
       canvas.drawCircle(
         const Offset(14, 13),
