@@ -1191,7 +1191,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                       ),
                       Expanded(
                         flex: 4,
-                        child: TabBarView(
+                                               child: TabBarView(
                           children: [
                             ListView(
                               padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
@@ -1373,6 +1373,7 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                     fontWeight: FontWeight.w800,
                                     color: Colors.amberAccent,
                                   ),
+                                ),
                               ],
                             ),
                           ),
@@ -1380,12 +1381,13 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                       ),
                     ),
                   ),
-                                  ],
-                    ),
-                  ),
-                ),
-              ),
-            );
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildInteractiveStage(
     BoxConstraints box,
