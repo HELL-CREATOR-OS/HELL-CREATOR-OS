@@ -1,14 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 import 'account_security.dart';
 
@@ -18,10 +17,38 @@ class MusicDeckController {
       ValueNotifier<bool>(false);
   static final ValueNotifier<bool> isPausedNotifier =
       ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> shuffleNotifier =
+      ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> repeatListNotifier =
+      ValueNotifier<bool>(true);
   static final ValueNotifier<String> currentTitleNotifier =
       ValueNotifier<String>('Nightride FM · Condução Noturna & Synthwave 24/7');
+  static final ValueNotifier<String> nowPlayingMetaNotifier =
+      ValueNotifier<String>('');
+  static final ValueNotifier<Duration> positionNotifier =
+      ValueNotifier<Duration>(Duration.zero);
+  static final ValueNotifier<Duration> durationNotifier =
+      ValueNotifier<Duration>(Duration.zero);
+
+  static final Set<String> selectedTrackKeys = <String>{};
+  static List<int> activeQueueIndices = <int>[];
   static int currentIndex = 0;
   static bool dmcaWarnedThisSession = false;
+  static Timer? _icyPollTimer;
+  static StreamSubscription<Duration>? _posSub;
+  static StreamSubscription<Duration>? _durSub;
+  static StreamSubscription<void>? _completeSub;
+
+  static String trackKey(Map<String, String> st) =>
+      '${st['title'] ?? ''}||${st['url'] ?? ''}';
+
+  static bool isLiveRadioStation(Map<String, String> st) {
+    final local = (st['localPath'] ?? '').isNotEmpty;
+    final yt = (st['ytSource'] ?? '').isNotEmpty;
+    if (local || yt) return false;
+    final url = (st['url'] ?? '').toLowerCase();
+    return !url.contains('archive.org');
+  }
 
   static String resolveStreamId(String id) {
     switch (id) {
@@ -86,7 +113,7 @@ class MusicDeckController {
     {
       'title': 'Nightride FM · Condução Noturna & Synthwave 24/7',
       'category': 'Condução Noturna & Chill Real',
-      'genre': 'Synthwave & Outrun · Qualidade Estúdio · Stream-Safe',
+      'genre': 'Synthwave & Outrun · Stream-Safe',
       'safeForLive': 'true',
       'url': resolveStreamId('nightride_main'),
     },
@@ -126,56 +153,56 @@ class MusicDeckController {
       'url': resolveStreamId('somafm_defcon'),
     },
     {
-      'title': 'Chuva Forte & Trovoada Distante (Gravação Real Stereo)',
+      'title': 'Chuva Forte & Trovoada Distante (Gravação Real)',
       'category': 'Chuva, Trovoada & Natureza Real',
       'genre': 'Som Real de Tempestade · Loop Contínuo',
       'safeForLive': 'true',
       'url': resolveStreamId('nature_rain_thunder'),
     },
     {
-      'title': 'Chuva Suave na Floresta & Vento Noturno (Real)',
+      'title': 'Chuva Suave na Floresta & Vento Noturno',
       'category': 'Chuva, Trovoada & Natureza Real',
-      'genre': 'Gravação de Campo Stereo · Ambiente Tranquilo',
+      'genre': 'Gravação de Campo Stereo',
       'safeForLive': 'true',
       'url': resolveStreamId('nature_forest_rain'),
     },
     {
-      'title': 'Lareira a Crepitar & Noite Calma (Áudio Real)',
+      'title': 'Lareira a Crepitar & Noite Calma',
       'category': 'Chuva, Trovoada & Natureza Real',
-      'genre': 'Fogueira Real · Ideal para Just Chatting',
+      'genre': 'Fogueira Real · Just Chatting',
       'safeForLive': 'true',
       'url': resolveStreamId('nature_fireplace'),
     },
     {
-      'title': 'SomaFM Christmas Lounge · Natal Chill & Acústico',
-      'category': 'Natal & Época Festiva (Acústico & Melancólico)',
+      'title': 'SomaFM Christmas Lounge · Natal Chill',
+      'category': 'Natal & Época Festiva',
       'genre': 'Clássicos de Natal Suaves · 24/7',
       'safeForLive': 'true',
       'url': resolveStreamId('somafm_christmas'),
     },
     {
-      'title': 'Piano de Natal Melancólico & Inverno (Instrumental Real)',
-      'category': 'Natal & Época Festiva (Acústico & Melancólico)',
+      'title': 'Piano de Natal Melancólico & Inverno',
+      'category': 'Natal & Época Festiva',
       'genre': 'Piano Acústico · Sem Copyright',
       'safeForLive': 'true',
       'url': resolveStreamId('piano_christmas_real'),
     },
     {
-      'title': 'SomaFM Lush · Vozes Suaves & Ambiente Romântico',
+      'title': 'SomaFM Lush · Vozes Suaves & Romântico',
       'category': 'Dia dos Namorados & Piano Romântico',
       'genre': 'Chill & Melancólico · Estúdio',
       'safeForLive': 'true',
       'url': resolveStreamId('somafm_lush'),
     },
     {
-      'title': 'Verão · SomaFM Suburbs of Goa & Sunset Vibes',
+      'title': 'Verão · SomaFM Suburbs of Goa',
       'category': 'Verão & Inverno (Estações)',
       'genre': 'Sunset & Praia · Chill',
       'safeForLive': 'true',
       'url': resolveStreamId('somafm_goa'),
     },
     {
-      'title': 'Inverno · SomaFM Drone Zone (Frio & Atmosférico)',
+      'title': 'Inverno · SomaFM Drone Zone',
       'category': 'Verão & Inverno (Estações)',
       'genre': 'Ambient Profundo · Noites de Inverno',
       'safeForLive': 'true',
@@ -183,378 +210,34 @@ class MusicDeckController {
     },
     {
       'title': 'Rádio Comercial (Portugal)',
-      'category': 'Rádios Ao Vivo (Portugal, França & Espanha)',
+      'category': 'Rádios Ao Vivo (PT / FR / ES / Mundo)',
       'genre': 'Portugal · Emissão Direta',
       'safeForLive': 'false',
       'url': resolveStreamId('radio_pt_comercial'),
     },
     {
       'title': 'RFM (Portugal)',
-      'category': 'Rádios Ao Vivo (Portugal, França & Espanha)',
+      'category': 'Rádios Ao Vivo (PT / FR / ES / Mundo)',
       'genre': 'Portugal · Emissão Direta',
       'safeForLive': 'false',
       'url': resolveStreamId('radio_pt_rfm'),
     },
     {
       'title': 'Mega Hits (Portugal)',
-      'category': 'Rádios Ao Vivo (Portugal, França & Espanha)',
+      'category': 'Rádios Ao Vivo (PT / FR / ES / Mundo)',
       'genre': 'Portugal · Emissão Direta',
       'safeForLive': 'false',
       'url': resolveStreamId('radio_pt_megahits'),
     },
     {
+      'title': 'Cidade FM (Portugal)',
+      'category': 'Rádios Ao Vivo (PT / FR / ES / Mundo)',
+      'genre': 'Portugal · Emissão Direta',
+      'safeForLive': 'false',
+      'url': resolveStreamId('radio_pt_cidade'),
+    },
+    {
       'title': 'NRJ France (França)',
-      'category': 'Rádios Ao Vivo (Portugal, França & Espanha)',
-      'genre': 'França · Hits & Dance',
-      'safeForLive': 'false',
-      'url': resolveStreamId('radio_fr_nrj'),
-    },
-    {
-      'title': 'Skyrock FM (França)',
-      'category': 'Rádios Ao Vivo (Portugal, França & Espanha)',
-      'genre': 'França · Urban & Hip-Hop',
-      'safeForLive': 'false',
-      'url': resolveStreamId('radio_fr_skyrock'),
-    },
-    {
-      'title': 'LOS40 España (Espanha)',
-      'category': 'Rádios Ao Vivo (Portugal, França & Espanha)',
-      'genre': 'Espanha · Emissão Direta',
-      'safeForLive': 'false',
-      'url': resolveStreamId('radio_es_los40'),
-    },
-  ];
-
-  static Future<void> syncRemotePlaylistsJson() async {
-    try {
-      final ghHost = ['raw.', 'githubusercontent.', 'com'].join();
-      final uri = Uri.https(
-        ghHost,
-        '/HELL-CREATOR-OS/HELL-CREATOR-OS/main/playlists_music.json',
-        {'t': '${DateTime.now().millisecondsSinceEpoch}'},
-      );
-      final res = await http.get(uri).timeout(const Duration(seconds: 6));
-      if (res.statusCode == 200) {
-        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-        final folders = (decoded['folders'] as List?) ?? [];
-        for (final folder in folders) {
-          final folderName = (folder['name'] ?? 'Playlist Oficial').toString();
-          final safe = (folder['safeForLive'] ?? true).toString();
-          final tracks = (folder['tracks'] as List?) ?? [];
-          for (final tr in tracks) {
-            final title = (tr['title'] ?? '').toString();
-            final subtitle = (tr['subtitle'] ?? folderName).toString();
-            final streamId = (tr['streamId'] ?? '').toString();
-            final directUrl = (tr['directUrl'] ?? tr['url'] ?? '').toString();
-            final ytUrl = (tr['youtubeUrl'] ?? '').toString();
-            final resolved =
-                streamId.isNotEmpty ? resolveStreamId(streamId) : directUrl;
-            if (title.isNotEmpty &&
-                (resolved.isNotEmpty || ytUrl.isNotEmpty) &&
-                !radioStations.any((r) => r['title'] == title)) {
-              radioStations.add({
-                'title': title,
-                'category': folderName,
-                'genre': subtitle,
-                'safeForLive': safe,
-                'url': resolved.isNotEmpty ? resolved : ytUrl,
-                'ytSource': ytUrl,
-              });
-            }
-          }
-        }
-      }
-    } catch (_) {}
-  }
-
-  static Future<String?> resolveYoutubeDirectAudioNative(
-      String youtubeUrl) async {
-    YoutubeExplode? yt;
-    try {
-      yt = YoutubeExplode();
-      final video = await yt.videos.get(youtubeUrl.trim());
-      final manifest =
-          await yt.videos.streamsClient.getManifest(video.id);
-      final audioStreams = manifest.audioOnly.toList()
-        ..sort((a, b) => b.bitrate.compareTo(a.bitrate));
-      if (audioStreams.isNotEmpty) {
-        final bestUrl = audioStreams.first.url.toString();
-        yt.close();
-        return bestUrl;
-      }
-    } catch (_) {}
-    try {
-      yt?.close();
-    } catch (_) {}
-    return null;
-  }
-
-  static Future<void> loadCustomRadios() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('hell_custom_radios_v3');
-    if (raw != null && raw.isNotEmpty) {
-      final list = List<Map<String, dynamic>>.from(jsonDecode(raw));
-      for (final item in list.reversed) {
-        final title = (item['title'] ?? '').toString();
-        final url = (item['url'] ?? '').toString();
-        if (title.isNotEmpty &&
-            url.isNotEmpty &&
-            !radioStations.any((r) => r['title'] == title && r['url'] == url)) {
-          radioStations.insert(0, {
-            'title': title,
-            'category': (item['category'] ?? 'Minhas Playlists & Links').toString(),
-            'genre': (item['genre'] ?? 'Guardado Permanentemente').toString(),
-            'safeForLive': (item['safeForLive'] ?? 'true').toString(),
-            'url': url,
-            'localPath': (item['localPath'] ?? '').toString(),
-            'ytSource': (item['ytSource'] ?? '').toString(),
-            'isUserCustom': 'true',
-          });
-        }
-      }
-    }
-  }
-
-  static Future<void> saveCustomRadios() async {
-    final prefs = await SharedPreferences.getInstance();
-    final customOnly = radioStations
-        .where((r) =>
-            r['isUserCustom'] == 'true' ||
-            (r['ytSource'] ?? '').isNotEmpty ||
-            (r['localPath'] ?? '').isNotEmpty)
-        .toList();
-    await prefs.setString('hell_custom_radios_v3', jsonEncode(customOnly));
-  }
-
-  static Future<void> playIndex(int index) async {
-    final player = sharedPlayer ?? AudioPlayer();
-    sharedPlayer = player;
-    if (radioStations.isEmpty) return;
-    currentIndex = index % radioStations.length;
-    final station = radioStations[currentIndex];
-    final localPath = (station['localPath'] ?? '').toString();
-    String url = station['url'] ?? '';
-    final ytSource = (station['ytSource'] ?? '').toString();
-    currentTitleNotifier.value = station['title'] ?? 'Áudio Estúdio';
-
-    try {
-      await player.stop();
-      await player.setReleaseMode(ReleaseMode.loop);
-      if (localPath.isNotEmpty && File(localPath).existsSync()) {
-        await player.play(DeviceFileSource(localPath));
-      } else {
-        if (ytSource.isNotEmpty &&
-            (url.contains('youtube.com') ||
-                url.contains('youtu.be') ||
-                url.isEmpty)) {
-          final extracted = await resolveYoutubeDirectAudioNative(ytSource);
-          if (extracted != null && extracted.isNotEmpty) {
-            url = extracted;
-            station['url'] = extracted;
-          }
-        }
-        await player.play(UrlSource(url));
-      }
-      isPlayingNotifier.value = true;
-      isPausedNotifier.value = false;
-    } catch (_) {
-      isPlayingNotifier.value = false;
-      isPausedNotifier.value = false;
-    }
-  }
-
-  static Future<void> togglePlayPause() async {
-    final player = sharedPlayer ?? AudioPlayer();
-    sharedPlayer = player;
-    if (radioStations.isEmpty) return;
-    if (isPlayingNotifier.value) {
-      await player.pause();
-      isPlayingNotifier.value = false;
-      isPausedNotifier.value = true;
-    } else if (isPausedNotifier.value) {
-      await player.resume();
-      isPlayingNotifier.value = true;
-      isPausedNotifier.value = false;
-    } else {
-      await playIndex(currentIndex);
-    }
-  }
-
-  static Future<void> stopImmediately() async {
-    try {
-      await sharedPlayer?.stop();
-    } catch (_) {}
-    isPlayingNotifier.value = false;
-    isPausedNotifier.value = false;
-  }
-
-  static Future<void> nextTrack() async {
-    if (radioStations.isEmpty) return;
-    await playIndex((currentIndex + 1) % radioStations.length);
-  }
-
-  static Future<void> previousTrack() async {
-    if (radioStations.isEmpty) return;
-    final prevIdx =
-        (currentIndex - 1 + radioStations.length) % radioStations.length;
-    await playIndex(prevIdx);
-  }
-}
-
-class FloatingMusicEdgeHandle extends StatefulWidget {
-  final VoidCallback onOpenMusicScreen;
-  static final ValueNotifier<bool> visibleNotifier = ValueNotifier<bool>(true);
-  const FloatingMusicEdgeHandle({super.key, required this.onOpenMusicScreen});
-
-  @override
-  State<FloatingMusicEdgeHandle> createState() => _FloatingMusicEdgeHandleState();
-}
-
-class _FloatingMusicEdgeHandleState extends State<FloatingMusicEdgeHandle> {
-  bool _expanded = false;
-  bool _onRightEdge = true;
-  double _topY = 220.0;
-  double _volume = 0.80;
-
-  Future<void> _changeVolume(double delta) async {
-    final next = (_volume + delta).clamp(0.0, 1.0);
-    setState(() => _volume = next);
-    try {
-      await MusicDeckController.sharedPlayer?.setVolume(next);
-    } catch (_) {}
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final double clampedY = _topY.clamp(24.0, (size.height - 54.0).clamp(24.0, size.height));
-
-    return ValueListenableBuilder<bool>(
-      valueListenable: FloatingMusicEdgeHandle.visibleNotifier,
-      builder: (context, isVisible, _) {
-        if (!isVisible) return const SizedBox.shrink();
-        return ValueListenableBuilder<bool>(
-          valueListenable: MusicDeckController.isPlayingNotifier,
-          builder: (context, isPlaying, _) {
-            return Positioned(
-              left: _onRightEdge ? null : 0,
-              right: _onRightEdge ? 0 : null,
-              top: clampedY,
-              child: GestureDetector(
-                onPanUpdate: (details) {
-                  setState(() {
-                    _topY = (_topY + details.delta.dy).clamp(24.0, (size.height - 54.0).clamp(24.0, size.height));
-                    if (details.globalPosition.dx < size.width * 0.45) {
-                      _onRightEdge = false;
-                    } else if (details.globalPosition.dx > size.width * 0.55) {
-                      _onRightEdge = true;
-                    }
-                  });
-                },
-                child: Material(
-                  color: Colors.transparent,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: EdgeInsets.symmetric(horizontal: _expanded ? 6 : 2, vertical: _expanded ? 5 : 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0B1433).withOpacity(_expanded ? 0.96 : 0.65),
-                      borderRadius: _expanded
-                          ? BorderRadius.circular(16)
-                          : (_onRightEdge
-                              ? const BorderRadius.horizontal(left: Radius.circular(10))
-                              : const BorderRadius.horizontal(right: Radius.circular(10))),
-                      border: Border.all(
-                        color: const Color(0xFF38BDF8).withOpacity(_expanded ? 0.9 : 0.45),
-                        width: 1.0,
-                      ),
-                    ),
-                    child: _expanded
-                        ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              IconButton(
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                                icon: Icon(
-                                  _onRightEdge ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
-                                  color: Colors.white70,
-                                  size: 18,
-                                ),
-                                onPressed: () => setState(() => _expanded = false),
-                              ),
-                              IconButton(
-                                padding: const EdgeInsets.symmetric(horizontal: 2),
-                                constraints: const BoxConstraints(),
-                                tooltip: 'Anterior',
-                                icon: const Icon(Icons.skip_previous_rounded, color: Color(0xFF38BDF8), size: 20),
-                                onPressed: () async {
-                                  await MusicDeckController.previousTrack();
-                                  setState(() {});
-                                },
-                              ),
-                              IconButton(
-                                padding: const EdgeInsets.symmetric(horizontal: 2),
-                                constraints: const BoxConstraints(),
-                                icon: Icon(
-                                  isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
-                                  color: Colors.amberAccent,
-                                  size: 22,
-                                ),
-                                onPressed: () => MusicDeckController.togglePlayPause(),
-                              ),
-                              IconButton(
-                                padding: const EdgeInsets.symmetric(horizontal: 2),
-                                constraints: const BoxConstraints(),
-                                tooltip: 'Seguinte',
-                                icon: const Icon(Icons.skip_next_rounded, color: Color(0xFF38BDF8), size: 20),
-                                onPressed: () async {
-                                  await MusicDeckController.nextTrack();
-                                  setState(() {});
-                                },
-                              ),
-                              IconButton(
-                                padding: const EdgeInsets.symmetric(horizontal: 2),
-                                constraints: const BoxConstraints(),
-                                tooltip: 'Baixar Volume',
-                                icon: const Icon(Icons.volume_down_rounded, color: Colors.white70, size: 18),
-                                onPressed: () => _changeVolume(-0.12),
-                              ),
-                              IconButton(
-                                padding: const EdgeInsets.symmetric(horizontal: 2),
-                                constraints: const BoxConstraints(),
-                                tooltip: 'Aumentar Volume',
-                                icon: const Icon(Icons.volume_up_rounded, color: Colors.white, size: 18),
-                                onPressed: () => _changeVolume(0.12),
-                              ),
-                              IconButton(
-                                padding: const EdgeInsets.symmetric(horizontal: 2),
-                                constraints: const BoxConstraints(),
-                                tooltip: 'Parar Música',
-                                icon: const Icon(Icons.stop_circle_rounded, color: Colors.redAccent, size: 19),
-                                onPressed: () async {
-                                  await MusicDeckController.stopImmediately();
-                                  if (mounted) setState(() => _expanded = false);
-                                },
-                              ),
-                            ],
-                          )
-                        : InkWell(
-                            onTap: () => setState(() => _expanded = true),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 6, horizontal: 1),
-                              child: Icon(Icons.music_note_rounded, color: Color(0xFF38BDF8), size: 13),
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-}
 class MusicBackgroundScreen extends StatefulWidget {
   final AudioPlayer bgPlayer;
   const MusicBackgroundScreen({super.key, required this.bgPlayer});
@@ -566,22 +249,22 @@ class MusicBackgroundScreen extends StatefulWidget {
 class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
     with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
   final TextEditingController _searchCtrl = TextEditingController();
-  late final AnimationController _pauseBlinkCtrl;
+  late final AnimationController _waveCtrl;
 
   double _volume = 0.80;
-  String _selectedCategory = 'Todas';
+  String? _openedFolder;
   bool _hideRadioDmcaWarning = false;
+  List<String> _customFolders = <String>[];
 
-  static const List<String> _defaultFolders = <String>[
-    'Todas',
+  static const List<String> _baseFolders = <String>[
     'Minhas Playlists & Links',
     'Condução Noturna & Chill Real',
     'Gaming & DJs (Energia Sem Copyright)',
     'Chuva, Trovoada & Natureza Real',
-    'Natal & Época Festiva (Acústico & Melancólico)',
+    'Natal & Época Festiva',
     'Dia dos Namorados & Piano Romântico',
     'Verão & Inverno (Estações)',
-    'Rádios Ao Vivo (Portugal, França & Espanha)',
+    'Rádios Ao Vivo (PT / FR / ES / Mundo)',
   ];
 
   @override
@@ -590,17 +273,19 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
   @override
   void initState() {
     super.initState();
-    _pauseBlinkCtrl = AnimationController(
+    _waveCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 650),
+      duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
 
-    MusicDeckController.sharedPlayer = widget.bgPlayer;
+    MusicDeckController.attachPlayerListeners(widget.bgPlayer);
     SharedPreferences.getInstance().then((prefs) {
       if (mounted) {
         setState(() {
           _hideRadioDmcaWarning =
               prefs.getBool('hell_hide_radio_dmca_warning') ?? false;
+          _customFolders =
+              prefs.getStringList('hell_custom_music_folders') ?? <String>[];
         });
       }
     });
@@ -614,18 +299,63 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
 
   @override
   void dispose() {
-    _pauseBlinkCtrl.dispose();
+    _waveCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
 
-  List<String> get _availableFolders {
-    final set = <String>{..._defaultFolders};
+  List<String> get _allFolders {
+    final set = <String>{..._baseFolders, ..._customFolders};
     for (final s in MusicDeckController.radioStations) {
       final cat = (s['category'] ?? '').trim();
       if (cat.isNotEmpty) set.add(cat);
     }
     return set.toList();
+  }
+
+  String _formatDuration(Duration d) {
+    final totalSecs = d.inSeconds;
+    final mins = (totalSecs ~/ 60).toString().padLeft(2, '0');
+    final secs = (totalSecs % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  Future<void> _createNewFolderDialog() async {
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF0A1535),
+        title: const Text('Criar Nova Pasta / Playlist',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Nome da Pasta (Ex: Intro Live, Rock, Lo-Fi)',
+            border: OutlineInputBorder(),
+            isDense: true,
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Criar Pasta'),
+          ),
+        ],
+      ),
+    );
+    if (name != null && name.isNotEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      setState(() {
+        if (!_customFolders.contains(name)) _customFolders.add(name);
+        _openedFolder = name;
+      });
+      await prefs.setStringList('hell_custom_music_folders', _customFolders);
+    }
   }
 
   Future<bool> _confirmRadioDmcaIfNeeded(Map<String, String> station) async {
@@ -650,7 +380,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
               SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Aviso de Direitos de Autor (Rádio)',
+                  'Responsabilidade de Direitos de Autor',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
                 ),
               ),
@@ -661,10 +391,10 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'As rádios comerciais transmitem música com direitos de autor (DMCA) que pode silenciar o VOD ou gerar avisos na Twitch/YouTube/TikTok.',
+                'Cada criador é responsável por transmitir rádios comerciais ou faixas protegidas durante a live e pelas respetivas consequências de direitos de autor (DMCA).',
                 style: TextStyle(fontSize: 12.5, color: Colors.white70),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
@@ -685,7 +415,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Continuar e Ouvir'),
+              child: const Text('Aceito e Ouvir'),
             ),
           ],
         ),
@@ -716,12 +446,10 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
             : '');
     String folder = isEditing
         ? (existingItem['category'] ?? 'Minhas Playlists & Links')
-        : 'Minhas Playlists & Links';
-    bool isRadioDmca =
-        isEditing ? (existingItem['safeForLive'] == 'false') : false;
+        : (_openedFolder ?? 'Minhas Playlists & Links');
+    bool acceptedTerms = isEditing;
 
-    final folderOptions =
-        _availableFolders.where((f) => f != 'Todas').toList();
+    final folderOptions = _allFolders;
     if (!folderOptions.contains(folder)) folderOptions.insert(0, folder);
 
     showModalBottomSheet(
@@ -742,7 +470,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
               children: [
                 Text(
                   isEditing
-                      ? 'Editar Nome & Detalhes'
+                      ? 'Editar Nome & Pasta'
                       : 'Adicionar Música, Link YouTube ou Rádio',
                   style: const TextStyle(
                       fontSize: 15,
@@ -753,7 +481,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                 TextField(
                   controller: nameCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Nome para identificar (Ex: Set DJ Noite 1h)',
+                    labelText: 'Nome da Música / Rádio',
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
@@ -762,7 +490,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                 TextField(
                   controller: urlCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Link do YouTube, MP3 Direto ou Stream de Rádio',
+                    labelText: 'Link YouTube, MP3 Direto ou Stream de Rádio',
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
@@ -772,7 +500,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                   value: folder,
                   dropdownColor: const Color(0xFF0A1535),
                   decoration: const InputDecoration(
-                    labelText: 'Guardar na Pasta',
+                    labelText: 'Pasta / Playlist',
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
@@ -785,16 +513,21 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                     if (v != null) setDlg(() => folder = v);
                   },
                 ),
-                const SizedBox(height: 6),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  activeColor: Colors.amberAccent,
-                  title: const Text('É Rádio Comercial (Mostrar aviso DMCA)',
-                      style: TextStyle(fontSize: 12)),
-                  value: isRadioDmca,
-                  onChanged: (v) => setDlg(() => isRadioDmca = v),
-                ),
+                if (!isEditing) ...[
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    activeColor: const Color(0xFF10B981),
+                    value: acceptedTerms,
+                    title: const Text(
+                      'Assumo total responsabilidade pelos direitos de autor dos links ou músicas adicionados por mim.',
+                      style: TextStyle(fontSize: 11.5, color: Colors.white70),
+                    ),
+                    onChanged: (v) =>
+                        setDlg(() => acceptedTerms = v ?? false),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -806,51 +539,195 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                     const SizedBox(width: 8),
                     ElevatedButton.icon(
                       icon: const Icon(Icons.save_rounded, size: 17),
-                      label: Text(isEditing ? 'Guardar Alteração' : 'Guardar na Lista'),
-                      onPressed: () async {
-                        final rawUrl = urlCtrl.text.trim();
-                        final customName = nameCtrl.text.trim();
-                        if (rawUrl.isEmpty) return;
-                        final isYt = rawUrl.contains('youtube.com') ||
-                            rawUrl.contains('youtu.be');
-                        final finalTitle = customName.isNotEmpty
-                            ? customName
-                            : (isYt ? 'Mix YouTube Guardado' : 'Rádio / Áudio Guardado');
+                      label: Text(isEditing ? 'Guardar' : 'Adicionar'),
+                      onPressed: (!acceptedTerms)
+                          ? null
+                          : () async {
+                              final rawUrl = urlCtrl.text.trim();
+                              final customName = nameCtrl.text.trim();
+                              if (rawUrl.isEmpty) return;
+                              final isYt = rawUrl.contains('youtube.com') ||
+                                  rawUrl.contains('youtu.be');
+                              final finalTitle = customName.isNotEmpty
+                                  ? customName
+                                  : (isYt
+                                      ? 'Mix YouTube Guardado'
+                                      : 'Áudio / Rádio Guardada');
 
-                        setState(() {
-                          if (isEditing) {
-                            existingItem['title'] = finalTitle;
-                            existingItem['category'] = folder;
-                            existingItem['safeForLive'] =
-                                isRadioDmca ? 'false' : 'true';
-                            if (isYt) {
-                              existingItem['ytSource'] = rawUrl;
-                              existingItem['url'] = rawUrl;
-                            } else {
-                              existingItem['url'] = rawUrl;
-                              existingItem['ytSource'] = '';
-                            }
-                          } else {
-                            MusicDeckController.radioStations.insert(0, {
-                              'title': finalTitle,
-                              'category': folder,
-                              'genre': isYt
-                                  ? 'YouTube Direto · Guardado'
-                                  : 'Stream / Rádio · Guardado',
-                              'safeForLive': isRadioDmca ? 'false' : 'true',
-                              'url': rawUrl,
-                              'ytSource': isYt ? rawUrl : '',
-                              'isUserCustom': 'true',
-                            });
-                            _selectedCategory = folder;
-                          }
-                        });
-                        await MusicDeckController.saveCustomRadios();
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      },
+                              setState(() {
+                                if (isEditing) {
+                                  existingItem['title'] = finalTitle;
+                                  existingItem['category'] = folder;
+                                  if (isYt) {
+                                    existingItem['ytSource'] = rawUrl;
+                                    existingItem['url'] = rawUrl;
+                                  } else {
+                                    existingItem['url'] = rawUrl;
+                                    existingItem['ytSource'] = '';
+                                  }
+                                } else {
+                                  MusicDeckController.radioStations.insert(0, {
+                                    'title': finalTitle,
+                                    'category': folder,
+                                    'genre': isYt
+                                        ? 'YouTube Direto · Personalizado'
+                                        : 'Link / Stream · Personalizado',
+                                    'safeForLive': 'true',
+                                    'url': rawUrl,
+                                    'ytSource': isYt ? rawUrl : '',
+                                    'isUserCustom': 'true',
+                                  });
+                                  _openedFolder = folder;
+                                }
+                              });
+                              await MusicDeckController.saveCustomRadios();
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
                     ),
                   ],
                 ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openOnlineRadioDirectoryDialog() async {
+    final queryCtrl = TextEditingController(text: 'Portugal');
+    List<Map<String, String>> found = [];
+    bool loading = false;
+
+    Future<void> searchRadios(StateSetter setDlg) async {
+      setDlg(() => loading = true);
+      try {
+        final host = ['de1.', 'api.', 'radio-browser.', 'info'].join();
+        final uri = Uri.https(host, '/json/stations/search', {
+          'name': queryCtrl.text.trim(),
+          'limit': '25',
+          'hidebroken': 'true',
+          'order': 'votes',
+          'reverse': 'true',
+        });
+        final res = await http.get(uri, headers: {
+          'User-Agent': 'HellCreatorOS/2.0',
+        }).timeout(const Duration(seconds: 7));
+        if (res.statusCode == 200) {
+          final list = jsonDecode(res.body) as List;
+          found = list
+              .map((e) => {
+                    'title': (e['name'] ?? 'Rádio').toString().trim(),
+                    'url': (e['url_resolved'] ?? e['url'] ?? '').toString(),
+                    'country': (e['country'] ?? 'Online').toString(),
+                    'tags': (e['tags'] ?? 'Ao Vivo').toString(),
+                  })
+              .where((m) => m['url']!.startsWith('http'))
+              .toList();
+        }
+      } catch (_) {}
+      setDlg(() => loading = false);
+    }
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0A1535),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => SizedBox(
+          height: 490,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('🌐 Biblioteca Mundial de Rádios Online',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF38BDF8))),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: queryCtrl,
+                        decoration: const InputDecoration(
+                          hintText:
+                              'Nome da rádio ou país (ex: RFM, Hits, Chill)...',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        onSubmitted: (_) => searchRadios(setDlg),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: () => searchRadios(setDlg),
+                      child: const Text('Pesquisar'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (loading)
+                  const Expanded(
+                      child: Center(child: CircularProgressIndicator()))
+                else if (found.isEmpty)
+                  const Expanded(
+                    child: Center(
+                      child: Text(
+                        'Pesquisa qualquer rádio do mundo para ouvir e adicionar à tua pasta.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: Colors.white60),
+                      ),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: found.length,
+                      itemBuilder: (_, idx) {
+                        final r = found[idx];
+                        return ListTile(
+                          dense: true,
+                          title: Text(r['title']!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w800)),
+                          subtitle: Text('${r['country']} · ${r['tags']}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 11, color: Colors.white60)),
+                          trailing: ElevatedButton.icon(
+                            icon: const Icon(Icons.add_rounded, size: 16),
+                            label: const Text('Adicionar'),
+                            onPressed: () async {
+                              final targetFolder = _openedFolder ??
+                                  'Rádios Ao Vivo (PT / FR / ES / Mundo)';
+                              setState(() {
+                                MusicDeckController.radioStations.insert(0, {
+                                  'title': r['title']!,
+                                  'category': targetFolder,
+                                  'genre': '${r['country']} · Rádio Online',
+                                  'safeForLive': 'false',
+                                  'url': r['url']!,
+                                  'isUserCustom': 'true',
+                                });
+                                _openedFolder = targetFolder;
+                              });
+                              await MusicDeckController.saveCustomRadios();
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ),
               ],
             ),
           ),
@@ -867,18 +744,19 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
     final path = res?.files.single.path;
     final name = res?.files.single.name ?? 'Música Local';
     if (path != null && path.isNotEmpty) {
+      final targetFolder = _openedFolder ?? 'Minhas Playlists & Links';
       setState(() {
         MusicDeckController.radioStations.insert(0, {
           'title': name.replaceAll(
               RegExp(r'\.(mp3|wav|ogg|m4a)$', caseSensitive: false), ''),
-          'category': 'Minhas Playlists & Links',
+          'category': targetFolder,
           'genre': 'Ficheiro Local · Offline',
           'safeForLive': 'true',
           'url': path,
           'localPath': path,
           'isUserCustom': 'true',
         });
-        _selectedCategory = 'Minhas Playlists & Links';
+        _openedFolder = targetFolder;
       });
       await MusicDeckController.saveCustomRadios();
       await MusicDeckController.playIndex(0);
@@ -886,102 +764,148 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
     }
   }
 
+  Widget _buildAnimatedEqualizer(bool active) {
+    return AnimatedBuilder(
+      animation: _waveCtrl,
+      builder: (_, __) {
+        final v = _waveCtrl.value;
+        final heights = active
+            ? [
+                6.0 + (v * 14.0),
+                18.0 - (v * 12.0),
+                8.0 + ((1.0 - v) * 14.0),
+                16.0 - (v * 10.0),
+              ]
+            : [5.0, 5.0, 5.0, 5.0];
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: heights
+              .map((h) => Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                    width: 3.5,
+                    height: h,
+                    decoration: BoxDecoration(
+                      color: active ? const Color(0xFF10B981) : Colors.white24,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ))
+              .toList(),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final allStations = MusicDeckController.radioStations;
     final q = _searchCtrl.text.trim().toLowerCase();
-    final folders = _availableFolders;
+    final folders = _allFolders;
 
-    final stations = allStations.where((s) {
-      final catMatch = _selectedCategory == 'Todas' ||
-          (s['category'] ?? '') == _selectedCategory;
-      if (!catMatch) return false;
+    final folderStations = _openedFolder == null
+        ? allStations
+        : allStations
+            .where((s) => (s['category'] ?? '') == _openedFolder)
+            .toList();
+
+    final visibleStations = folderStations.where((s) {
       if (q.isEmpty) return true;
       return (s['title'] ?? '').toLowerCase().contains(q) ||
-          (s['genre'] ?? '').toLowerCase().contains(q) ||
-          (s['category'] ?? '').toLowerCase().contains(q);
+          (s['genre'] ?? '').toLowerCase().contains(q);
     }).toList();
+
+    MusicDeckController.activeQueueIndices = visibleStations
+        .map((s) => allStations.indexOf(s))
+        .where((i) => i >= 0)
+        .toList();
 
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
+        // CARTÃO REPRODUTOR CLÁSSICO (ESTILO 2.ª IMAGEM)
         AnimatedBuilder(
           animation: Listenable.merge([
             MusicDeckController.isPlayingNotifier,
             MusicDeckController.isPausedNotifier,
-            _pauseBlinkCtrl,
+            MusicDeckController.shuffleNotifier,
+            MusicDeckController.repeatListNotifier,
+            MusicDeckController.positionNotifier,
+            MusicDeckController.durationNotifier,
+            MusicDeckController.nowPlayingMetaNotifier,
           ]),
           builder: (context, _) {
             final isPlaying = MusicDeckController.isPlayingNotifier.value;
-            final isPaused = MusicDeckController.isPausedNotifier.value;
-            final blinkAlpha = isPaused
-                ? (0.35 + (_pauseBlinkCtrl.value * 0.65))
-                : 1.0;
+            final isShuffle = MusicDeckController.shuffleNotifier.value;
+            final isRepeat = MusicDeckController.repeatListNotifier.value;
+            final pos = MusicDeckController.positionNotifier.value;
+            final dur = MusicDeckController.durationNotifier.value;
+            final metaSong = MusicDeckController.nowPlayingMetaNotifier.value;
+            final currentSt = allStations.isNotEmpty
+                ? allStations[
+                    MusicDeckController.currentIndex % allStations.length]
+                : <String, String>{};
+            final isRadio = MusicDeckController.isLiveRadioStation(currentSt);
+
+            final maxMs = dur.inMilliseconds > 0 ? dur.inMilliseconds : 1;
+            final curMs = pos.inMilliseconds.clamp(0, maxMs);
+            final remaining =
+                dur > pos ? (dur - pos) : Duration.zero;
 
             return Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF0E1D47), Color(0xFF07102B)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF0E1D47), Color(0xFF060E24)],
                 ),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color: isPlaying
                       ? const Color(0xFF10B981)
-                      : (isPaused
-                          ? Colors.amberAccent.withOpacity(blinkAlpha)
-                          : const Color(0xFF1E78FF).withOpacity(0.45)),
+                      : const Color(0xFF1E78FF).withOpacity(0.45),
                   width: 1.5,
                 ),
               ),
               child: Column(
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
+                      _buildAnimatedEqualizer(isPlaying),
+                      const SizedBox(width: 8),
+                      Expanded(
                         child: Text(
-                          'HELL ESTÚDIO SONORO & RÁDIOS LIVE',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10.5,
+                          isRadio
+                              ? 'RÁDIO AO VIVO · EMISSÃO DIRETA'
+                              : 'HELL ESTÚDIO SONORO',
+                          style: const TextStyle(
+                            fontSize: 10,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 1.0,
                             color: Color(0xFF38BDF8),
                           ),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isPlaying
-                              ? const Color(0xFF10B981).withOpacity(0.18)
-                              : (isPaused
-                                  ? Colors.amberAccent.withOpacity(0.22)
-                                  : Colors.white10),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          isPlaying
-                              ? 'A TOCAR'
-                              : (isPaused ? 'EM PAUSA' : 'PRONTO'),
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w900,
-                            color: isPlaying
-                                ? const Color(0xFF10B981)
-                                : (isPaused
-                                    ? Colors.amberAccent
-                                    : Colors.white54),
+                      if (MusicDeckController.selectedTrackKeys.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981).withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '${MusicDeckController.selectedTrackKeys.length} selecionadas',
+                            style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF10B981)),
                           ),
                         ),
-                      ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   ValueListenableBuilder<String>(
                     valueListenable: MusicDeckController.currentTitleNotifier,
                     builder: (_, title, __) => Text(
@@ -993,82 +917,208 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                           fontWeight: FontWeight.w900, fontSize: 15),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  if (metaSong.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '🎵 A passar agora: $metaSong',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF10B981),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  // BARRA DE TEMPO (ESTILO 2.ª IMAGEM)
+                  SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 3.5,
+                      thumbShape:
+                          const RoundSliderThumbShape(enabledThumbRadius: 6.5),
+                      overlayShape:
+                          const RoundSliderOverlayShape(overlayRadius: 12),
+                    ),
+                    child: Slider(
+                      activeColor: const Color(0xFF38BDF8),
+                      inactiveColor: Colors.white24,
+                      value: isRadio ? 1.0 : (curMs / maxMs).clamp(0.0, 1.0),
+                      onChanged: isRadio
+                          ? null
+                          : (v) async {
+                              final target = Duration(
+                                  milliseconds: (v * maxMs).round());
+                              await widget.bgPlayer.seek(target);
+                            },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          isRadio ? 'EM DIRETO' : _formatDuration(pos),
+                          style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white60),
+                        ),
+                        Text(
+                          isRadio
+                              ? '24/7 LIVE'
+                              : '-${_formatDuration(remaining)}',
+                          style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white60),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // OS 5 CONTROLOS CENTRAIS (ESTILO 2.ª IMAGEM)
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
+                      // 1. ALEATÓRIO (SELECIONÁVEL)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          MusicDeckController.shuffleNotifier.value =
+                              !isShuffle;
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: isShuffle
+                                ? const Color(0xFF38BDF8).withOpacity(0.22)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isShuffle
+                                  ? const Color(0xFF38BDF8)
+                                  : Colors.transparent,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.shuffle_rounded,
+                            size: 22,
+                            color: isShuffle
+                                ? const Color(0xFF38BDF8)
+                                : Colors.white54,
+                          ),
+                        ),
+                      ),
+                      // 2. ANTERIOR
                       IconButton(
                         tooltip: 'Anterior',
-                        icon: const Icon(Icons.skip_previous_rounded,
-                            color: Color(0xFF38BDF8), size: 28),
+                        icon: const Icon(Icons.fast_rewind_rounded,
+                            size: 32, color: Colors.white),
                         onPressed: () async {
                           await MusicDeckController.previousTrack();
-                          setState(() {});
+                          if (mounted) setState(() {});
                         },
                       ),
-                      const SizedBox(width: 8),
-                      AnimatedOpacity(
-                        duration: const Duration(milliseconds: 120),
-                        opacity: isPaused ? blinkAlpha : 1.0,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: isPlaying
-                                ? const Color(0xFF0284C7)
-                                : (isPaused
-                                    ? Colors.amber.shade700
-                                    : const Color(0xFF10B981)),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 10),
+                      // 3. CÍRCULO CENTRAL PLAY / PAUSE
+                      InkWell(
+                        borderRadius: BorderRadius.circular(40),
+                        onTap: () async {
+                          await MusicDeckController.togglePlayPause();
+                          if (mounted) setState(() {});
+                        },
+                        child: Container(
+                          width: 62,
+                          height: 62,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isPlaying
+                                ? const Color(0xFF10B981).withOpacity(0.18)
+                                : const Color(0xFF38BDF8).withOpacity(0.18),
+                            border: Border.all(
+                              color: isPlaying
+                                  ? const Color(0xFF10B981)
+                                  : Colors.white,
+                              width: 3.0,
+                            ),
                           ),
-                          onPressed: () async {
-                            await MusicDeckController.togglePlayPause();
-                            setState(() {});
-                          },
-                          icon: Icon(isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded),
-                          label: Text(
-                            isPlaying ? 'Pausa' : 'Ouvir',
-                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          child: Icon(
+                            isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            size: 36,
+                            color: Colors.white,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.redAccent,
-                          side: const BorderSide(color: Colors.redAccent),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 10),
-                        ),
-                        onPressed: () async {
-                          await MusicDeckController.stopImmediately();
-                          setState(() {});
-                        },
-                        icon: const Icon(Icons.stop_rounded, size: 18),
-                        label: const Text('Parar',
-                            style: TextStyle(fontWeight: FontWeight.w800)),
-                      ),
-                      const SizedBox(width: 8),
+                      // 4. SEGUINTE
                       IconButton(
                         tooltip: 'Seguinte',
-                        icon: const Icon(Icons.skip_next_rounded,
-                            color: Color(0xFF38BDF8), size: 28),
+                        icon: const Icon(Icons.fast_forward_rounded,
+                            size: 32, color: Colors.white),
                         onPressed: () async {
                           await MusicDeckController.nextTrack();
-                          setState(() {});
+                          if (mounted) setState(() {});
                         },
+                      ),
+                      // 5. REPETIR LISTA (SELECIONÁVEL)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          MusicDeckController.repeatListNotifier.value =
+                              !isRepeat;
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: isRepeat
+                                ? const Color(0xFF10B981).withOpacity(0.22)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isRepeat
+                                  ? const Color(0xFF10B981)
+                                  : Colors.transparent,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.repeat_rounded,
+                            size: 22,
+                            color: isRepeat
+                                ? const Color(0xFF10B981)
+                                : Colors.white54,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  Slider(
-                    activeColor: const Color(0xFF38BDF8),
-                    value: _volume,
-                    onChanged: (v) async {
-                      setState(() => _volume = v);
-                      await widget.bgPlayer.setVolume(v);
-                    },
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.volume_down_rounded,
+                          size: 18, color: Colors.white54),
+                      Expanded(
+                        child: Slider(
+                          activeColor: const Color(0xFF38BDF8),
+                          value: _volume,
+                          onChanged: (v) async {
+                            setState(() => _volume = v);
+                            await widget.bgPlayer.setVolume(v);
+                          },
+                        ),
+                      ),
+                      const Icon(Icons.volume_up_rounded,
+                          size: 18, color: Colors.white54),
+                    ],
                   ),
                   ValueListenableBuilder<bool>(
                     valueListenable: FloatingMusicEdgeHandle.visibleNotifier,
@@ -1078,7 +1128,7 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
                       value: isVis,
                       activeColor: const Color(0xFF38BDF8),
                       title: const Text(
-                        'Mostrar Botão Flutuante de Música no Ecrã',
+                        'Botão Flutuante de Música no Ecrã',
                         style: TextStyle(
                             fontSize: 12, fontWeight: FontWeight.w700),
                       ),
@@ -1092,215 +1142,244 @@ class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
           },
         ),
         const SizedBox(height: 12),
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            Expanded(
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1E78FF),
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                ),
-                onPressed: () => _openAddOrRenameDialog(),
-                icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-                label: const Text('+ Link YouTube / Rádio',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
-              ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1E78FF)),
+              onPressed: () => _openAddOrRenameDialog(),
+              icon: const Icon(Icons.add_link_rounded, size: 17),
+              label: const Text('+ Link / Música',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
             ),
-            const SizedBox(width: 8),
             OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              ),
+              onPressed: _openOnlineRadioDirectoryDialog,
+              icon: const Icon(Icons.public_rounded,
+                  size: 16, color: Color(0xFF38BDF8)),
+              label: const Text('Rádios Online',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+            ),
+            OutlinedButton.icon(
+              onPressed: _createNewFolderDialog,
+              icon: const Icon(Icons.create_new_folder_rounded,
+                  size: 16, color: Colors.amberAccent),
+              label: const Text('Nova Pasta',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+            ),
+            OutlinedButton.icon(
               onPressed: _importLocalMp3,
-              icon: const Icon(Icons.upload_file_rounded, size: 17),
+              icon: const Icon(Icons.upload_file_rounded, size: 16),
               label: const Text('MP3 Local',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-          decoration: BoxDecoration(
-            color: const Color(0xFF0A1535),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF182A5A)),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: folders.contains(_selectedCategory)
-                  ? _selectedCategory
-                  : 'Todas',
-              isExpanded: true,
-              dropdownColor: const Color(0xFF0A1535),
-              icon: const Icon(Icons.keyboard_arrow_down_rounded,
-                  color: Color(0xFF38BDF8)),
-              style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white),
-              items: folders
-                  .map((cat) => DropdownMenuItem<String>(
-                        value: cat,
-                        child: Text('Pasta: $cat'),
-                      ))
-                  .toList(),
-              onChanged: (v) {
-                if (v != null) setState(() => _selectedCategory = v);
-              },
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _searchCtrl,
-          onChanged: (_) => setState(() {}),
-          style: const TextStyle(fontSize: 12.5),
-          decoration: InputDecoration(
-            prefixIcon:
-                const Icon(Icons.search_rounded, color: Color(0xFF38BDF8)),
-            hintText: 'Filtrar rádio, chuva, natal ou música...',
-            filled: true,
-            fillColor: const Color(0xFF0A1535),
-            isDense: true,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFF182A5A)),
-            ),
-          ),
-        ),
         const SizedBox(height: 12),
-        ...stations.map((st) {
-          final realIdx = allStations.indexOf(st);
-          final localPath = st['localPath'] ?? '';
-          final isOffline =
-              localPath.isNotEmpty && File(localPath).existsSync();
-          final isSafe = (st['safeForLive'] ?? 'true') == 'true';
-          final isYt = (st['ytSource'] ?? '').isNotEmpty;
-          final isCustom = st['isUserCustom'] == 'true' || isYt || isOffline;
-          final active =
-              (MusicDeckController.currentIndex % allStations.length) ==
-                      realIdx &&
-                  MusicDeckController.isPlayingNotifier.value;
-          return Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(
-              color: active
-                  ? const Color(0xFF102559)
-                  : const Color(0xFF0A1535),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: active
-                    ? const Color(0xFF10B981)
-                    : const Color(0xFF182A5A),
+        if (_openedFolder == null) ...[
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text(
+              'PASTAS & PLAYLISTS ORGANIZADAS',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.0,
+                color: Color(0xFF38BDF8),
               ),
             ),
-            child: ListTile(
-              leading: Icon(
-                active
-                    ? Icons.graphic_eq_rounded
-                    : (isSafe
-                        ? Icons.music_note_rounded
-                        : Icons.radio_rounded),
-                color: active
-                    ? const Color(0xFF10B981)
-                    : (isSafe ? const Color(0xFF38BDF8) : Colors.amberAccent),
+          ),
+          ...folders.map((folderName) {
+            final count = allStations
+                .where((s) => (s['category'] ?? '') == folderName)
+                .length;
+            final isRadioFolder =
+                folderName.toLowerCase().contains('rádios');
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0A1535),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF182A5A)),
               ),
-              title: Text(st['title'] ?? '',
+              child: ListTile(
+                leading: Icon(
+                  isRadioFolder
+                      ? Icons.radio_rounded
+                      : Icons.folder_special_rounded,
+                  color: isRadioFolder
+                      ? Colors.amberAccent
+                      : const Color(0xFF38BDF8),
+                  size: 26,
+                ),
+                title: Text(folderName,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 13)),
+                subtitle: Text('$count faixas / estações',
+                    style:
+                        const TextStyle(fontSize: 11, color: Colors.white54)),
+                trailing: const Icon(Icons.chevron_right_rounded,
+                    color: Color(0xFF38BDF8)),
+                onTap: () => setState(() => _openedFolder = folderName),
+              ),
+            );
+          }),
+        ] else ...[
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back_rounded,
+                    color: Color(0xFF38BDF8)),
+                onPressed: () => setState(() {
+                  _openedFolder = null;
+                  _searchCtrl.clear();
+                }),
+              ),
+              Expanded(
+                child: Text(
+                  _openedFolder!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontWeight: FontWeight.w800, fontSize: 13)),
-              subtitle: Row(
-                children: [
-                  Container(
-                    margin: const EdgeInsets.only(right: 6, top: 2),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: (isSafe
-                              ? const Color(0xFF10B981)
-                              : Colors.amberAccent)
-                          .withOpacity(0.16),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(
-                      isOffline
-                          ? 'OFFLINE'
-                          : (isYt
-                              ? 'YOUTUBE'
-                              : (isSafe ? 'STREAM-SAFE' : 'RÁDIO · DMCA')),
-                      style: TextStyle(
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w900,
-                          color: isSafe
-                              ? const Color(0xFF10B981)
-                              : Colors.amberAccent),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      st['genre'] ?? '',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 11, color: Colors.white60),
-                    ),
-                  ),
-                ],
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF38BDF8)),
+                ),
               ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: Icon(
-                        active
-                            ? Icons.pause_circle_filled
-                            : Icons.play_circle_filled,
-                        color: const Color(0xFF10B981),
-                        size: 26),
-                    onPressed: () async {
-                      if (active) {
-                        await MusicDeckController.togglePlayPause();
-                        if (mounted) setState(() {});
-                        return;
+              if (MusicDeckController.selectedTrackKeys.isNotEmpty)
+                TextButton(
+                  onPressed: () => setState(
+                      () => MusicDeckController.selectedTrackKeys.clear()),
+                  child: const Text('Limpar Seleção',
+                      style: TextStyle(fontSize: 11, color: Colors.amberAccent)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _searchCtrl,
+            onChanged: (val) => setState(() {}),
+            style: const TextStyle(fontSize: 12.5),
+            decoration: InputDecoration(
+              prefixIcon:
+                  const Icon(Icons.search_rounded, color: Color(0xFF38BDF8)),
+              hintText: 'Filtrar dentro desta pasta...',
+              filled: true,
+              fillColor: const Color(0xFF0A1535),
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFF182A5A)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          ...visibleStations.map((st) {
+            final realIdx = allStations.indexOf(st);
+            final key = MusicDeckController.trackKey(st);
+            final isChecked =
+                MusicDeckController.selectedTrackKeys.contains(key);
+            final isSafe = (st['safeForLive'] ?? 'true') == 'true';
+            final active =
+                (MusicDeckController.currentIndex % allStations.length) ==
+                        realIdx &&
+                    MusicDeckController.isPlayingNotifier.value;
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 7),
+              decoration: BoxDecoration(
+                color: active
+                    ? const Color(0xFF102559)
+                    : const Color(0xFF0A1535),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: active
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFF182A5A),
+                ),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.only(left: 4, right: 6),
+                leading: Checkbox(
+                  value: isChecked,
+                  activeColor: const Color(0xFF10B981),
+                  onChanged: (v) {
+                    setState(() {
+                      if (v == true) {
+                        MusicDeckController.selectedTrackKeys.add(key);
+                      } else {
+                        MusicDeckController.selectedTrackKeys.remove(key);
                       }
-                      final allowed = await _confirmRadioDmcaIfNeeded(st);
-                      if (!allowed) return;
-                      await MusicDeckController.playIndex(realIdx);
-                      if (mounted) setState(() {});
-                    },
-                  ),
-                  if (isCustom) ...[
+                    });
+                  },
+                ),
+                title: Text(st['title'] ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 12.5)),
+                subtitle: Text(
+                  '${isSafe ? 'STREAM-SAFE' : 'RÁDIO · DMCA'} · ${st['genre'] ?? ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      color: isSafe
+                          ? const Color(0xFF10B981)
+                          : Colors.amberAccent),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     IconButton(
-                      tooltip: 'Renomear / Editar',
-                      icon: const Icon(Icons.edit_rounded,
-                          color: Color(0xFF38BDF8), size: 19),
-                      onPressed: () => _openAddOrRenameDialog(existingItem: st),
+                      icon: Icon(
+                          active
+                              ? Icons.pause_circle_filled
+                              : Icons.play_circle_filled,
+                          color: const Color(0xFF10B981),
+                          size: 26),
+                      onPressed: () async {
+                        if (active) {
+                          await MusicDeckController.togglePlayPause();
+                          if (mounted) setState(() {});
+                          return;
+                        }
+                        final allowed = await _confirmRadioDmcaIfNeeded(st);
+                        if (!allowed) return;
+                        await MusicDeckController.playIndex(realIdx);
+                        if (mounted) setState(() {});
+                      },
                     ),
                     IconButton(
-                      tooltip: 'Eliminar',
+                      tooltip: 'Renomear',
+                      icon: const Icon(Icons.edit_rounded,
+                          color: Color(0xFF38BDF8), size: 18),
+                      onPressed: () =>
+                          _openAddOrRenameDialog(existingItem: st),
+                    ),
+                    IconButton(
+                      tooltip: 'Excluir',
                       icon: const Icon(Icons.delete_outline_rounded,
-                          color: Colors.redAccent, size: 19),
+                          color: Colors.redAccent, size: 18),
                       onPressed: () async {
-                        setState(() => MusicDeckController.radioStations
-                            .removeAt(realIdx));
+                        setState(() {
+                          MusicDeckController.selectedTrackKeys.remove(key);
+                          MusicDeckController.radioStations.removeAt(realIdx);
+                        });
                         await MusicDeckController.saveCustomRadios();
                       },
                     ),
                   ],
-                ],
+                ),
               ),
-            ),
-          );
-        }),
+            );
+          }),
+        ],
       ],
     );
   }
 }
-
 class _EarthDayNightPainter extends CustomPainter {
   final double rotation;
   _EarthDayNightPainter(this.rotation);
@@ -1318,12 +1397,18 @@ class _EarthDayNightPainter extends CustomPainter {
       ..shader = const LinearGradient(
         begin: Alignment(-0.85, -0.3),
         end: Alignment(0.85, 0.3),
-        colors: [Color(0xFF1D4ED8), Color(0xFF0F296E), Color(0xFF04091A), Color(0xFF02040A)],
+        colors: [
+          Color(0xFF1D4ED8),
+          Color(0xFF0F296E),
+          Color(0xFF04091A),
+          Color(0xFF02040A)
+        ],
       ).createShader(rect);
     canvas.drawCircle(center, r, oceanPaint);
 
     final shift = rotation * r * 3.2;
-    final landDayPaint = Paint()..color = const Color(0xFF15803D).withOpacity(0.75);
+    final landDayPaint = Paint()
+      ..color = const Color(0xFF15803D).withOpacity(0.75);
     final cityLightsPaint = Paint()..color = const Color(0xFFFACC15);
 
     final continents = <Offset>[
@@ -1335,34 +1420,53 @@ class _EarthDayNightPainter extends CustomPainter {
 
     for (int rep = -1; rep <= 1; rep++) {
       for (int i = 0; i < continents.length; i++) {
-        final rawX = center.dx + continents[i].dx + (shift % (r * 2.2)) + (rep * r * 2.2) - r;
+        final rawX = center.dx +
+            continents[i].dx +
+            (shift % (r * 2.2)) +
+            (rep * r * 2.2) -
+            r;
         final rawY = center.dy + continents[i].dy;
-        canvas.drawOval(Rect.fromCenter(center: Offset(rawX, rawY), width: r * 0.62, height: r * 0.44), landDayPaint);
+        canvas.drawOval(
+            Rect.fromCenter(
+                center: Offset(rawX, rawY), width: r * 0.62, height: r * 0.44),
+            landDayPaint);
         if (rawX > center.dx - r * 0.1) {
           for (int k = 0; k < 5; k++) {
-            canvas.drawCircle(Offset(rawX + ((k - 2) * 9), rawY + (((k % 3) - 1) * 8)), 1.6, cityLightsPaint);
+            canvas.drawCircle(
+                Offset(rawX + ((k - 2) * 9), rawY + (((k % 3) - 1) * 8)),
+                1.6,
+                cityLightsPaint);
           }
         }
       }
     }
     canvas.restore();
-    canvas.drawCircle(center, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 3.0..color = const Color(0xFF38BDF8).withOpacity(0.75));
+    canvas.drawCircle(
+        center,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.0
+          ..color = const Color(0xFF38BDF8).withOpacity(0.75));
   }
 
   @override
-  bool shouldRepaint(covariant _EarthDayNightPainter oldDelegate) => oldDelegate.rotation != rotation;
+  bool shouldRepaint(covariant _EarthDayNightPainter oldDelegate) =>
+      oldDelegate.rotation != rotation;
 }
 
 class CommunitySocialScreen extends StatefulWidget {
   final String serverUrl;
   final Map<String, dynamic> currentUser;
-  const CommunitySocialScreen({super.key, required this.serverUrl, required this.currentUser});
+  const CommunitySocialScreen(
+      {super.key, required this.serverUrl, required this.currentUser});
 
   @override
   State<CommunitySocialScreen> createState() => _CommunitySocialScreenState();
 }
 
-class _CommunitySocialScreenState extends State<CommunitySocialScreen> with SingleTickerProviderStateMixin {
+class _CommunitySocialScreenState extends State<CommunitySocialScreen>
+    with SingleTickerProviderStateMixin {
   late AnimationController _globeRotCtrl;
   double _manualSpin = 0.0;
   final TextEditingController _chatCtrl = TextEditingController();
@@ -1371,31 +1475,102 @@ class _CommunitySocialScreenState extends State<CommunitySocialScreen> with Sing
   int _warningCount = 0;
   bool _isChatBanned = false;
   bool _appealSubmitted = false;
-  final List<Map<String, String>> _infractionScreenshots = List<Map<String, String>>.empty(growable: true);
+  final List<Map<String, String>> _infractionScreenshots =
+      List<Map<String, String>>.empty(growable: true);
 
   static const List<String> _blockedWords = <String>[
-    'idiota', 'estupido', 'estúpido', 'lixo', 'otario', 'otário',
-    'morre', 'matar', 'racista', 'cabrao', 'cabrão', 'filho da puta', 'burro',
+    'idiota',
+    'estupido',
+    'estúpido',
+    'lixo',
+    'otario',
+    'otário',
+    'morre',
+    'matar',
+    'racista',
+    'cabrao',
+    'cabrão',
+    'filho da puta',
+    'burro',
   ];
 
   final List<Map<String, dynamic>> _communityMessages = <Map<String, dynamic>>[
-    {'user': '@HELLCreator', 'msg': 'Bem-vindos à Comunidade Global! Respeito mútuo acima de tudo.', 'isVip': true},
-    {'user': '@SofiaLive', 'msg': 'Adorei o novo globo dia e noite!', 'isVip': true},
-    {'user': '@CarlosPT', 'msg': 'Alguém para jogar em equipa hoje à noite?', 'isVip': false},
+    {
+      'user': '@HELLCreator',
+      'msg': 'Bem-vindos à Comunidade Global! Respeito mútuo acima de tudo.',
+      'isVip': true
+    },
+    {
+      'user': '@SofiaLive',
+      'msg': 'Adorei o novo globo dia e noite!',
+      'isVip': true
+    },
+    {
+      'user': '@CarlosPT',
+      'msg': 'Alguém para jogar em equipa hoje à noite?',
+      'isVip': false
+    },
   ];
 
   final List<Map<String, dynamic>> _globeUserAvatars = <Map<String, dynamic>>[
-    {'nick': '@HELLCreator', 'country': 'Portugal', 'dx': -0.12, 'dy': -0.22, 'isVip': true, 'live': true, 'color': 0xFFF59E0B, 'initial': 'H'},
-    {'nick': '@SofiaLive', 'country': 'Portugal', 'dx': -0.05, 'dy': -0.16, 'isVip': true, 'live': true, 'color': 0xFF38BDF8, 'initial': 'S'},
-    {'nick': '@CarlosBR', 'country': 'Brasil', 'dx': -0.34, 'dy': 0.28, 'isVip': true, 'live': true, 'color': 0xFF10B981, 'initial': 'C'},
-    {'nick': '@AlexUSA', 'country': 'EUA', 'dx': -0.52, 'dy': -0.24, 'isVip': true, 'live': false, 'color': 0xFFA855F7, 'initial': 'A'},
-    {'nick': '@ElenaES', 'country': 'Espanha', 'dx': 0.04, 'dy': -0.20, 'isVip': false, 'live': true, 'color': 0xFFEC4899, 'initial': 'E'},
+    {
+      'nick': '@HELLCreator',
+      'country': 'Portugal',
+      'dx': -0.12,
+      'dy': -0.22,
+      'isVip': true,
+      'live': true,
+      'color': 0xFFF59E0B,
+      'initial': 'H'
+    },
+    {
+      'nick': '@SofiaLive',
+      'country': 'Portugal',
+      'dx': -0.05,
+      'dy': -0.16,
+      'isVip': true,
+      'live': true,
+      'color': 0xFF38BDF8,
+      'initial': 'S'
+    },
+    {
+      'nick': '@CarlosBR',
+      'country': 'Brasil',
+      'dx': -0.34,
+      'dy': 0.28,
+      'isVip': true,
+      'live': true,
+      'color': 0xFF10B981,
+      'initial': 'C'
+    },
+    {
+      'nick': '@AlexUSA',
+      'country': 'EUA',
+      'dx': -0.52,
+      'dy': -0.24,
+      'isVip': true,
+      'live': false,
+      'color': 0xFFA855F7,
+      'initial': 'A'
+    },
+    {
+      'nick': '@ElenaES',
+      'country': 'Espanha',
+      'dx': 0.04,
+      'dy': -0.20,
+      'isVip': false,
+      'live': true,
+      'color': 0xFFEC4899,
+      'initial': 'E'
+    },
   ];
 
   @override
   void initState() {
     super.initState();
-    _globeRotCtrl = AnimationController(vsync: this, duration: const Duration(seconds: 26))..repeat();
+    _globeRotCtrl =
+        AnimationController(vsync: this, duration: const Duration(seconds: 26))
+          ..repeat();
   }
 
   @override
@@ -1435,7 +1610,11 @@ class _CommunitySocialScreenState extends State<CommunitySocialScreen> with Sing
 
     final isOwner = UserAccountManager.isOwnerEmail(widget.currentUser['email']);
     setState(() {
-      _communityMessages.insert(0, {'user': '@${widget.currentUser['nickname'] ?? 'Criador'}', 'msg': txt, 'isVip': isOwner});
+      _communityMessages.insert(0, {
+        'user': '@${widget.currentUser['nickname'] ?? 'Criador'}',
+        'msg': txt,
+        'isVip': isOwner
+      });
       _chatCtrl.clear();
     });
   }
@@ -1446,21 +1625,26 @@ class _CommunitySocialScreenState extends State<CommunitySocialScreen> with Sing
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) => AlertDialog(
           backgroundColor: const Color(0xFF0A1433),
-          title: const Text('🛡️ Registo de Infrações (Prints IA) & Recurso', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+          title: const Text('🛡️ Registo de Infrações (Prints IA) & Recurso',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
           content: SizedBox(
             width: 400,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Estado: ${_isChatBanned ? "BANIDO (3/3)" : "Ativo ($_warningCount/3 avisos)"}'),
+                  Text(
+                      'Estado: ${_isChatBanned ? "BANIDO (3/3)" : "Ativo ($_warningCount/3 avisos)"}'),
                   ..._infractionScreenshots.map((inf) => ListTile(
                         dense: true,
                         title: Text('📸 ${inf['id']} · ${inf['status']}'),
                         subtitle: Text('Mensagem: "${inf['message']}"'),
                       )),
                   if (_isChatBanned) ...[
-                    TextField(controller: _appealCtrl, decoration: const InputDecoration(hintText: 'Escreve o teu recurso...')),
+                    TextField(
+                        controller: _appealCtrl,
+                        decoration: const InputDecoration(
+                            hintText: 'Escreve o teu recurso...')),
                     ElevatedButton(
                       onPressed: () {
                         if (_appealCtrl.text.trim().isNotEmpty) {
@@ -1468,14 +1652,18 @@ class _CommunitySocialScreenState extends State<CommunitySocialScreen> with Sing
                           setState(() => _appealSubmitted = true);
                         }
                       },
-                      child: Text(_appealSubmitted ? '✓ Recurso Enviado' : 'Enviar Recurso'),
+                      child: Text(
+                          _appealSubmitted ? '✓ Recurso Enviado' : 'Enviar Recurso'),
                     ),
                   ],
                 ],
               ),
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar'))],
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Fechar'))
+          ],
         ),
       ),
     );
@@ -1484,7 +1672,8 @@ class _CommunitySocialScreenState extends State<CommunitySocialScreen> with Sing
   @override
   Widget build(BuildContext context) {
     final sortedMembers = List<Map<String, dynamic>>.from(_globeUserAvatars)
-      ..sort((a, b) => (b['isVip'] == true ? 1 : 0).compareTo(a['isVip'] == true ? 1 : 0));
+      ..sort((a, b) =>
+          (b['isVip'] == true ? 1 : 0).compareTo(a['isVip'] == true ? 1 : 0));
 
     return DefaultTabController(
       length: 3,
@@ -1492,13 +1681,18 @@ class _CommunitySocialScreenState extends State<CommunitySocialScreen> with Sing
         children: [
           const TabBar(
             indicatorColor: Color(0xFF38BDF8),
-            tabs: [Tab(text: '🌍 Globo 3D Dia/Noite'), Tab(text: '⭐ Destaque & Online'), Tab(text: '💬 Chat & Moderação IA')],
+            tabs: [
+              Tab(text: '🌍 Globo 3D Dia/Noite'),
+              Tab(text: '⭐ Destaque & Online'),
+              Tab(text: '💬 Chat & Moderação IA')
+            ],
           ),
           Expanded(
             child: TabBarView(
               children: [
                 GestureDetector(
-                  onHorizontalDragUpdate: (d) => setState(() => _manualSpin += d.delta.dx * 0.002),
+                  onHorizontalDragUpdate: (d) =>
+                      setState(() => _manualSpin += d.delta.dx * 0.002),
                   child: Center(
                     child: SizedBox(
                       width: 310,
@@ -1508,14 +1702,21 @@ class _CommunitySocialScreenState extends State<CommunitySocialScreen> with Sing
                         children: [
                           AnimatedBuilder(
                             animation: _globeRotCtrl,
-                            builder: (_, __) => CustomPaint(size: const Size(265, 265), painter: _EarthDayNightPainter((_globeRotCtrl.value + _manualSpin) % 1.0)),
+                            builder: (ctx, child) => CustomPaint(
+                                size: const Size(265, 265),
+                                painter: _EarthDayNightPainter(
+                                    (_globeRotCtrl.value + _manualSpin) % 1.0)),
                           ),
                           ..._globeUserAvatars.map((u) => Transform.translate(
-                                offset: Offset((u['dx'] as double) * 195, (u['dy'] as double) * 195),
+                                offset: Offset((u['dx'] as double) * 195,
+                                    (u['dy'] as double) * 195),
                                 child: CircleAvatar(
                                   radius: 16,
                                   backgroundColor: Color(u['color'] as int),
-                                  child: Text(u['initial'].toString(), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
+                                  child: Text(u['initial'].toString(),
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          color: Colors.white)),
                                 ),
                               )),
                         ],
@@ -1528,11 +1729,21 @@ class _CommunitySocialScreenState extends State<CommunitySocialScreen> with Sing
                   children: sortedMembers.map((m) {
                     final isVip = m['isVip'] == true;
                     return Card(
-                      color: isVip ? const Color(0xFF122659) : const Color(0xFF0B1636),
+                      color: isVip
+                          ? const Color(0xFF122659)
+                          : const Color(0xFF0B1636),
                       child: ListTile(
-                        leading: CircleAvatar(backgroundColor: Color(m['color'] as int), child: Text(m['initial'].toString())),
-                        title: Row(children: [Text(m['nick'].toString()), if (isVip) const Icon(Icons.verified_rounded, color: Colors.amberAccent, size: 16)]),
-                        subtitle: Text('${m['country']} · ${m['live'] == true ? "🔴 Em Direto" : "🟢 Online"}'),
+                        leading: CircleAvatar(
+                            backgroundColor: Color(m['color'] as int),
+                            child: Text(m['initial'].toString())),
+                        title: Row(children: [
+                          Text(m['nick'].toString()),
+                          if (isVip)
+                            const Icon(Icons.verified_rounded,
+                                color: Colors.amberAccent, size: 16)
+                        ]),
+                        subtitle: Text(
+                            '${m['country']} · ${m['live'] == true ? "🔴 Em Direto" : "🟢 Online"}'),
                       ),
                     );
                   }).toList(),
@@ -1543,15 +1754,31 @@ class _CommunitySocialScreenState extends State<CommunitySocialScreen> with Sing
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('🛡️ Moderação IA · Avisos: $_warningCount/3', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amberAccent)),
-                        TextButton(onPressed: _openInfractionsAndAppealDialog, child: const Text('Infrações / Recurso')),
+                        Text('🛡️ Moderação IA · Avisos: $_warningCount/3',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.amberAccent)),
+                        TextButton(
+                            onPressed: _openInfractionsAndAppealDialog,
+                            child: const Text('Infrações / Recurso')),
                       ],
                     ),
-                    ..._communityMessages.map((m) => ListTile(dense: true, title: Text(m['user'].toString()), subtitle: Text(m['msg'].toString()))),
+                    ..._communityMessages.map((m) => ListTile(
+                        dense: true,
+                        title: Text(m['user'].toString()),
+                        subtitle: Text(m['msg'].toString()))),
                     Row(
                       children: [
-                        Expanded(child: TextField(controller: _chatCtrl, enabled: !_isChatBanned, decoration: const InputDecoration(hintText: 'Escrever no chat...'))),
-                        IconButton(icon: const Icon(Icons.send_rounded, color: Color(0xFF38BDF8)), onPressed: _handleSendMessage),
+                        Expanded(
+                            child: TextField(
+                                controller: _chatCtrl,
+                                enabled: !_isChatBanned,
+                                decoration: const InputDecoration(
+                                    hintText: 'Escrever no chat...'))),
+                        IconButton(
+                            icon: const Icon(Icons.send_rounded,
+                                color: Color(0xFF38BDF8)),
+                            onPressed: _handleSendMessage),
                       ],
                     ),
                   ],
