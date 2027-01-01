@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'deck_media_search.dart';
 import 'live_connectors.dart';
 import 'main.dart';
+import 'music_and_social.dart';
 
 class LiveSupporter {
   final String name;
@@ -1254,6 +1255,10 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                                     'Jarro de Presentes 3D', 'gift_jar'),
                                 _compactSwitch('Rotador de Patrocinadores',
                                     'sponsor_rotator'),
+                                _compactSwitch(
+                                    'Leitor de Música Ao Vivo (Now Playing)',
+                                    'music_player'),
+
                               ],
                             ),
                             ListView(
@@ -1674,6 +1679,75 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                               color: Colors.white)),
                     ),
                   ),
+                                if (_enabledOverlays['music_player'] == true)
+                  _buildDraggableStageItem(
+                    keyId: 'music_player',
+                    label: 'Leitor de Música',
+                    maxW: box.maxWidth,
+                    maxH: box.maxHeight,
+                    child: MetallicGlassCard(
+                      skinId: _widgetSkins['music_player'] ?? 'cyber_neon',
+                      customImagePath: _widgetCustomImages['music_player'],
+                      accentColor: const Color(0xFF10B981),
+                      monochrome: _monochromeMode,
+                      child: SizedBox(
+                        width: 175,
+                        child: AnimatedBuilder(
+                          animation: Listenable.merge([
+                            MusicDeckController.currentTitleNotifier,
+                            MusicDeckController.nowPlayingMetaNotifier,
+                            MusicDeckController.isPlayingNotifier,
+                          ]),
+                          builder: (_, __) {
+                            final playing =
+                                MusicDeckController.isPlayingNotifier.value;
+                            final title =
+                                MusicDeckController.currentTitleNotifier.value;
+                            final meta =
+                                MusicDeckController.nowPlayingMetaNotifier.value;
+                            return Row(
+                              children: [
+                                Icon(
+                                  playing
+                                      ? Icons.graphic_eq_rounded
+                                      : Icons.music_note_rounded,
+                                  color: const Color(0xFF10B981),
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        meta.isNotEmpty ? meta : title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w900,
+                                            color: Colors.white),
+                                      ),
+                                      Text(
+                                        playing ? 'A TOCAR NA LIVE' : 'PAUSADO',
+                                        style: const TextStyle(
+                                            fontSize: 7.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF38BDF8)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+
               ],
             ),
           ),
@@ -1814,48 +1888,165 @@ class _LiveOverlaysStudioScreenState extends State<LiveOverlaysStudioScreen>
                         },
                         child: const Padding(
                           padding: EdgeInsets.all(2),
-                          child: Icon(Icons.delete_outline_rounded,
-                              size: 13, color: Colors.redAccent),
-                        ),
+  Widget _buildDraggableStageItem({
+    required String keyId,
+    required String label,
+    required double maxW,
+    required double maxH,
+    required Widget child,
+  }) {
+    final pos = _widgetPositions[keyId] ?? const Offset(0.1, 0.1);
+    final scale = (_widgetScales[keyId] ?? 1.0).clamp(0.55, 1.9);
+    final locked = _widgetLocked[keyId] == true;
+    final selected = _selectedWidgetKey == keyId;
+
+    return Positioned(
+      left: (pos.dx * maxW).clamp(2.0, (maxW - 50).clamp(2.0, maxW)),
+      top: (pos.dy * maxH).clamp(2.0, (maxH - 28).clamp(2.0, maxH)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (selected)
+            Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0A1535),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF38BDF8), width: 1.3),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black87, blurRadius: 6),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      setState(() => _widgetLocked[keyId] = !locked);
+                      _saveStageLayout();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        locked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                        size: 16,
+                        color: locked
+                            ? Colors.amberAccent
+                            : const Color(0xFF38BDF8),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            if (selected && !locked)
-              Positioned(
-                right: -8,
-                bottom: -8,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onPanUpdate: (d) {
-                    setState(() {
-                      final delta = (d.delta.dx + d.delta.dy) * 0.008;
-                      _widgetScales[keyId] =
-                          ((_widgetScales[keyId] ?? 1.0) + delta)
-                              .clamp(0.55, 1.9);
-                    });
-                  },
-                  onPanEnd: (_) => _saveStageLayout(),
-                  child: Container(
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E78FF),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.5),
                     ),
-                    child: const Icon(Icons.open_in_full_rounded,
-                        size: 10, color: Colors.white),
+                  ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _openWidgetTotalConfigDialog(keyId, label),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(Icons.settings_rounded,
+                          size: 16, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      setState(() {
+                        _enabledOverlays[keyId] = false;
+                        _selectedWidgetKey = null;
+                      });
+                      _saveStageLayout();
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(Icons.delete_outline_rounded,
+                          size: 16, color: Colors.redAccent),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _selectedWidgetKey = keyId),
+            onScaleStart: (_) {
+              setState(() => _selectedWidgetKey = keyId);
+              _pinchBaseScale = scale;
+            },
+            onScaleUpdate: (details) {
+              if (locked) return;
+              setState(() {
+                if (details.scale != 1.0) {
+                  _widgetScales[keyId] =
+                      (_pinchBaseScale * details.scale).clamp(0.55, 1.9);
+                }
+                final nx = (pos.dx + details.focalPointDelta.dx / maxW)
+                    .clamp(0.0, 0.85);
+                final ny = (pos.dy + details.focalPointDelta.dy / maxH)
+                    .clamp(0.0, 0.88);
+                _widgetPositions[keyId] = Offset(nx, ny);
+              });
+            },
+            onScaleEnd: (_) => _saveStageLayout(),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Transform.scale(
+                  scale: scale,
+                  alignment: Alignment.topLeft,
+                  child: Container(
+                    decoration: selected
+                        ? BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: locked
+                                  ? Colors.amberAccent
+                                  : const Color(0xFF38BDF8),
+                              width: 1.8 / scale,
+                            ),
+                          )
+                        : null,
+                    child: child,
                   ),
                 ),
-              ),
-          ],
-        ),
+                if (selected && !locked)
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onPanUpdate: (d) {
+                        setState(() {
+                          final delta = (d.delta.dx + d.delta.dy) * 0.008;
+                          _widgetScales[keyId] =
+                              ((_widgetScales[keyId] ?? 1.0) + delta)
+                                  .clamp(0.55, 1.9);
+                        });
+                      },
+                      onPanEnd: (_) => _saveStageLayout(),
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E78FF),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.5),
+                        ),
+                        child: const Icon(Icons.open_in_full_rounded,
+                            size: 12, color: Colors.white),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
-}
+
 
 class _GiftJarPainter extends CustomPainter {
   final List<JarBallParticle> balls;
