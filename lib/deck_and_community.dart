@@ -25,6 +25,7 @@ class StreamDeckScreen extends StatefulWidget {
   final String generatedCode;
   final bool isMuted;
   final VoidCallback? onToggleMute;
+  final VoidCallback? onGenerateCode;
   final VoidCallback onMinimizeDeck;
   final Function(String, String) onSendCommand;
   final Function(String) onPairWithCode;
@@ -37,6 +38,7 @@ class StreamDeckScreen extends StatefulWidget {
     required this.generatedCode,
     this.isMuted = false,
     this.onToggleMute,
+    this.onGenerateCode,
     required this.onMinimizeDeck,
     required this.onSendCommand,
     required this.onPairWithCode,
@@ -599,19 +601,17 @@ class _StreamDeckScreenState extends State<StreamDeckScreen>
       });
     } catch (_) {}
 
-    if (_previewPopupEnabled && mounted) {
-      LiveActionSimulator.showSimulatedOverlay(
-        context,
-        category: 'STREAM DECK · $label',
-        title: cmd == 'counter_inc' ? '$label: $val' : label,
-        subtitle: previewDesc,
-        mediaUrl: b['imagePath']?.toString().startsWith('http') == true
-            ? b['imagePath'].toString()
-            : null,
-        accent: color,
+        if (_previewPopupEnabled && mounted) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(milliseconds: 900),
+          backgroundColor: color.withOpacity(0.9),
+          content: Text('⚡ $label · $previewDesc',
+              style: const TextStyle(fontWeight: FontWeight.w800)),
+        ),
       );
     }
-  }
 
   void _openPairDeviceDialog() {
     final codeCtrl = TextEditingController(text: widget.pairedRoom ?? '');
@@ -1014,7 +1014,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen>
                     Expanded(
             child: Builder(
               builder: (context) {
-                final msgs = LocalObsServer.chatHistory;
+                final msgs = LocalObsServer.recentAlerts;
                 if (msgs.isEmpty) {
                   return const Center(
                     child: Text('A aguardar mensagens...',
