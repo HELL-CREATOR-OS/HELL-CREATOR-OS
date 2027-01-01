@@ -2810,12 +2810,16 @@ class _MainShellState extends State<MainShell> {
             }
             if (_mobileScaffoldKey.currentState?.isDrawerOpen ?? false) {
               Navigator.of(context).pop();
+              if (_selectedIndex != 0) {
+                setState(() => _selectedIndex = 0);
+              }
               return;
             }
             if (_selectedIndex != 0) {
-              setState(() => _selectedIndex = 0);
+              _mobileScaffoldKey.currentState?.openDrawer();
               return;
             }
+
             final now = DateTime.now();
             if (_lastBackPressAt == null ||
                 now.difference(_lastBackPressAt!) >
