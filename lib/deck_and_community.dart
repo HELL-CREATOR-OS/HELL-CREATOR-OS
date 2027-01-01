@@ -323,7 +323,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
         'desc':
             'Ativa o Ecrã Completo para esconder todas as barras e transformar o telemóvel ou tablet numa mesa de controlo profissional.',
       },
-
+];
     if (!mounted) return;
     await showDialog(
       context: context,
