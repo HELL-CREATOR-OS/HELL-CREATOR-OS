@@ -35,6 +35,7 @@ bool get isDesktopPlatform =>
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+    await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
   WakelockPlus.enable();
   LocalObsServer.start();
 
@@ -382,6 +383,14 @@ class _MainShellState extends State<MainShell> {
   Map<String, dynamic> _savedLiveProfiles = <String, dynamic>{};
   bool _isLiveAssistActive = false;
   bool _isAssistCardExpanded = false;
+    String? _expandedPlatformCapsules;
+  final Map<String, Map<String, bool>> _perPlatformModules = {
+    'tiktok': {'chat': true, 'tts': true, 'gifts': true, 'alerts': true},
+    'twitch': {'chat': true, 'tts': true, 'gifts': true, 'alerts': true},
+    'youtube': {'chat': true, 'tts': true, 'gifts': true, 'alerts': true},
+    'kick': {'chat': true, 'tts': true, 'gifts': true, 'alerts': true},
+  };
+
   DateTime? _lastBackPressAt;
 
   final Map<String, bool> _assistModules = <String, bool>{
@@ -1245,98 +1254,180 @@ class _MainShellState extends State<MainShell> {
       );
     }
 
-    return Container(
+        return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: const Color(0xFF071029),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFF182D63), width: 1.2),
       ),
-      child: Row(
-        children: platforms.map((p) {
-          final id = p['id'] as String;
-          final name = p['name'] as String;
-          final glow = p['glow'] as Color;
-          final isOn = _activePlatforms[id] == true;
-          final isRadar = _radarMonitoredPlatforms.contains(id);
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: platforms.map((p) {
+              final id = p['id'] as String;
+              final name = p['name'] as String;
+              final glow = p['glow'] as Color;
+              final isOn = _activePlatforms[id] == true;
+              final isRadar = _radarMonitoredPlatforms.contains(id);
 
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: InkWell(
-                onTap: () => _openPlatformSetupDialog(id, name),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF112252), Color(0xFF070F26)],
-                    ),
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: InkWell(
+                    onTap: () => _openPlatformSetupDialog(id, name),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isOn
-                          ? const Color(0xFF10B981)
-                          : (isRadar ? Colors.amberAccent : glow),
-                      width: 1.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: (isOn ? const Color(0xFF10B981) : glow)
-                            .withOpacity(0.28),
-                        blurRadius: 10,
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          PlatformBrandLogo(platform: id, size: 30),
-                          Positioned(
-                            right: -3,
-                            top: -3,
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: isOn
-                                    ? const Color(0xFF10B981)
-                                    : (isRadar
-                                        ? Colors.amberAccent
-                                        : Colors.white24),
-                                border: Border.all(
-                                    color: const Color(0xFF070F26), width: 1.2),
-                              ),
-                            ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF112252), Color(0xFF070F26)],
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isOn
+                              ? const Color(0xFF10B981)
+                              : (isRadar ? Colors.amberAccent : glow),
+                          width: 1.5,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: (isOn ? const Color(0xFF10B981) : glow)
+                                .withOpacity(0.28),
+                            blurRadius: 10,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              PlatformBrandLogo(platform: id, size: 30),
+                              Positioned(
+                                right: -3,
+                                top: -3,
+                                child: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: isOn
+                                        ? const Color(0xFF10B981)
+                                        : (isRadar
+                                            ? Colors.amberAccent
+                                            : Colors.white24),
+                                    border: Border.all(
+                                        color: const Color(0xFF070F26),
+                                        width: 1.2),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          if (!_isLiveAssistActive && (isOn || isRadar)) ...[
+                            const SizedBox(height: 3),
+                            InkWell(
+                              onTap: () => setState(() {
+                                _expandedPlatformCapsules =
+                                    _expandedPlatformCapsules == id ? null : id;
+                              }),
+                              child: Icon(
+                                _expandedPlatformCapsules == id
+                                    ? Icons.keyboard_arrow_up_rounded
+                                    : Icons.keyboard_arrow_down_rounded,
+                                size: 16,
+                                color: const Color(0xFF38BDF8),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
+                    ),
                   ),
+                ),
+              );
+            }).toList(),
+          ),
+          if (!_isLiveAssistActive && _expandedPlatformCapsules != null) ...[
+            const Divider(height: 14, color: Colors.white12),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                'CÁPSULAS INDIVIDUAIS · ${_expandedPlatformCapsules!.toUpperCase()}',
+                style: const TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.0,
+                  color: Color(0xFF38BDF8),
                 ),
               ),
             ),
-          );
-        }).toList(),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                {
+                  'k': 'chat',
+                  'l': 'Chat',
+                  'i': Icons.chat_bubble_outline_rounded
+                },
+                {
+                  'k': 'tts',
+                  'l': 'Voz TTS',
+                  'i': Icons.record_voice_over_rounded
+                },
+                {'k': 'gifts', 'l': 'Presentes', 'i': Icons.redeem_rounded},
+                {
+                  'k': 'alerts',
+                  'l': 'Alertas',
+                  'i': Icons.notifications_active_rounded
+                },
+              ].map((cap) {
+                final k = cap['k'] as String;
+                final active =
+                    _perPlatformModules[_expandedPlatformCapsules!]?[k] ??
+                        true;
+                return FilterChip(
+                  selected: active,
+                  selectedColor: const Color(0xFF10B981).withOpacity(0.25),
+                  checkmarkColor: const Color(0xFF10B981),
+                  avatar: Icon(cap['i'] as IconData,
+                      size: 14,
+                      color:
+                          active ? const Color(0xFF10B981) : Colors.white54),
+                  label: Text(cap['l'] as String,
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w800)),
+                  onSelected: (v) {
+                    setState(() {
+                      _perPlatformModules[_expandedPlatformCapsules!]![k] = v;
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+          ],
+        ],
       ),
     );
   }
+
 
     Widget _buildMobileOfficialHome() {
     final profileNames = <String>{
