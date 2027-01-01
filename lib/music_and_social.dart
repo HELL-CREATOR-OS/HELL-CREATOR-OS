@@ -236,8 +236,245 @@ class MusicDeckController {
       'safeForLive': 'false',
       'url': resolveStreamId('radio_pt_cidade'),
     },
-    {
+        {
       'title': 'NRJ France (França)',
+      'category': 'Rádios Ao Vivo (PT / FR / ES / Mundo)',
+      'genre': 'França · Hits & Dance',
+      'safeForLive': 'false',
+      'url': resolveStreamId('radio_fr_nrj'),
+    },
+    {
+      'title': 'Skyrock FM (França)',
+      'category': 'Rádios Ao Vivo (PT / FR / ES / Mundo)',
+      'genre': 'França · Urban & Hip-Hop',
+      'safeForLive': 'false',
+      'url': resolveStreamId('radio_fr_skyrock'),
+    },
+    {
+      'title': 'LOS40 España (Espanha)',
+      'category': 'Rádios Ao Vivo (PT / FR / ES / Mundo)',
+      'genre': 'Espanha · Emissão Direta',
+      'safeForLive': 'false',
+      'url': resolveStreamId('radio_es_los40'),
+    },
+  ];
+
+  static void attachPlayerListeners(AudioPlayer player) {
+    sharedPlayer = player;
+    _posSub?.cancel();
+    _durSub?.cancel();
+    _completeSub?.cancel();
+    _posSub = player.onPositionChanged.listen((pos) {
+      positionNotifier.value = pos;
+    });
+    _durSub = player.onDurationChanged.listen((dur) {
+      durationNotifier.value = dur;
+    });
+    _completeSub = player.onPlayerComplete.listen((_) async {
+      await handleTrackEnded();
+    });
+  }
+
+  static List<int> _effectivePlayableIndices() {
+    if (selectedTrackKeys.isNotEmpty) {
+      final chosen = <int>[];
+      for (int i = 0; i < radioStations.length; i++) {
+        if (selectedTrackKeys.contains(trackKey(radioStations[i]))) {
+          chosen.add(i);
+        }
+      }
+      if (chosen.isNotEmpty) return chosen;
+    }
+    if (activeQueueIndices.isNotEmpty) {
+      return activeQueueIndices
+          .where((i) => i >= 0 && i < radioStations.length)
+          .toList();
+    }
+    return List<int>.generate(radioStations.length, (i) => i);
+  }
+
+  static Future<void> handleTrackEnded() async {
+    final pool = _effectivePlayableIndices();
+    if (pool.isEmpty) {
+      isPlayingNotifier.value = false;
+      isPausedNotifier.value = false;
+      return;
+    }
+    if (shuffleNotifier.value) {
+      final rng = Random();
+      final nextIdx = pool[rng.nextInt(pool.length)];
+      await playIndex(nextIdx);
+      return;
+    }
+    final posInPool = pool.indexOf(currentIndex);
+    if (posInPool >= 0 && posInPool + 1 < pool.length) {
+      await playIndex(pool[posInPool + 1]);
+    } else if (repeatListNotifier.value) {
+      await playIndex(pool.first);
+    } else {
+      isPlayingNotifier.value = false;
+      isPausedNotifier.value = false;
+      positionNotifier.value = Duration.zero;
+    }
+  }
+
+  static Future<void> fetchIcyNowPlaying(String streamUrl) async {
+    if (!streamUrl.startsWith('http')) {
+      nowPlayingMetaNotifier.value = '';
+      return;
+    }
+    final client = http.Client();
+    try {
+      final req = http.Request('GET', Uri.parse(streamUrl));
+      req.headers['Icy-MetaData'] = '1';
+      req.headers['User-Agent'] = 'HellCreatorOS/2.0';
+      final streamed =
+          await client.send(req).timeout(const Duration(seconds: 5));
+      final metaint =
+          int.tryParse(streamed.headers['icy-metaint'] ?? '') ?? 0;
+      if (metaint <= 0) {
+        client.close();
+        return;
+      }
+      final bytes = <int>[];
+      await for (final chunk in streamed.stream) {
+        bytes.addAll(chunk);
+        if (bytes.length >= metaint + 512) break;
+      }
+      client.close();
+      if (bytes.length > metaint) {
+        final metaLen = bytes[metaint] * 16;
+        if (metaLen > 0 && bytes.length >= metaint + 1 + metaLen) {
+          final metaStr = utf8.decode(
+              bytes.sublist(metaint + 1, metaint + 1 + metaLen),
+              allowMalformed: true);
+          final match = RegExp(r"StreamTitle='([^']*)';").firstMatch(metaStr);
+          final song = (match?.group(1) ?? '').trim();
+          if (song.isNotEmpty) {
+            nowPlayingMetaNotifier.value = song;
+          }
+        }
+      }
+    } catch (_) {
+      try {
+        client.close();
+      } catch (_) {}
+    }
+  }
+
+  static void _startIcyMonitor(String streamUrl, bool isRadio) {
+    _icyPollTimer?.cancel();
+    nowPlayingMetaNotifier.value = '';
+    if (!isRadio) return;
+    fetchIcyNowPlaying(streamUrl);
+    _icyPollTimer = Timer.periodic(const Duration(seconds: 18), (_) {
+      if (isPlayingNotifier.value) {
+        fetchIcyNowPlaying(streamUrl);
+      }
+    });
+  }
+
+  static Future<void> syncRemotePlaylistsJson() async {
+    try {
+      final ghHost = ['raw.', 'githubusercontent.', 'com'].join();
+      final uri = Uri.https(
+        ghHost,
+        '/HELL-CREATOR-OS/HELL-CREATOR-OS/main/playlists_music.json',
+        {'t': '${DateTime.now().millisecondsSinceEpoch}'},
+      );
+      final res = await http.get(uri).timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        final folders = (decoded['folders'] as List?) ?? [];
+        for (final folder in folders) {
+          final folderName = (folder['name'] ?? 'Playlist Oficial').toString();
+          final safe = (folder['safeForLive'] ?? true).toString();
+          final tracks = (folder['tracks'] as List?) ?? [];
+          for (final tr in tracks) {
+            final title = (tr['title'] ?? '').toString();
+            final subtitle = (tr['subtitle'] ?? folderName).toString();
+            final streamId = (tr['streamId'] ?? '').toString();
+            final directUrl = (tr['directUrl'] ?? tr['url'] ?? '').toString();
+            final ytUrl = (tr['youtubeUrl'] ?? '').toString();
+            final resolved =
+                streamId.isNotEmpty ? resolveStreamId(streamId) : directUrl;
+            if (title.isNotEmpty &&
+                (resolved.isNotEmpty || ytUrl.isNotEmpty) &&
+                !radioStations.any((r) => r['title'] == title)) {
+              radioStations.add({
+                'title': title,
+                'category': folderName,
+                'genre': subtitle,
+                'safeForLive': safe,
+                'url': resolved.isNotEmpty ? resolved : ytUrl,
+                'ytSource': ytUrl,
+              });
+            }
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  static Future<String?> resolveYoutubeDirectAudioNative(
+      String youtubeUrl) async {
+    YoutubeExplode? yt;
+    try {
+      yt = YoutubeExplode();
+      final video = await yt.videos.get(youtubeUrl.trim());
+      final manifest =
+          await yt.videos.streamsClient.getManifest(video.id);
+      final audioStreams = manifest.audioOnly.toList()
+        ..sort((a, b) => b.bitrate.compareTo(a.bitrate));
+      if (audioStreams.isNotEmpty) {
+        final bestUrl = audioStreams.first.url.toString();
+        yt.close();
+        return bestUrl;
+      }
+    } catch (_) {}
+    try {
+      yt?.close();
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<void> loadCustomRadios() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('hell_custom_radios_v3');
+    if (raw != null && raw.isNotEmpty) {
+      final list = List<Map<String, dynamic>>.from(jsonDecode(raw));
+      for (final item in list.reversed) {
+        final title = (item['title'] ?? '').toString();
+        final url = (item['url'] ?? '').toString();
+        if (title.isNotEmpty &&
+            url.isNotEmpty &&
+            !radioStations.any((r) => r['title'] == title && r['url'] == url)) {
+          radioStations.insert(0, {
+            'title': title,
+            'category': (item['category'] ?? 'Minhas Playlists & Links').toString(),
+            'genre': (item['genre'] ?? 'Guardado Permanentemente').toString(),
+            'safeForLive': (item['safeForLive'] ?? 'true').toString(),
+            'url': url,
+            'localPath': (item['localPath'] ?? '').toString(),
+            'ytSource': (item['ytSource'] ?? '').toString(),
+            'isUserCustom': 'true',
+          });
+        }
+      }
+    }
+  }
+
+  static Future<void> saveCustomRadios() async {
+    final prefs = await SharedPreferences.getInstance();
+    final customOnly = radioStations
+        .where((r) =>
+            r['isUserCustom'] == 'true' ||
+            (r['ytSource'] ?? '').isNotEmpty ||
+            (r['localPath'] ?? '').isNotEmpty)
+        .toList();
+    await prefs.setString('hell_custom_radios_v3', jsonEncode(customOnly));
+  }
+
 class MusicBackgroundScreen extends StatefulWidget {
   final AudioPlayer bgPlayer;
   const MusicBackgroundScreen({super.key, required this.bgPlayer});
