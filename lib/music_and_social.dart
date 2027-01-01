@@ -482,6 +482,283 @@ class MusicBackgroundScreen extends StatefulWidget {
   @override
   State<MusicBackgroundScreen> createState() => _MusicBackgroundScreenState();
 }
+  static Future<void> playIndex(int index) async {
+    final player = sharedPlayer ?? AudioPlayer();
+    attachPlayerListeners(player);
+    if (radioStations.isEmpty) return;
+    currentIndex = index % radioStations.length;
+    final station = radioStations[currentIndex];
+    final localPath = (station['localPath'] ?? '').toString();
+    String url = station['url'] ?? '';
+    final ytSource = (station['ytSource'] ?? '').toString();
+    final isRadio = isLiveRadioStation(station);
+    currentTitleNotifier.value = station['title'] ?? 'Áudio Estúdio';
+    positionNotifier.value = Duration.zero;
+    durationNotifier.value = Duration.zero;
+
+    try {
+      await player.stop();
+      await player.setReleaseMode(
+          isRadio ? ReleaseMode.loop : ReleaseMode.release);
+      if (localPath.isNotEmpty && File(localPath).existsSync()) {
+        await player.play(DeviceFileSource(localPath));
+      } else {
+        if (ytSource.isNotEmpty &&
+            (url.contains('youtube.com') ||
+                url.contains('youtu.be') ||
+                url.isEmpty)) {
+          final extracted = await resolveYoutubeDirectAudioNative(ytSource);
+          if (extracted != null && extracted.isNotEmpty) {
+            url = extracted;
+            station['url'] = extracted;
+          }
+        }
+        await player.play(UrlSource(url));
+      }
+      isPlayingNotifier.value = true;
+      isPausedNotifier.value = false;
+      _startIcyMonitor(url, isRadio);
+    } catch (_) {
+      isPlayingNotifier.value = false;
+      isPausedNotifier.value = false;
+    }
+  }
+
+  static Future<void> togglePlayPause() async {
+    final player = sharedPlayer ?? AudioPlayer();
+    attachPlayerListeners(player);
+    if (radioStations.isEmpty) return;
+    if (isPlayingNotifier.value) {
+      await player.pause();
+      isPlayingNotifier.value = false;
+      isPausedNotifier.value = true;
+    } else if (isPausedNotifier.value) {
+      final currentSt = radioStations[currentIndex % radioStations.length];
+      if (isLiveRadioStation(currentSt)) {
+        await playIndex(currentIndex);
+      } else {
+        await player.resume();
+        isPlayingNotifier.value = true;
+        isPausedNotifier.value = false;
+      }
+    } else {
+      final pool = _effectivePlayableIndices();
+      await playIndex(pool.isNotEmpty ? pool.first : currentIndex);
+    }
+  }
+
+  static Future<void> stopImmediately() async {
+    _icyPollTimer?.cancel();
+    try {
+      await sharedPlayer?.stop();
+    } catch (_) {}
+    isPlayingNotifier.value = false;
+    isPausedNotifier.value = false;
+    positionNotifier.value = Duration.zero;
+  }
+
+  static Future<void> nextTrack() async {
+    final pool = _effectivePlayableIndices();
+    if (pool.isEmpty) return;
+    if (shuffleNotifier.value) {
+      final rng = Random();
+      await playIndex(pool[rng.nextInt(pool.length)]);
+      return;
+    }
+    final pos = pool.indexOf(currentIndex);
+    final nextPos = (pos < 0) ? 0 : (pos + 1) % pool.length;
+    await playIndex(pool[nextPos]);
+  }
+
+  static Future<void> previousTrack() async {
+    final pool = _effectivePlayableIndices();
+    if (pool.isEmpty) return;
+    final pos = pool.indexOf(currentIndex);
+    final prevPos =
+        (pos <= 0) ? (pool.length - 1) : (pos - 1) % pool.length;
+    await playIndex(pool[prevPos]);
+  }
+}
+
+class FloatingMusicEdgeHandle extends StatefulWidget {
+  final VoidCallback onOpenMusicScreen;
+  static final ValueNotifier<bool> visibleNotifier = ValueNotifier<bool>(true);
+  const FloatingMusicEdgeHandle({super.key, required this.onOpenMusicScreen});
+
+  @override
+  State<FloatingMusicEdgeHandle> createState() =>
+      _FloatingMusicEdgeHandleState();
+}
+
+class _FloatingMusicEdgeHandleState extends State<FloatingMusicEdgeHandle> {
+  bool _expanded = false;
+  bool _onRightEdge = true;
+  double _topY = 220.0;
+  double _volume = 0.80;
+
+  Future<void> _changeVolume(double delta) async {
+    final next = (_volume + delta).clamp(0.0, 1.0);
+    setState(() => _volume = next);
+    try {
+      await MusicDeckController.sharedPlayer?.setVolume(next);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    final double clampedY =
+        _topY.clamp(24.0, (size.height - 54.0).clamp(24.0, size.height));
+
+    return ValueListenableBuilder<bool>(
+      valueListenable: FloatingMusicEdgeHandle.visibleNotifier,
+      builder: (context, isVisible, _) {
+        if (!isVisible) return const SizedBox.shrink();
+        return ValueListenableBuilder<bool>(
+          valueListenable: MusicDeckController.isPlayingNotifier,
+          builder: (context, isPlaying, _) {
+            return Positioned(
+              left: _onRightEdge ? null : 0,
+              right: _onRightEdge ? 0 : null,
+              top: clampedY,
+              child: GestureDetector(
+                onPanUpdate: (details) {
+                  setState(() {
+                    _topY = (_topY + details.delta.dy).clamp(
+                        24.0, (size.height - 54.0).clamp(24.0, size.height));
+                    if (details.globalPosition.dx < size.width * 0.45) {
+                      _onRightEdge = false;
+                    } else if (details.globalPosition.dx > size.width * 0.55) {
+                      _onRightEdge = true;
+                    }
+                  });
+                },
+                child: Material(
+                  color: Colors.transparent,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: _expanded ? 6 : 2,
+                        vertical: _expanded ? 5 : 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0B1433)
+                          .withOpacity(_expanded ? 0.96 : 0.65),
+                      borderRadius: _expanded
+                          ? BorderRadius.circular(16)
+                          : (_onRightEdge
+                              ? const BorderRadius.horizontal(
+                                  left: Radius.circular(10))
+                              : const BorderRadius.horizontal(
+                                  right: Radius.circular(10))),
+                      border: Border.all(
+                        color: const Color(0xFF38BDF8)
+                            .withOpacity(_expanded ? 0.9 : 0.45),
+                        width: 1.0,
+                      ),
+                    ),
+                    child: _expanded
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                icon: Icon(
+                                  _onRightEdge
+                                      ? Icons.chevron_right_rounded
+                                      : Icons.chevron_left_rounded,
+                                  color: Colors.white70,
+                                  size: 18,
+                                ),
+                                onPressed: () =>
+                                    setState(() => _expanded = false),
+                              ),
+                              IconButton(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 2),
+                                constraints: const BoxConstraints(),
+                                tooltip: 'Anterior',
+                                icon: const Icon(Icons.skip_previous_rounded,
+                                    color: Color(0xFF38BDF8), size: 20),
+                                onPressed: () async {
+                                  await MusicDeckController.previousTrack();
+                                  setState(() {});
+                                },
+                              ),
+                              IconButton(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 2),
+                                constraints: const BoxConstraints(),
+                                icon: Icon(
+                                  isPlaying
+                                      ? Icons.pause_circle_filled
+                                      : Icons.play_circle_filled,
+                                  color: Colors.amberAccent,
+                                  size: 22,
+                                ),
+                                onPressed: () =>
+                                    MusicDeckController.togglePlayPause(),
+                              ),
+                              IconButton(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 2),
+                                constraints: const BoxConstraints(),
+                                tooltip: 'Seguinte',
+                                icon: const Icon(Icons.skip_next_rounded,
+                                    color: Color(0xFF38BDF8), size: 20),
+                                onPressed: () async {
+                                  await MusicDeckController.nextTrack();
+                                  setState(() {});
+                                },
+                              ),
+                              IconButton(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 2),
+                                constraints: const BoxConstraints(),
+                                tooltip: 'Baixar Volume',
+                                icon: const Icon(Icons.volume_down_rounded,
+                                    color: Colors.white70, size: 18),
+                                onPressed: () => _changeVolume(-0.12),
+                              ),
+                              IconButton(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 2),
+                                constraints: const BoxConstraints(),
+                                tooltip: 'Aumentar Volume',
+                                icon: const Icon(Icons.volume_up_rounded,
+                                    color: Colors.white, size: 18),
+                                onPressed: () => _changeVolume(0.12),
+                              ),
+                            ],
+                          )
+                        : InkWell(
+                            onTap: () => setState(() => _expanded = true),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                  vertical: 6, horizontal: 1),
+                              child: Icon(Icons.music_note_rounded,
+                                  color: Color(0xFF38BDF8), size: 13),
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class MusicBackgroundScreen extends StatefulWidget {
+  final AudioPlayer bgPlayer;
+  const MusicBackgroundScreen({super.key, required this.bgPlayer});
+
+  @override
+  State<MusicBackgroundScreen> createState() => _MusicBackgroundScreenState();
+}
+
 
 class _MusicBackgroundScreenState extends State<MusicBackgroundScreen>
     with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
