@@ -26,6 +26,7 @@ class StreamDeckScreen extends StatefulWidget {
   final bool isMuted;
   final VoidCallback? onToggleMute;
   final VoidCallback? onGenerateCode;
+  final Function(String)? onJoinWithCode;
   final VoidCallback onMinimizeDeck;
   final Function(String, String) onSendCommand;
   final Function(String) onPairWithCode;
@@ -39,6 +40,7 @@ class StreamDeckScreen extends StatefulWidget {
     this.isMuted = false,
     this.onToggleMute,
     this.onGenerateCode,
+    this.onJoinWithCode,
     required this.onMinimizeDeck,
     required this.onSendCommand,
     required this.onPairWithCode,
