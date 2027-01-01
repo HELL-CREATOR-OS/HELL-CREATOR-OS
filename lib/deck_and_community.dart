@@ -16,12 +16,15 @@ import 'deck_media_search.dart';
 import 'live_connectors.dart';
 import 'main.dart';
 import 'music_and_social.dart';
+import 'actions_studio.dart';
 
 class StreamDeckScreen extends StatefulWidget {
   final io.Socket socket;
   final String activeRoom;
   final String? pairedRoom;
   final String generatedCode;
+  final bool isMuted;
+  final VoidCallback? onToggleMute;
   final VoidCallback onMinimizeDeck;
   final Function(String, String) onSendCommand;
   final Function(String) onPairWithCode;
@@ -32,6 +35,8 @@ class StreamDeckScreen extends StatefulWidget {
     required this.activeRoom,
     this.pairedRoom,
     required this.generatedCode,
+    this.isMuted = false,
+    this.onToggleMute,
     required this.onMinimizeDeck,
     required this.onSendCommand,
     required this.onPairWithCode,
@@ -1006,10 +1011,10 @@ class _StreamDeckScreenState extends State<StreamDeckScreen>
             ),
           ),
           const SizedBox(height: 4),
-          Expanded(
-            child: ValueListenableBuilder<List<Map<String, dynamic>>>(
-              valueListenable: MultiPlatformChatHub.messagesNotifier,
-              builder: (_, msgs, __) {
+                    Expanded(
+            child: Builder(
+              builder: (context) {
+                final msgs = LocalObsServer.chatHistory;
                 if (msgs.isEmpty) {
                   return const Center(
                     child: Text('A aguardar mensagens...',
@@ -1019,12 +1024,12 @@ class _StreamDeckScreenState extends State<StreamDeckScreen>
                 return ListView.builder(
                   reverse: true,
                   itemCount: msgs.length.clamp(0, 20),
-                  itemBuilder: (_, idx) {
+                  itemBuilder: (context, idx) {
                     final m = msgs[idx];
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 3),
                       child: Text(
-                        '${m['user'] ?? 'User'}: ${m['text'] ?? ''}',
+                        '${m['user'] ?? 'User'}: ${m['text'] ?? m['msg'] ?? ''}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -1036,6 +1041,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen>
               },
             ),
           ),
+
         ],
       ),
     );
