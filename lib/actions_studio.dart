@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:record/record.dart';
 import 'app_data.dart';
 import 'deck_media_search.dart';
@@ -200,11 +201,13 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
   };
 
   bool _ttsSpeakPlatformPrefix = true;
-  bool _singleGlobalSoundMode = true;
   String _activeGiftFilterTab = 'TikTok';
   String _selectedCatalogPlatform = 'TikTok';
   String _defaultGiftSound = 'sounds/tap_pulse.wav';
   String _defaultGiftSoundLabel = 'Pulso Studio';
+  String _defaultGiftMediaMode = 'platform_real';
+  String _defaultGiftCustomMedia = '';
+  String _defaultGiftVisualStyle = 'TikFinity Neon Glow';
   final TextEditingController _defaultGiftMsgCtrl = TextEditingController(
     text: 'Obrigado {user} por {presente}, bem-vindo à HELL FAMILY!',
   );
@@ -227,7 +230,9 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
     {
       'title': 'Meta da Live',
       'type': 'Seguidores',
-      'style': 'Barra Horizontal Neon',
+      'style': 'TikFinity Neon Glow',
+      'librarySource': 'Biblioteca Oficial HELL (Livre de Direitos)',
+      'localOverlayPath': '',
       'target': 100,
       'current': 0,
       'enabled': true,
@@ -237,13 +242,27 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
     },
   ];
 
-  static const List<String> _goalVisualStyles = <String>[
-    'Barra Horizontal Neon',
-    'Círculo Radial Progresso',
-    'Barra Vertical Lateral',
-    'Termómetro Gamer',
-    'Cápsula Minimalista',
-    'Barra Épica Dourada',
+  static const List<Map<String, String>> _copyrightFreeGoalLibraries = [
+    {
+      'name': 'TikFinity Style · Barra Neon 3D',
+      'author': 'HELL Open Overlay Pack (CC0 Livre)',
+    },
+    {
+      'name': 'StreamElements Style · Barra Minimalista',
+      'author': 'Open Creator Assets (CC0 Livre)',
+    },
+    {
+      'name': 'Coração TikTok Pulsante · Contador Live',
+      'author': 'HELL Open Overlay Pack (CC0 Livre)',
+    },
+    {
+      'name': 'Termómetro Gamer RGB · Metas Diárias',
+      'author': 'Open Creator Assets (CC0 Livre)',
+    },
+    {
+      'name': 'Cápsula Dourada VIP · Subscritores',
+      'author': 'HELL Open Overlay Pack (CC0 Livre)',
+    },
   ];
 
   final List<Map<String, dynamic>> _eventAlerts = [
@@ -260,12 +279,20 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
   ];
 
   String _donationCurrency = 'EUR';
-  double _donationTestAmount = 0.20;
+  double _donationTestAmount = 5.00;
   String _donationSound = 'sounds/hell_startup.wav';
   String _donationSoundLabel = 'Fanfarra HELL';
+  String _donationMediaUrl = '';
+  String _donationOverlayStyle = 'Tabela Leaderboard + Alerta 3D';
   final TextEditingController _donationMsgCtrl = TextEditingController(
     text: 'Muito obrigado {user} pela doação de {valor}!',
   );
+
+  final List<Map<String, dynamic>> _topDonorsLeaderboard = [
+    {'user': '@SofiaLive', 'amount': 25.00, 'currency': 'EUR'},
+    {'user': '@MartimPT', 'amount': 10.00, 'currency': 'EUR'},
+    {'user': '@CarlosBR', 'amount': 5.00, 'currency': 'EUR'},
+  ];
 
   static const List<Map<String, dynamic>> _availableDonationTemplates = [
     {
@@ -289,7 +316,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
       'hint': 'Número de telemóvel (mantém Privado se preferires)',
       'icon': Icons.phone_android_rounded,
     },
-        {
+    {
       'id': 'revolut',
       'platform': 'Revolut',
       'defaultLabel': 'Apoio Revolut',
@@ -523,6 +550,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
       ),
     );
   }
+
   void _openAddOrEditGoalModal({Map<String, dynamic>? existingGoal}) {
     final titleCtrl =
         TextEditingController(text: existingGoal?['title'] ?? 'Nova Meta');
@@ -530,7 +558,10 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
         text: (existingGoal?['target'] ?? 100).toString());
     String selectedType = existingGoal?['type'] ?? 'Seguidores';
     String selectedStyle =
-        existingGoal?['style'] ?? 'Barra Horizontal Neon';
+        existingGoal?['style'] ?? 'TikFinity Neon Glow';
+    String librarySource = existingGoal?['librarySource'] ??
+        'Biblioteca Oficial HELL (Livre de Direitos)';
+    String localOverlayPath = existingGoal?['localOverlayPath'] ?? '';
     String iconUrl = existingGoal?['iconUrl'] ?? '';
     String sound = existingGoal?['sound'] ?? 'sounds/hell_startup.wav';
     String soundLabel = existingGoal?['soundLabel'] ?? 'Fanfarra HELL';
@@ -573,6 +604,8 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                               : titleCtrl.text.trim(),
                           'type': selectedType,
                           'style': selectedStyle,
+                          'librarySource': librarySource,
+                          'localOverlayPath': localOverlayPath,
                           'target': parsed > 0 ? parsed : 100,
                           'current': existingGoal?['current'] ?? 0,
                           'enabled': true,
@@ -612,21 +645,64 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Text('Estilo Visual (Tipo Tikfinity):',
-                    style: TextStyle(fontSize: 12, color: Colors.white70)),
+                const Text(
+                  'Bibliotecas Online Sem Direitos Autorais (Tipo TikFinity):',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF38BDF8)),
+                ),
                 const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: _goalVisualStyles.map((st) {
-                    return ChoiceChip(
-                      label: Text(st, style: const TextStyle(fontSize: 11)),
-                      selected: selectedStyle == st,
-                      selectedColor: const Color(0xFF1E78FF),
-                      onSelected: (_) =>
-                          setModalState(() => selectedStyle = st),
+                ..._copyrightFreeGoalLibraries.map((lib) {
+                  final name = lib['name']!;
+                  final sel = selectedStyle == name;
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      sel
+                          ? Icons.check_circle_rounded
+                          : Icons.cloud_download_rounded,
+                      color: sel
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFF38BDF8),
+                    ),
+                    title: Text(name,
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w800)),
+                    subtitle: Text(lib['author']!,
+                        style: const TextStyle(
+                            fontSize: 10.5, color: Colors.white54)),
+                    onTap: () => setModalState(() {
+                      selectedStyle = name;
+                      librarySource = lib['author']!;
+                      localOverlayPath = '';
+                    }),
+                  );
+                }),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.upload_file_rounded, size: 17),
+                  label: Text(
+                    localOverlayPath.isEmpty
+                        ? 'Carregar Overlay Baixado no Aparelho (PNG/GIF/HTML)'
+                        : 'Overlay Carregado: ${localOverlayPath.split('/').last}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  onPressed: () async {
+                    final res = await FilePicker.platform.pickFiles(
+                      type: FileType.custom,
+                      allowExtensions: ['png', 'gif', 'webp', 'html', 'json'],
                     );
-                  }).toList(),
+                    final p = res?.files.single.path;
+                    if (p != null && p.isNotEmpty) {
+                      setModalState(() {
+                        localOverlayPath = p;
+                        selectedStyle = 'Overlay Local Personalizado';
+                        librarySource = 'Ficheiro Local do Utilizador';
+                      });
+                    }
+                  },
                 ),
                 const SizedBox(height: 10),
                 Wrap(
@@ -644,7 +720,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                       label: Text(t, style: const TextStyle(fontSize: 11)),
                       selected: selectedType == t,
                       selectedColor: const Color(0xFF0284C7),
-                      onSelected: (_) =>
+                      onSelected: (val) =>
                           setModalState(() => selectedType = t),
                     );
                   }).toList(),
@@ -800,7 +876,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
       padding: const EdgeInsets.all(14),
       children: [
         _StudioActionCard(
-          title: 'PRESENTES & LEITURA MULTIPLATAFORMA',
+          title: 'PRESENTES GERAIS & PERSONALIZAÇÃO GLOBAL',
           icon: Icons.card_giftcard_rounded,
           accent: const Color(0xFFF43F5E),
           badge: widget.allGiftsEnabled ? 'ATIVO' : 'DESLIGADO',
@@ -809,7 +885,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                 .replaceAll('{user}', 'João')
                 .replaceAll('{presente}', 'Rosa');
             _triggerPreview(
-              title: 'Presente ($_activeGiftFilterTab)',
+              title: 'Presente Geral ($_activeGiftFilterTab)',
               sound: _defaultGiftSound,
               voice: _buildSpokenWithPlatform(_activeGiftFilterTab, baseMsg),
             );
@@ -839,40 +915,85 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                 onChanged: (v) => setState(() => _ttsSpeakPlatformPrefix = v),
               ),
               const Divider(height: 14, color: Colors.white12),
-              ..._platformGiftsEnabled.keys.map((plat) {
-                final isOn = _platformGiftsEnabled[plat] ?? true;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
-                    children: [
-                      Icon(Icons.live_tv_rounded,
-                          size: 16,
-                          color: isOn ? const Color(0xFF10B981) : Colors.white38),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text('Ativar Presentes $plat',
-                            style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: isOn ? Colors.white : Colors.white54)),
-                      ),
-                      Switch(
-                        value: isOn,
-                        activeColor: const Color(0xFF10B981),
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        onChanged: (v) =>
-                            setState(() => _platformGiftsEnabled[plat] = v),
-                      ),
-                    ],
+              const Text(
+                'Imagem / GIF & Estilo dos Presentes Gerais:',
+                style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF38BDF8)),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Imagens Reais da Plataforma',
+                        style: TextStyle(fontSize: 11)),
+                    selected: _defaultGiftMediaMode == 'platform_real',
+                    selectedColor: const Color(0xFF10B981),
+                    onSelected: (_) => setState(() {
+                      _defaultGiftMediaMode = 'platform_real';
+                      _defaultGiftCustomMedia = '';
+                    }),
                   ),
-                );
-              }),
-              const Divider(height: 14, color: Colors.white12),
+                  ChoiceChip(
+                    label: const Text('GIF / Imagem Personalizada',
+                        style: TextStyle(fontSize: 11)),
+                    selected: _defaultGiftMediaMode == 'custom_media',
+                    selectedColor: const Color(0xFF1E78FF),
+                    onSelected: (_) async {
+                      final picked = await DeckMediaHub.openMediaPickerSheet(
+                          context,
+                          initialType: 'icon');
+                      if (picked != null && mounted) {
+                        setState(() {
+                          _defaultGiftMediaMode = 'custom_media';
+                          _defaultGiftCustomMedia =
+                              picked.localPath ?? picked.remoteUrl;
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: _defaultGiftVisualStyle,
+                dropdownColor: const Color(0xFF11151F),
+                decoration: const InputDecoration(
+                  labelText: 'Estilo Visual do Alerta Geral',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: const [
+                  DropdownMenuItem(
+                      value: 'TikFinity Neon Glow',
+                      child: Text('TikFinity Neon Glow',
+                          style: TextStyle(fontSize: 12))),
+                  DropdownMenuItem(
+                      value: 'Dourado VIP 3D',
+                      child: Text('Dourado VIP 3D',
+                          style: TextStyle(fontSize: 12))),
+                  DropdownMenuItem(
+                      value: 'Cyberpunk Holograma',
+                      child: Text('Cyberpunk Holograma',
+                          style: TextStyle(fontSize: 12))),
+                  DropdownMenuItem(
+                      value: 'Minimalista Limpo',
+                      child: Text('Minimalista Limpo',
+                          style: TextStyle(fontSize: 12))),
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => _defaultGiftVisualStyle = v);
+                },
+              ),
+              const SizedBox(height: 8),
               TextField(
                 controller: _defaultGiftMsgCtrl,
                 style: const TextStyle(fontSize: 12),
                 decoration: const InputDecoration(
-                  labelText: 'Mensagem Geral por Plataforma ({user}, {presente})',
+                  labelText: 'Mensagem Geral ({user}, {presente})',
                   border: OutlineInputBorder(),
                   isDense: true,
                 ),
@@ -921,7 +1042,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
         ),
         const SizedBox(height: 14),
         const Text(
-          'PERSONALIZAR PRESENTES (INDIVIDUAL OU GRUPO DE VALOR)',
+          'PERSONALIZAR INDIVIDUALMENTE POR PLATAFORMA',
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w900,
@@ -933,28 +1054,30 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
         Row(
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: ['TikTok', 'Twitch', 'YouTube', 'Kick'].map((tab) {
-                    final sel = _activeGiftFilterTab == tab;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(tab,
-                            style: const TextStyle(
-                                fontSize: 11.5, fontWeight: FontWeight.w900)),
-                        selected: sel,
-                        selectedColor: const Color(0xFF1E78FF),
-                        onSelected: (_) =>
-                            setState(() => _activeGiftFilterTab = tab),
-                      ),
-                    );
-                  }).toList(),
+              child: DropdownButtonFormField<String>(
+                value: _activeGiftFilterTab,
+                dropdownColor: const Color(0xFF11151F),
+                icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                    color: Color(0xFF38BDF8)),
+                decoration: const InputDecoration(
+                  labelText: 'Selecionar Plataforma',
+                  border: OutlineInputBorder(),
+                  isDense: true,
                 ),
+                items: ['TikTok', 'Twitch', 'YouTube', 'Kick']
+                    .map((plat) => DropdownMenuItem(
+                          value: plat,
+                          child: Text(plat,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w900, fontSize: 13)),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setState(() => _activeGiftFilterTab = v);
+                },
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             ElevatedButton.icon(
               onPressed: () => _openAddGiftOrGroupModal(_activeGiftFilterTab),
               icon: const Icon(Icons.add_rounded, size: 17),
@@ -1121,9 +1244,12 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Tipo: ${goal['type']} · Estilo: ${goal['style']}',
+                  Text('Estilo: ${goal['style']}',
                       style:
-                          const TextStyle(fontSize: 11.5, color: Colors.white70)),
+                          const TextStyle(fontSize: 11.5, color: Colors.white)),
+                  Text('Fonte: ${goal['librarySource'] ?? 'Biblioteca Oficial'}',
+                      style: const TextStyle(
+                          fontSize: 10.5, color: Color(0xFF10B981))),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -1131,7 +1257,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                         onPressed: () =>
                             _openAddOrEditGoalModal(existingGoal: goal),
                         icon: const Icon(Icons.tune_rounded, size: 15),
-                        label: const Text('Editar Meta',
+                        label: const Text('Bibliotecas / Upload',
                             style: TextStyle(fontSize: 11.5)),
                       ),
                       const Spacer(),
@@ -1198,6 +1324,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
       ],
     );
   }
+
   Widget _buildDonationsTab() {
     final alertsUrl =
         'http://${LocalObsServer.localIp}:${LocalObsServer.port}/overlay/alerts';
@@ -1208,7 +1335,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
       padding: const EdgeInsets.all(14),
       children: [
         _StudioActionCard(
-          title: 'DONATIONS & KO-FI · LEITURA REAL DE MOEDAS',
+          title: 'DONATIONS, OVERLAYS & TABELA TOP APOIANTES',
           icon: Icons.volunteer_activism_rounded,
           accent: const Color(0xFF10B981),
           badge: '$_donationCurrency ATIVO',
@@ -1241,24 +1368,81 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                         style: const TextStyle(fontSize: 11)),
                     selected: _donationCurrency == c['code'],
                     selectedColor: const Color(0xFF10B981),
-                    onSelected: (_) =>
+                    onSelected: (val) =>
                         setState(() => _donationCurrency = c['code']!),
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                children: [0.10, 0.20, 1.00, 5.00, 20.00].map((val) {
-                  return ActionChip(
-                    label: Text(val < 1
-                        ? '0,${(val * 100).round()}'
-                        : val.toStringAsFixed(0)),
-                    onPressed: () =>
-                        setState(() => _donationTestAmount = val),
-                  );
-                }).toList(),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: _donationOverlayStyle,
+                dropdownColor: const Color(0xFF11151F),
+                decoration: const InputDecoration(
+                  labelText: 'Estilo de Overlay & Tabela na Live',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: const [
+                  DropdownMenuItem(
+                      value: 'Tabela Leaderboard + Alerta 3D',
+                      child: Text('Tabela Leaderboard + Alerta 3D',
+                          style: TextStyle(fontSize: 12))),
+                  DropdownMenuItem(
+                      value: 'Pódio Top 3 Apoiantes Ouro',
+                      child: Text('Pódio Top 3 Apoiantes Ouro',
+                          style: TextStyle(fontSize: 12))),
+                  DropdownMenuItem(
+                      value: 'Ticker Deslizante Últimas Doações',
+                      child: Text('Ticker Deslizante Últimas Doações',
+                          style: TextStyle(fontSize: 12))),
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => _donationOverlayStyle = v);
+                },
               ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.gif_box_rounded, size: 16),
+                    label: Text(
+                        _donationMediaUrl.isEmpty
+                            ? 'GIF / Imagem Alerta'
+                            : 'GIF Selecionado ✓',
+                        style: const TextStyle(fontSize: 11)),
+                    onPressed: () async {
+                      final picked = await DeckMediaHub.openMediaPickerSheet(
+                          context,
+                          initialType: 'icon');
+                      if (picked != null && mounted) {
+                        setState(() => _donationMediaUrl =
+                            picked.localPath ?? picked.remoteUrl);
+                      }
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.music_note_rounded, size: 15),
+                    label: Text('Som: $_donationSoundLabel',
+                        style: const TextStyle(fontSize: 11)),
+                    onPressed: () async {
+                      final picked = await DeckMediaHub.openMediaPickerSheet(
+                          context,
+                          initialType: 'sound',
+                          previewPlayer: widget.sfxPlayer);
+                      if (picked != null && mounted) {
+                        setState(() {
+                          _donationSound =
+                              picked.localPath ?? picked.remoteUrl;
+                          _donationSoundLabel = picked.title;
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
               Text('Leitura automática: "$spokenExample"',
                   style: const TextStyle(
                       fontSize: 11,
@@ -1290,6 +1474,53 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                 ],
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _StudioActionCard(
+          title: 'TABELA DE APOIANTES (LEADERBOARD AO VIVO)',
+          icon: Icons.emoji_events_rounded,
+          accent: Colors.amberAccent,
+          badge: '${_topDonorsLeaderboard.length} APOIANTES',
+          onTestPressed: () {
+            setState(() {
+              _topDonorsLeaderboard.insert(0, {
+                'user': '@NovoApoiante',
+                'amount': _donationTestAmount,
+                'currency': _donationCurrency,
+              });
+            });
+          },
+          child: Column(
+            children: _topDonorsLeaderboard.asMap().entries.map((entry) {
+              final rank = entry.key + 1;
+              final d = entry.value;
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  radius: 13,
+                  backgroundColor: rank == 1
+                      ? Colors.amberAccent
+                      : const Color(0xFF1E78FF),
+                  child: Text('#$rank',
+                      style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.black)),
+                ),
+                title: Text(d['user'].toString(),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 12.5)),
+                trailing: Text(
+                  '${(d['amount'] as double).toStringAsFixed(2)} ${d['currency']}',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF10B981),
+                      fontSize: 12),
+                ),
+              );
+            }).toList(),
           ),
         ),
         const SizedBox(height: 12),
@@ -1366,7 +1597,7 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
               tabs: [
                 Tab(text: 'Presentes & Sons'),
                 Tab(text: 'Metas & Eventos'),
-                Tab(text: 'Donations & Ko-fi'),
+                Tab(text: 'Donations & Leaderboard'),
               ],
             ),
           ),
@@ -1384,4 +1615,3 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
     );
   }
 }
-
