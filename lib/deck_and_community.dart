@@ -29,7 +29,7 @@ class StreamDeckScreen extends StatefulWidget {
   final Function(String)? onJoinWithCode;
   final VoidCallback onMinimizeDeck;
   final Function(String, String) onSendCommand;
-  final Function(String) onPairWithCode;
+  final Function(String)? onPairWithCode;
 
   const StreamDeckScreen({
     super.key,
@@ -43,7 +43,7 @@ class StreamDeckScreen extends StatefulWidget {
     this.onJoinWithCode,
     required this.onMinimizeDeck,
     required this.onSendCommand,
-    required this.onPairWithCode,
+    this.onPairWithCode,
   });
 
   @override
@@ -614,7 +614,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen>
         ),
       );
     }
-
+  }
   void _openPairDeviceDialog() {
     final codeCtrl = TextEditingController(text: widget.pairedRoom ?? '');
     showDialog(
@@ -648,7 +648,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen>
           ElevatedButton(
             onPressed: () {
               if (codeCtrl.text.trim().isNotEmpty) {
-                widget.onPairWithCode(codeCtrl.text.trim());
+           (widget.onPairWithCode ?? widget.onJoinWithCode)?.call(codeCtrl.text.trim());
                 Navigator.pop(ctx);
               }
             },
