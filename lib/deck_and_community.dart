@@ -289,68 +289,170 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                       ],
                     ),
                   ),
-                  const SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('🚀 UTILIDADES PARA CRIADORES:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Colors.greenAccent)),
-                        SizedBox(height: 6),
-                        Text(
-                          '• Cadeia de Ações (Macro Show): Um só toque muda de cena, toca som e dispara alerta hype automaticamente.\n'
-                          '• Contadores ao Vivo (Vitórias / Mortes): Cada toque soma +1 na tecla e atualiza o overlay da live em tempo real.\n'
-                          '• Criador de Clipes 9:16: Guarda os últimos 30s prontos para TikTok/Reels/Shorts.\n'
-                          '• Gravador de Episódios (0 MB): Grava podcasts/lives em segmentos automáticos sem encher o telemóvel.\n'
-                          '• Biblioteca de +25 Sons & Logos Reais: Pré-ouve efeitos sonoros offline ou baixa novos da internet.',
-                          style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.4),
-                        ),
-                      ],
-                    ),
+  Future<void> _checkAndShowDeckTutorial() async {
+    final p = await SharedPreferences.getInstance();
+    final hideIntro = p.getBool('hell_deck_hide_intro_v4') ?? false;
+    final hideGestures = p.getBool('hell_deck_hide_gestures_v4') ?? false;
+    if (!mounted) return;
+    if (!hideIntro) {
+      await _openBrandOnboardingTutorial(showGesturesAfter: !hideGestures);
+    } else if (!hideGestures) {
+      _openGesturesQuickModal();
+    }
+  }
+
+  Future<void> _openBrandOnboardingTutorial({bool showGesturesAfter = false}) async {
+    final p = await SharedPreferences.getInstance();
+    int step = 0;
+    const steps = <Map<String, dynamic>>[
+      {
+        'icon': Icons.grid_view_rounded,
+        'title': '1. Grelha Tátil 3D & Ações ao Vivo',
+        'desc':
+            'Toca numa tecla para disparar cenas, sons, alertas, roleta 3D ou contadores.\nFaz duplo toque numa tecla para personalizar ícone, GIF, cor ou som.',
+      },
+      {
+        'icon': Icons.tune_rounded,
+        'title': '2. Barra Superior & Iluminação RGB',
+        'desc':
+            'Usa a barra no topo para rodar o ecrã, ativar o Chat Lateral ao vivo, personalizar o efeito RGB (4x3, 5x4, Aurora, Radar) ou emparelhar um 2.º telemóvel.',
+      },
+      {
+        'icon': Icons.fullscreen_rounded,
+        'title': '3. Modo Consola em Ecrã Completo',
+        'desc':
+            'Ativa o Ecrã Completo para esconder todas as barras e transformar o telemóvel ou tablet numa mesa de controlo profissional.',
+      },
+    ];
+
+    if (!mounted) return;
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) {
+          final current = steps[step];
+          final isLast = step == steps.length - 1;
+          return AlertDialog(
+            backgroundColor: const Color(0xFF060C1F),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+              side: const BorderSide(color: Color(0xFF38BDF8), width: 1.5),
+            ),
+            title: Row(
+              children: [
+                Icon(current['icon'] as IconData, color: const Color(0xFF38BDF8)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    current['title'].toString(),
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
                   ),
-                  const SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('🎛️ CONTROLOS RÁPIDOS:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Colors.amberAccent)),
-                        SizedBox(height: 6),
-                        Text(
-                          '• Toque rápido na tecla: Executa ação + som + pré-visualização.\n'
-                          '• Pressionar sem arrastar: Abre a personalização individual (ícone, logo, som, cor, voz TTS).\n'
-                          '• Pressionar e arrastar: Move a tecla para qualquer posição da grelha.\n'
-                          '• Ícone Lápis (topo): Abre configurações de grelha, efeitos RGB QHD+, brilho e velocidade.\n'
-                          '• Afasta 2 dedos no ecrã: Entra em Ecrã Cheio sem bordas (junta 2 dedos ou F11/ESC no PC para sair).',
-                          style: TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.4),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                Text(
+                  '${step + 1}/${steps.length}',
+                  style: const TextStyle(fontSize: 11, color: Colors.white54, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+            content: Text(
+              current['desc'].toString(),
+              style: const TextStyle(fontSize: 12.5, color: Colors.white70, height: 1.45),
             ),
             actions: [
-              Row(
-                children: [
-                  Expanded(
-                    child: CheckboxListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      activeColor: const Color(0xFF38BDF8),
-                      title: const Text('Não voltar a mostrar ao abrir', style: TextStyle(fontSize: 11)),
-                      value: dontShowAgain,
-                      onChanged: (v) async {
-                        final val = v ?? false;
-                        setDlg(() => dontShowAgain = val);
-                        await p.setBool('hell_deck_hide_tutorial_v3', val);
-                      },
-                    ),
-                  ),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Fechar'),
-                  ),
-                ],
+              TextButton(
+                onPressed: () async {
+                  await p.setBool('hell_deck_hide_intro_v4', true);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: const Text('Saltar', style: TextStyle(color: Colors.white54)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1E78FF)),
+                onPressed: () async {
+                  if (!isLast) {
+                    setDlg(() => step++);
+                  } else {
+                    await p.setBool('hell_deck_hide_intro_v4', true);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  }
+                },
+                child: Text(isLast ? 'Concluir' : 'Seguinte →'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (showGesturesAfter && mounted) {
+      _openGesturesQuickModal();
+    }
+  }
+
+  void _openGesturesQuickModal() async {
+    final p = await SharedPreferences.getInstance();
+    bool dontShowGestures = p.getBool('hell_deck_hide_gestures_v4') ?? false;
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          backgroundColor: const Color(0xFF060C1F),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: Color(0xFF10B981), width: 1.4),
+          ),
+          title: const Row(
+            children: [
+              Icon(Icons.touch_app_rounded, color: Color(0xFF10B981)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text('Gestos Rápidos & Atalhos', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
               ),
             ],
           ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '• Afasta 2 dedos no ecrã: Entra em Ecrã Completo limpo.\n'
+                '• Junta 2 dedos (pinça) ou botão Voltar: Sai do Ecrã Completo.\n'
+                '• Duplo toque na tecla: Personaliza ícone, cor e som.\n'
+                '• Pressionar e arrastar tecla: Muda a tecla de posição.\n'
+                '• Deslizar para o lado: Muda de página da Stream Deck.',
+                style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.45),
+              ),
+              const SizedBox(height: 10),
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                activeColor: const Color(0xFF10B981),
+                title: const Text('Não mostrar esta janela novamente', style: TextStyle(fontSize: 11.5)),
+                value: dontShowGestures,
+                onChanged: (v) async {
+                  final val = v ?? false;
+                  setDlg(() => dontShowGestures = val);
+                  await p.setBool('hell_deck_hide_gestures_v4', val);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _openBrandOnboardingTutorial(showGesturesAfter: false);
+              },
+              child: const Text('Rever Tutorial'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Entendi'),
+            ),
+          ],
         ),
       ),
     );
@@ -1897,11 +1999,11 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                   child: child,
                 );
               },
-              child: SafeArea(
-                top: !_borderlessFullMode,
-                bottom: !_borderlessFullMode,
-                left: !_borderlessFullMode,
-                right: !_borderlessFullMode,
+                            child: SafeArea(
+                top: true,
+                bottom: true,
+                left: true,
+                right: true,
                 child: Column(
                   children: [
                     if (!_borderlessFullMode)
@@ -1957,6 +2059,12 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                               onPressed: _openPairDeviceDialog,
                             ),
                             IconButton(
+                              tooltip: 'Gestos & Tutorial',
+                              icon: const Icon(Icons.help_outline_rounded,
+                                  color: Color(0xFF10B981), size: 20),
+                              onPressed: _openGesturesQuickModal,
+                            ),
+                            IconButton(
                               tooltip: 'Ecrã Completo (Ou afasta 2 dedos)',
                               icon: const Icon(Icons.fullscreen_rounded,
                                   color: Colors.white, size: 22),
@@ -1979,8 +2087,12 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
                       ),
                     Expanded(
                       child: Padding(
-                        padding:
-                            EdgeInsets.all(_borderlessFullMode ? 4.0 : 8.0),
+                        padding: EdgeInsets.fromLTRB(
+                          _borderlessFullMode ? 6.0 : 8.0,
+                          _borderlessFullMode ? 6.0 : 8.0,
+                          _borderlessFullMode ? 6.0 : 8.0,
+                          _borderlessFullMode ? 12.0 : 8.0,
+                        ),
                         child: contentArea,
                       ),
                     ),
