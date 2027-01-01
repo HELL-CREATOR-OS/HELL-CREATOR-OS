@@ -475,13 +475,6 @@ class MusicDeckController {
     await prefs.setString('hell_custom_radios_v3', jsonEncode(customOnly));
   }
 
-class MusicBackgroundScreen extends StatefulWidget {
-  final AudioPlayer bgPlayer;
-  const MusicBackgroundScreen({super.key, required this.bgPlayer});
-
-  @override
-  State<MusicBackgroundScreen> createState() => _MusicBackgroundScreenState();
-}
   static Future<void> playIndex(int index) async {
     final player = sharedPlayer ?? AudioPlayer();
     attachPlayerListeners(player);
