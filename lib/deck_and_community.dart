@@ -1213,7 +1213,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen> with SingleTickerPr
         accent: color,
       );
     }
-  }
+  
    Future<void> _openProKeyEditorModal(int? editIndex) async {
     final isEditing = editIndex != null;
     final res = await ElgatoKeyInspectorDialog.show(
