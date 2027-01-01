@@ -690,9 +690,8 @@ class _ActionsStudioTabState extends State<ActionsStudioTab> {
                     style: const TextStyle(fontSize: 11.5),
                   ),
                   onPressed: () async {
-                    final res = await FilePicker.platform.pickFiles(
-                      type: FileType.custom,
-                      allowExtensions: ['png', 'gif', 'webp', 'html', 'json'],
+                                        final res = await FilePicker.platform.pickFiles(
+                      type: FileType.any,
                     );
                     final p = res?.files.single.path;
                     if (p != null && p.isNotEmpty) {
