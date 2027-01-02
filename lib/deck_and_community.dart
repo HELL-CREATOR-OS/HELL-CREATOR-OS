@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -507,27 +508,156 @@ class _StreamDeckScreenState extends State<StreamDeckScreen>
     _deckTts.stop();
     super.dispose();
   }
-  static const Map<String, String> _offlineSynthCatalog = {
-    'synth:applause': 'Aplausos Estúdio',
-    'synth:airhorn': 'Buzina DJ Airhorn',
-    'synth:siren': 'Sirene Emergência',
-    'synth:drumroll': 'Tambor Suspense',
-    'synth:coin': 'Moeda Win',
-    'synth:laser': 'Laser Synth',
+    static const Map<String, String> _offlineSynthCatalog = {
+    'synth:applause': 'Aplausos Plateia Real',
+    'synth:airhorn': 'Buzina DJ Airhorn Real',
+    'synth:siren': 'Sirene Alerta Real',
+    'synth:drumroll': 'Tambor Suspense Real',
+    'synth:coin': 'Moeda Arcade Win',
+    'synth:laser': 'Laser Sci-Fi',
     'synth:fanfare': 'Fanfarra Vitória',
+    'synth:bell': 'Sino Ringue / Notificação',
   };
+
+  Future<Uint8List> _buildStudioWavBytes(String synthKey) async {
+    const int sampleRate = 22050;
+    final rng = Random(42);
+    double durationSec = 0.85;
+    if (synthKey == 'synth:applause' || synthKey == 'synth:drumroll') {
+      durationSec = 1.65;
+    } else if (synthKey == 'synth:siren' || synthKey == 'synth:fanfare') {
+      durationSec = 1.25;
+    } else if (synthKey == 'synth:coin') {
+      durationSec = 0.45;
+    }
+
+    final int numSamples = (sampleRate * durationSec).round();
+    final samples = Int16List(numSamples);
+
+    for (int i = 0; i < numSamples; i++) {
+      final double t = i / sampleRate;
+      final double progress = i / numSamples;
+      double val = 0.0;
+
+      switch (synthKey) {
+        case 'synth:airhorn':
+          final double env = progress < 0.05
+              ? progress / 0.05
+              : (progress > 0.85 ? (1.0 - progress) / 0.15 : 1.0);
+          final double f1 = 440.0 + sin(t * 28.0) * 6.0;
+          final double f2 = 554.37;
+          final double f3 = 659.25;
+          val = (sin(2 * pi * f1 * t) +
+                  0.8 * sin(2 * pi * f2 * t) +
+                  0.7 * sin(2 * pi * f3 * t) +
+                  0.4 * sin(2 * pi * f1 * 2 * t)) *
+              0.24 *
+              env;
+          break;
+
+        case 'synth:siren':
+          final double freq = 620.0 + 340.0 * sin(2 * pi * 2.4 * t);
+          val = (sin(2 * pi * freq * t) + 0.3 * sin(2 * pi * freq * 2 * t)) *
+              0.42 *
+              (1.0 - progress * 0.25);
+          break;
+
+        case 'synth:coin':
+          final double freq = t < 0.11 ? 987.77 : 1318.51;
+          final double env = exp(-t * 6.5);
+          val = sin(2 * pi * freq * t) * 0.55 * env;
+          break;
+
+        case 'synth:laser':
+          final double freq = 1450.0 * exp(-t * 3.8) + 120.0;
+          final double env = exp(-t * 2.6);
+          val = (sin(2 * pi * freq * t) + 0.35 * sin(4 * pi * freq * t)) *
+              0.45 *
+              env;
+          break;
+
+        case 'synth:fanfare':
+          double freq = 523.25;
+          if (t > 0.20 && t <= 0.40) freq = 659.25;
+          if (t > 0.40 && t <= 0.60) freq = 783.99;
+          if (t > 0.60) freq = 1046.50;
+          final double env = progress > 0.82 ? (1.0 - progress) / 0.18 : 1.0;
+          val = (sin(2 * pi * freq * t) +
+                  0.45 * sin(4 * pi * freq * t) +
+                  0.25 * sin(6 * pi * freq * t)) *
+              0.34 *
+              env;
+          break;
+
+        case 'synth:bell':
+          final double env = exp(-t * 3.4);
+          val = (sin(2 * pi * 880.0 * t) +
+                  0.5 * sin(2 * pi * 1760.0 * t) +
+                  0.25 * sin(2 * pi * 2637.0 * t)) *
+              0.40 *
+              env;
+          break;
+
+        case 'synth:drumroll':
+          final double hit = (sin(2 * pi * 14.0 * t)).abs();
+          final double noise = (rng.nextDouble() * 2.0 - 1.0);
+          final double body = sin(2 * pi * 145.0 * t);
+          val = (noise * 0.65 + body * 0.35) * hit * (0.3 + 0.7 * progress) * 0.5;
+          break;
+
+        case 'synth:applause':
+        default:
+          final double clapBurst =
+              pow((sin(2 * pi * 9.5 * t)).abs(), 2).toDouble();
+          final double crowdNoise = (rng.nextDouble() * 2.0 - 1.0);
+          final double env = progress < 0.12
+              ? progress / 0.12
+              : (progress > 0.75 ? (1.0 - progress) / 0.25 : 1.0);
+          val = crowdNoise * (0.45 + 0.55 * clapBurst) * 0.48 * env;
+          break;
+      }
+
+      samples[i] = (val.clamp(-0.98, 0.98) * 32767).round();
+    }
+
+    final int dataSize = numSamples * 2;
+    final header = ByteData(44);
+    void writeAscii(int offset, String s) {
+      for (int i = 0; i < s.length; i++) {
+        header.setUint8(offset + i, s.codeUnitAt(i));
+      }
+    }
+
+    writeAscii(0, 'RIFF');
+    header.setUint32(4, 36 + dataSize, Endian.little);
+    writeAscii(8, 'WAVE');
+    writeAscii(12, 'fmt ');
+    header.setUint32(16, 16, Endian.little);
+    header.setUint16(20, 1, Endian.little);
+    header.setUint16(22, 1, Endian.little);
+    header.setUint32(24, sampleRate, Endian.little);
+    header.setUint32(28, sampleRate * 2, Endian.little);
+    header.setUint16(32, 2, Endian.little);
+    header.setUint16(34, 16, Endian.little);
+    writeAscii(36, 'data');
+    header.setUint32(40, dataSize, Endian.little);
+
+    final out = BytesBuilder(copy: false);
+    out.add(header.buffer.asUint8List());
+    out.add(samples.buffer.asUint8List());
+    return out.toBytes();
+  }
 
   Future<void> _playDeckAudioOrTts(String audioSpec, String fallbackLabel) async {
     if (audioSpec.isEmpty) return;
     try {
       await _deckAudioPlayer.stop();
-      if (audioSpec.startsWith('tts:')) {
+      if (audioSpec.startsWith('synth:')) {
+        final wavBytes = await _buildStudioWavBytes(audioSpec);
+        await _deckAudioPlayer.play(BytesSource(wavBytes));
+      } else if (audioSpec.startsWith('tts:')) {
         await _deckTts.setLanguage('pt-PT');
         await _deckTts.speak(audioSpec.substring(4));
-      } else if (audioSpec.startsWith('synth:')) {
-        final label = _offlineSynthCatalog[audioSpec] ?? fallbackLabel;
-        await _deckTts.setLanguage('pt-PT');
-        await _deckTts.speak(label);
       } else if (audioSpec.startsWith('http')) {
         await _deckAudioPlayer.play(UrlSource(audioSpec));
       } else if (File(audioSpec).existsSync()) {
@@ -535,6 +665,7 @@ class _StreamDeckScreenState extends State<StreamDeckScreen>
       }
     } catch (_) {}
   }
+
 
   Future<void> _executeKeyAction(int index) async {
     if (index < 0 || index >= _buttons.length) return;
@@ -904,86 +1035,123 @@ class _StreamDeckScreenState extends State<StreamDeckScreen>
         _computeProKeyLighting(index, rawAccent, effectiveCols, effectiveRows);
     final isCompact = tileHeight < 74;
 
-    return GestureDetector(
-      onTap: () => _executeKeyAction(index),
-      onDoubleTap: () => _openProKeyEditorModal(index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              litColor.withOpacity((0.26 * intensity).clamp(0.1, 0.55)),
-              const Color(0xFF0A1229),
-            ],
-          ),
-          border: Border.all(
-            color: litColor.withOpacity((0.75 * intensity).clamp(0.35, 1.0)),
-            width: 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: litColor.withOpacity((0.25 * intensity).clamp(0.05, 0.45)),
-              blurRadius: 10,
-              spreadRadius: -2,
-            ),
+       final tileCard = AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            litColor.withOpacity((0.26 * intensity).clamp(0.1, 0.55)),
+            const Color(0xFF0A1229),
           ],
         ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (imgPath.isNotEmpty)
-              Positioned.fill(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14.5),
-                  child: imgPath.startsWith('http')
-                      ? Image.network(imgPath,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink())
-                      : (File(imgPath).existsSync()
-                          ? Image.file(File(imgPath), fit: BoxFit.cover)
-                          : const SizedBox.shrink()),
-                ),
+        border: Border.all(
+          color: litColor.withOpacity((0.75 * intensity).clamp(0.35, 1.0)),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: litColor.withOpacity((0.25 * intensity).clamp(0.05, 0.45)),
+            blurRadius: 10,
+            spreadRadius: -2,
+          ),
+        ],
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (imgPath.isNotEmpty)
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14.5),
+                child: imgPath.startsWith('http')
+                    ? Image.network(imgPath,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink())
+                    : (File(imgPath).existsSync()
+                        ? Image.file(File(imgPath), fit: BoxFit.cover)
+                        : const SizedBox.shrink()),
               ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (imgPath.isEmpty)
-                    Icon(
-                      _logoCatalog[iconKey] ?? Icons.bolt_rounded,
-                      color: Colors.white,
-                      size: isCompact ? 20 : 26,
-                    ),
-                  SizedBox(height: isCompact ? 2 : 5),
-                  Text(
-                    cmd == 'counter_inc'
-                        ? '$label (${b['counterVal'] ?? 0})'
-                        : label,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: isCompact ? 9.5 : 11,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      shadows: const [
-                        Shadow(color: Colors.black, blurRadius: 6),
-                      ],
-                    ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (imgPath.isEmpty)
+                  Icon(
+                    _logoCatalog[iconKey] ?? Icons.bolt_rounded,
+                    color: Colors.white,
+                    size: isCompact ? 20 : 26,
                   ),
-                ],
-              ),
+                SizedBox(height: isCompact ? 2 : 5),
+                Text(
+                  cmd == 'counter_inc'
+                      ? '$label (${b['counterVal'] ?? 0})'
+                      : label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: isCompact ? 9.5 : 11,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    shadows: const [
+                      Shadow(color: Colors.black, blurRadius: 6),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
+
+    bool wasDragged = false;
+    return DragTarget<int>(
+      onWillAcceptWithDetails: (details) => details.data != index,
+      onAcceptWithDetails: (details) {
+        setState(() {
+          final moved = _buttons.removeAt(details.data);
+          _buttons.insert(index, moved);
+        });
+        _saveDeckPrefs();
+      },
+      builder: (context, candidateData, rejectedData) {
+        return LongPressDraggable<int>(
+          data: index,
+          delay: const Duration(milliseconds: 450),
+          onDragStarted: () {
+            wasDragged = false;
+            HapticFeedback.selectionClick();
+          },
+          onDragUpdate: (d) {
+            if (d.delta.distance > 2.5) wasDragged = true;
+          },
+          onDragEnd: (_) {
+            if (!wasDragged) {
+              _openProKeyEditorModal(index);
+            }
+          },
+          feedback: Material(
+            color: Colors.transparent,
+            child: SizedBox(width: 96, height: 96, child: tileCard),
+          ),
+          childWhenDragging: Opacity(opacity: 0.35, child: tileCard),
+          child: GestureDetector(
+            onTap: () => _executeKeyAction(index),
+            onDoubleTap: () => _openProKeyEditorModal(index),
+            child: tileCard,
+          ),
+        );
+      },
+    );
   }
+ 
 
   Widget _buildSideChatPanel(bool isPortrait) {
     return Container(
