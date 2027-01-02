@@ -953,7 +953,7 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
-  void _openPlatformSetupDialog(
+    void _openPlatformSetupDialog(
       String platformId, String platformName) async {
     final isTiktok = platformId == 'tiktok';
     final prefs = await SharedPreferences.getInstance();
@@ -962,6 +962,36 @@ class _MainShellState extends State<MainShell> {
         '';
     _platformHandles[platformId] = savedHandle;
     final individualCtrl = TextEditingController(text: savedHandle);
+
+    final platformFeatures = <Map<String, dynamic>>[
+      {'key': 'chat', 'label': 'Chat ao Vivo', 'icon': Icons.chat_bubble_outline_rounded},
+      {'key': 'tts', 'label': 'Voz TTS (Ler Chat & Alertas)', 'icon': Icons.record_voice_over_rounded},
+      if (platformId == 'tiktok') ...[
+        {'key': 'gifts', 'label': 'Presentes (Gifts TikTok)', 'icon': Icons.redeem_rounded},
+        {'key': 'follows', 'label': 'Novos Seguidores', 'icon': Icons.person_add_alt_1_rounded},
+        {'key': 'likes', 'label': 'Likes / Gostos & Partilhas', 'icon': Icons.favorite_rounded},
+      ] else if (platformId == 'twitch') ...[
+        {'key': 'gifts', 'label': 'Bits & Cheering', 'icon': Icons.diamond_rounded},
+        {'key': 'subs', 'label': 'Subscrições & Gift Subs', 'icon': Icons.star_rounded},
+        {'key': 'follows', 'label': 'Seguidores & Raids', 'icon': Icons.person_add_alt_1_rounded},
+      ] else if (platformId == 'youtube') ...[
+        {'key': 'gifts', 'label': 'Super Chats & Super Stickers', 'icon': Icons.attach_money_rounded},
+        {'key': 'subs', 'label': 'Membros & Subscritores', 'icon': Icons.star_rounded},
+      ] else ...[
+        {'key': 'gifts', 'label': 'Kicks & Tips', 'icon': Icons.bolt_rounded},
+        {'key': 'subs', 'label': 'Subscrições & Gifted Subs', 'icon': Icons.star_rounded},
+        {'key': 'follows', 'label': 'Novos Seguidores', 'icon': Icons.person_add_alt_1_rounded},
+      ],
+      {'key': 'alerts', 'label': 'Alertas & Donations na Live', 'icon': Icons.volunteer_activism_rounded},
+    ];
+
+    _perPlatformModules.putIfAbsent(
+        platformId, () => {'chat': true, 'tts': true, 'gifts': true, 'alerts': true});
+    for (final f in platformFeatures) {
+      final k = f['key'] as String;
+      _perPlatformModules[platformId]!.putIfAbsent(k, () => true);
+    }
+
     if (!mounted) return;
 
     showDialog(
@@ -983,69 +1013,109 @@ class _MainShellState extends State<MainShell> {
                       style: const TextStyle(fontWeight: FontWeight.w900))),
             ],
           ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: individualCtrl,
-                decoration: InputDecoration(
-                  labelText: 'Utilizador / Canal ($platformName)',
-                  prefixIcon: const Icon(Icons.alternate_email),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _activePlatforms[platformId] == true
-                    ? 'Estado: AO VIVO DETETADO'
-                    : _radarMonitoredPlatforms.contains(platformId)
-                        ? 'Estado: Radar Ativo (Aguardar live...)'
-                        : 'Estado: Desligado',
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: _activePlatforms[platformId] == true
-                        ? const Color(0xFF10B981)
-                        : Colors.amberAccent),
-              ),
-              if (!isTiktok) ...[
-                const SizedBox(height: 10),
-                            DropdownButtonFormField<String>(
-                  value: _selectedEncoder.isEmpty ? null : _selectedEncoder,
-                  hint: const Text('Escolher software...'),
-                  dropdownColor: const Color(0xFF0A1535),
-                  decoration: const InputDecoration(
-                      labelText: 'Software de Transmissão',
-                      isDense: true,
-                      border: OutlineInputBorder()),
-                  items: const <DropdownMenuItem<String>>[
-                    DropdownMenuItem(
-                        value: 'OBS Studio', child: Text('OBS Studio')),
-                    DropdownMenuItem(
-                        value: 'Streamlabs Desktop',
-                        child: Text('Streamlabs Desktop')),
-                    DropdownMenuItem(
-                        value: 'TikTok LIVE Studio',
-                        child: Text('TikTok LIVE Studio')),
-                    DropdownMenuItem(
-                        value: 'PRISM Live Studio',
-                        child: Text('PRISM Live Studio')),
-                    DropdownMenuItem(
-                        value: 'XSplit / vMix', child: Text('XSplit / vMix')),
-                    DropdownMenuItem(
-                        value: 'Facebook Live / Gaming',
-                        child: Text('Facebook Live / Gaming')),
-                    DropdownMenuItem(
-                        value: 'App Mobile (Live Direta sem PC)',
-                    child: Text('App Mobile (Live Direta sem PC)'),
+          content: SizedBox(
+            width: 390,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: individualCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Utilizador / Canal ($platformName)',
+                      prefixIcon: const Icon(Icons.alternate_email),
+                      border: const OutlineInputBorder(),
+                    ),
                   ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _activePlatforms[platformId] == true
+                        ? 'Estado: AO VIVO DETETADO'
+                        : _radarMonitoredPlatforms.contains(platformId)
+                            ? 'Estado: Radar Ativo (Aguardar live...)'
+                            : 'Estado: Desligado',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: _activePlatforms[platformId] == true
+                            ? const Color(0xFF10B981)
+                            : Colors.amberAccent),
+                  ),
+                  if (!isTiktok) ...[
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      value: _selectedEncoder.isEmpty ? null : _selectedEncoder,
+                      hint: const Text('Escolher software...'),
+                      dropdownColor: const Color(0xFF0A1535),
+                      decoration: const InputDecoration(
+                          labelText: 'Software de Transmissão',
+                          isDense: true,
+                          border: OutlineInputBorder()),
+                      items: const <DropdownMenuItem<String>>[
+                        DropdownMenuItem(
+                            value: 'OBS Studio', child: Text('OBS Studio')),
+                        DropdownMenuItem(
+                            value: 'Streamlabs Desktop',
+                            child: Text('Streamlabs Desktop')),
+                        DropdownMenuItem(
+                            value: 'TikTok LIVE Studio',
+                            child: Text('TikTok LIVE Studio')),
+                        DropdownMenuItem(
+                            value: 'PRISM Live Studio',
+                            child: Text('PRISM Live Studio')),
+                        DropdownMenuItem(
+                            value: 'XSplit / vMix',
+                            child: Text('XSplit / vMix')),
+                        DropdownMenuItem(
+                            value: 'Facebook Live / Gaming',
+                            child: Text('Facebook Live / Gaming')),
+                        DropdownMenuItem(
+                            value: 'App Mobile (Live Direta sem PC)',
+                            child: Text('App Mobile (Live Direta sem PC)')),
+                      ],
+                      onChanged: (v) =>
+                          setDialogState(() => _selectedEncoder = v ?? ''),
+                    ),
                   ],
-                  onChanged: (v) =>
-                      setDialogState(() => _selectedEncoder = v ?? ''),
-                ),
-              ],
-            ],
+                  const Divider(height: 18, color: Colors.white12),
+                  Text(
+                    'ALERTAS & VOZ TTS ($platformName.toUpperCase())',
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.9,
+                      color: Color(0xFF38BDF8),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ...platformFeatures.map((feat) {
+                    final k = feat['key'] as String;
+                    final val = _perPlatformModules[platformId]?[k] ?? true;
+                    return SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: const Color(0xFF10B981),
+                      secondary: Icon(feat['icon'] as IconData,
+                          size: 18,
+                          color: val
+                              ? const Color(0xFF10B981)
+                              : Colors.white38),
+                      title: Text(feat['label'] as String,
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w700)),
+                      value: val,
+                      onChanged: (nv) {
+                        setDialogState(() {
+                          _perPlatformModules[platformId]![k] = nv;
+                        });
+                        setState(() {});
+                      },
+                    );
+                  }),
+                ],
+              ),
+            ),
           ),
           actions: [
             if (_radarMonitoredPlatforms.contains(platformId) ||
@@ -2832,22 +2902,42 @@ class _MainShellState extends State<MainShell> {
           },
           child: Scaffold(
             key: _mobileScaffoldKey,
-            drawer: Drawer(
+                        drawer: Drawer(
               backgroundColor: const Color(0xFF070C1B),
-              child: _buildUnifiedNavigationMenu(isDrawer: true),
+              child: SafeArea(
+                top: true,
+                bottom: true,
+                child: _buildUnifiedNavigationMenu(isDrawer: true),
+              ),
             ),
+
             appBar: hideTopBar
                 ? null
                 : (_selectedIndex == 0
                     ? AppBar(
                         toolbarHeight: 60,
-                        leading: IconButton(
-                          tooltip: 'Menu Completo',
-                          icon: const Icon(Icons.menu_rounded,
-                              color: Color(0xFF38BDF8), size: 26),
-                          onPressed: () =>
+                                                leading: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () =>
                               _mobileScaffoldKey.currentState?.openDrawer(),
+                          child: const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'MENU',
+                                style: TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.1,
+                                  color: Color(0xFF38BDF8),
+                                ),
+                              ),
+                              Icon(Icons.menu_rounded,
+                                  color: Color(0xFF38BDF8), size: 24),
+                            ],
+                          ),
                         ),
+
                         centerTitle: true,
                         title: const Column(
                           mainAxisSize: MainAxisSize.min,
@@ -2930,9 +3020,13 @@ class _MainShellState extends State<MainShell> {
                           ),
                         ],
                       )),
-            body: IndexedStack(
-              index: _selectedIndex.clamp(0, screens.length - 1),
-              children: screens,
+                        body: SafeArea(
+              top: !hideTopBar,
+              bottom: true,
+              child: IndexedStack(
+                index: _selectedIndex.clamp(0, screens.length - 1),
+                children: screens,
+              ),
             ),
           ),
         );
