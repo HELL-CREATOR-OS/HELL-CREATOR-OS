@@ -992,7 +992,8 @@ class _MainShellState extends State<MainShell> {
       _perPlatformModules[platformId]!.putIfAbsent(k, () => true);
     }
 
-    if (!mounted) return;
+        if (!mounted) return;
+    bool showPlatformAlerts = false;
 
     showDialog(
       context: context,
@@ -1079,44 +1080,169 @@ class _MainShellState extends State<MainShell> {
                     ),
                   ],
                   const Divider(height: 18, color: Colors.white12),
-                  Text(
-                    'ALERTAS & VOZ TTS ($platformName.toUpperCase())',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.9,
-                      color: Color(0xFF38BDF8),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => setDialogState(
+                        () => showPlatformAlerts = !showPlatformAlerts),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'ALERTAS & VOZ TTS (${platformName.toUpperCase()})',
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.9,
+                                color: Color(0xFF38BDF8),
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            showPlatformAlerts
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            color: const Color(0xFF38BDF8),
+                            size: 20,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  ...platformFeatures.map((feat) {
-                    final k = feat['key'] as String;
-                    final val = _perPlatformModules[platformId]?[k] ?? true;
-                    return SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      activeColor: const Color(0xFF10B981),
-                      secondary: Icon(feat['icon'] as IconData,
-                          size: 18,
-                          color: val
-                              ? const Color(0xFF10B981)
-                              : Colors.white38),
-                      title: Text(feat['label'] as String,
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w700)),
-                      value: val,
-                      onChanged: (nv) {
-                        setDialogState(() {
-                          _perPlatformModules[platformId]![k] = nv;
-                        });
-                        setState(() {});
-                      },
-                    );
-                  }),
-                ],
-              ),
-            ),
+                  if (showPlatformAlerts) ...[
+                    const SizedBox(height: 6),
+                    ...platformFeatures.map((feat) {
+                      final k = feat['key'] as String;
+                      final label = feat['label'] as String;
+                      final val = _perPlatformModules[platformId]?[k] ?? true;
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          children: [
+                            Icon(feat['icon'] as IconData,
+                                size: 17,
+                                color: val
+                                    ? const Color(0xFF10B981)
+                                    : Colors.white38),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                label,
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip:
+                                  'Personalizar $label ($platformName)',
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                  minWidth: 32, minHeight: 32),
+                              icon: const Icon(Icons.tune_rounded,
+                                  size: 17, color: Color(0xFF38BDF8)),
+                              onPressed: () async {
+                                final prefKey =
+                                    'hell_custom_msg_${platformId}_$k';
+                                final currentMsg = prefs.getString(prefKey) ??
+                                    'Obrigado {user} ($platformName)!';
+                                final msgCtrl =
+                                    TextEditingController(text: currentMsg);
+                                await showDialog(
+                                  context: ctx,
+                                  builder: (editCtx) => AlertDialog(
+                                    backgroundColor: const Color(0xFF071029),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      side: const BorderSide(
+                                          color: Color(0xFF38BDF8)),
+                                    ),
+                                    title: Text(
+                                      'Personalizar · $platformName\n$label',
+                                      style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w900),
+                                    ),
+                                    content: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        TextField(
+                                          controller: msgCtrl,
+                                          maxLines: 2,
+                                          style: const TextStyle(fontSize: 12),
+                                          decoration: const InputDecoration(
+                                            labelText:
+                                                'Frase Exclusiva ({user}, {valor}, {presente})',
+                                            border: OutlineInputBorder(),
+                                            isDense: true,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: OutlinedButton.icon(
+                                            icon: const Icon(
+                                                Icons.volume_up_rounded,
+                                                size: 16),
+                                            label: const Text(
+                                                'Testar Voz Agora',
+                                            style: const TextStyle(
+                                                fontSize: 11.5)),
+                                        onPressed: () {
+                                          _speakRealVoice(msgCtrl.text
+                                              .replaceAll('{user}', 'Sofia')
+                                              .replaceAll('{valor}', '5€')
+                                              .replaceAll(
+                                                  '{presente}', 'Rosa'));
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                actions: [
+                                  TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(editCtx),
+                                      child: const Text('Cancelar')),
+                                  ElevatedButton(
+                                    onPressed: () async {
+                                      await prefs.setString(
+                                          prefKey, msgCtrl.text.trim());
+                                      if (editCtx.mounted) {
+                                        Navigator.pop(editCtx);
+                                      }
+                                      _showSnack(
+                                          'Alerta exclusivo de $platformName guardado!');
+                                    },
+                                    child: const Text('Guardar'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                        Switch(
+                          value: val,
+                          activeColor: const Color(0xFF10B981),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          onChanged: (nv) {
+                            setDialogState(() {
+                              _perPlatformModules[platformId]![k] = nv;
+                            });
+                            setState(() {});
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ],
           ),
+        ),
+      ),
+
           actions: [
             if (_radarMonitoredPlatforms.contains(platformId) ||
                 _activePlatforms[platformId] == true)
